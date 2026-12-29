@@ -1,821 +1,1258 @@
 # Estimation and Confidence Intervals
 
+```{r}
+#| echo: false
+library(tidyverse)
+theme_set(theme_minimal() + theme(panel.spacing.x = unit(1.4, "lines")))
+
+blue <- "#2c7fb8"
+light <- "#a6cde3"
+orange <- "#d95f0e"
+```
 
 ## Point and Interval Estimates {#sec-09_01}
 
 > “Facts are stubborn things, but statistics are pliable.” – Mark Twain
 
+In Chapter 8, we often pretended to know the population. We said that 45% of donors have type O blood, and then we asked what samples would look like. In real life, it is the other way around. We have one sample, and we want to say something about the population that it came from.
 
-Statistical analysis begins with a *point estimate*, a single summary number computed from a sample to estimate an unknown population parameter.  For example, if a business analyst records the daily revenue of a store for 30 days and finds the average to be $\$2{,}500$, that sample mean is a **point estimator** of the true average daily revenue.  Similarly, if an epidemiologist surveys 200 patients and 36 carry a particular gene variant, the sample proportion $\hat{p} = 36/200 = 0.18$ is a point estimator for the unknown population proportion of carriers.
+There are two ways to do this. We can give our single best guess, or we can give a range of values. In this section we look at what makes a good guess, and why a guess alone isn't enough.
 
-While a point estimate is easy to compute and understand, it is only one value.  Because every sample yields a slightly different statistic, point estimates vary from sample to sample.  To convey that uncertainty, statisticians construct an *interval estimate*, called a **confidence interval**.  A confidence interval provides a range of plausible values for the parameter together with a specified level of confidence.  The **margin of error** quantifies how far the point estimate may be from the true parameter; larger samples produce smaller margins of error.
+### Point estimates
 
-### Point Estimation: Making a Best Guess for a Population Parameter
+A **point estimate** is a single number, calculated from a sample, that we use as our best guess for a parameter. The statistic that we use to get it is called an **estimator**. The estimator is the *recipe*, and the point estimate is the number we get when we use the recipe on our data.
 
-Once we have collected data, how do we produce a single best guess for a population parameter?  The answer is simple: we use an appropriate sample **statistic**.  For example, for a population mean $\mu$ the sample mean $\bar{x}$ is a point estimate of $\mu$.  For a population proportion $p$ the sample proportion $\hat{p}$ is a point estimate of $p$.  In practice, the choice of statistic depends on the parameter we wish to estimate (mean, median, proportion, variance, etc.).
+::: {.example title="Example 9.1: Two point estimates"}
 
-Not all point estimates are equally good.  Some statistics tend to be closer to the parameter than others.  We will outline two desirable properties—center and spread—that make an estimator well suited for inference.
+The owner of a store records the revenue for a random sample of 30 days, and the average is \$2,500. The sample mean, $\bar x = 2500$, is a point estimate of $\mu$, the average daily revenue over all days.
 
-#### Properties of point estimators
+An epidemiologist tests a random sample of 200 patients, and 36 of them have a certain gene variant. The sample proportion, $\hat p = 36/200 = 0.18$, is a point estimate of $p$, the proportion of all patients who have it.
 
-Before building interval estimates, it is helpful to reflect on why some statistics make better single‑number estimates than others.  For any given parameter there may be multiple reasonable choices.  For example, for a symmetric normal distribution the center is both the mean and the **median**.  With sample data from a normal population, the sample mean and sample median both estimate this center.
+:::
 
+Using the sample mean to estimate a population mean seems obvious. But there is often more than one choice. The center of a normal distribution is both its mean and its median, so we could estimate it with $\bar x$ or with the sample median. Which is better? To decide, we compare their *sampling distributions*. We want an estimator that is right on average, and that doesn't vary much.
 
-A good estimator should satisfy two important criteria: it should be **centered at the true parameter** and it should have **small variability**. We examine these ideas through the concepts of **unbiasedness** and **efficiency**.
+### Is it centered in the right place?
 
-### Center: Unbiased estimators
-
-The first desirable property of an estimator is that its sampling distribution is centered at the true population parameter. In other words, the **expected value** of the estimator should equal the parameter it is intended to estimate. Such an estimator is called **unbiased**.
-
-For random sampling, two common statistics satisfy this property:
+An estimator is **unbiased** if the mean of its sampling distribution is equal to the parameter. From Chapter 8, we already know two unbiased estimators:
 
 $$
-\mu_{\bar{x}} = \mu
+\mu_{\bar{x}} = \mu \qquad\qquad \mu_{\hat{p}} = p
 $$
 
+If the mean of the sampling distribution isn't equal to the parameter, the estimator is **biased**. It tends to be too high, or it tends to be too low.
+
+::: {.example title="Example 9.2: How many taxis?"}
+
+The taxis in a city are numbered 1, 2, 3, and so on. You want to know how many there are. You write down the numbers of 5 taxis chosen at random:
+
 $$
-\mu_{\hat{p}} = p
+47 \qquad 183 \qquad 212 \qquad 305 \qquad 388
 $$
 
-This means that the sampling distribution of the sample mean $\bar{x}$ is centered at the population mean $\mu$, and the sampling distribution of the sample proportion $\hat{p}$ is centered at the population proportion $p$. Thus, both $\bar{x}$ and $\hat{p}$ are **unbiased estimators**.
+There must be at least 388. So one estimator is the *largest number* in the sample. But this can never be too high, and it is almost always too low. It is biased.
 
-To illustrate the idea, consider two hypothetical estimators for the parameter $\mu$. Suppose estimator **a** has a sampling distribution centered exactly at $\mu$, while estimator **b** is centered somewhere else. In that case, **b** systematically misses the true value.
+We can fix it by stretching it a little. For a sample of size $n$, it turns out that
+
+$$
+\text{largest} \times \frac{n+1}{n} - 1
+$$
+
+is unbiased. Here it gives $388(6/5) - 1 \approx 465$ taxis.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-
-library(ggplot2)
-
-mu <- 10
-
-x <- seq(4,16,length.out=400)
-
-df <- data.frame(
-  x = x,
-  a = dnorm(x, mean = mu, sd = 1),
-  b = dnorm(x, mean = mu + 1.5, sd = 1)
-)
-
-ggplot(df) +
-  geom_line(aes(x, a), color="blue", linewidth=1.2) +
-  geom_line(aes(x, b), color="red", linewidth=1.2) +
-  geom_vline(xintercept = mu, linetype="dashed") +
-  labs(title="Unbiased vs Biased Estimator",
-       x="Value of statistic",
-       y="Density") +
-  annotate("text", x=mu, y=0, label="μ", vjust=-1) +
-  annotate("text", x=mu-.1, y=.42, label="Estimator a", color="blue") +
-  annotate("text", x=mu+1.6, y=.42, label="Estimator b", color="red") +
-  theme_minimal()+
-  ylim(0, 0.5)
+#| label: fig-09_taxi
+#| fig-cap: Two estimators of the number of taxis, from 10,000 simulated samples of 5. The true number is 500 (dashed line).
+#| fig-height: 3
+#| fig-width: 7.5
+set.seed(95)
+mx <- replicate(10000, max(sample(500, 5)))
+lv <- c("Largest number (biased)", "Adjusted (unbiased)")
+bind_rows(tibble(panel = lv[1], x = mx), tibble(panel = lv[2], x = mx * 6 / 5 - 1)) |>
+  mutate(panel = factor(panel, levels = lv)) |>
+  ggplot(aes(x)) +
+  geom_histogram(aes(fill = panel), binwidth = 20, boundary = 0, color = "white", linewidth = 0.2, show.legend = FALSE) +
+  geom_vline(xintercept = 500, linetype = "dashed", color = "red") +
+  scale_fill_manual(values = c(orange, blue)) +
+  facet_wrap(~ panel) +
+  labs(x = "Estimate", y = "Number of samples") +
+  theme(panel.grid.minor = element_blank())
 ```
 
-In this figure, the dashed vertical line marks the true parameter value $\mu$. The sampling distribution of estimator **a** (the blue curve) is centered at $\mu$, so it is **unbiased**. The sampling distribution of estimator **b** (the red curve) is shifted to the right, meaning it systematically overestimates the parameter. Because of this bias, estimator **a** is preferred if our goal is to estimate $\mu$ accurately in the long run.
+In @fig-09_taxi, there are 500 taxis. The largest number averages about 418. The adjusted estimate is sometimes too low and sometimes too high, but it averages 500.
 
+:::
 
-### Spread: Efficient estimators
+In World War II, the Allies used this idea to estimate how many tanks Germany was making. They had the serial numbers from the tanks that they captured.
 
-Center alone is not enough. Two estimators might both be unbiased yet differ in how much they vary from sample to sample. In such cases, we prefer the estimator with the **smaller standard deviation**, because its estimates tend to fall closer to the true parameter.
+### How much does it vary?
 
-Suppose estimators **a** and **b** are both unbiased for $\mu$, but one has a narrower sampling distribution.
+Being right *on average* isn't much help if any one estimate can be far off. Between two unbiased estimators, we want the one with the smaller standard deviation. It is said to be more **efficient**.
+
+::: {.example title="Example 9.3: Mean or median?"}
+
+Suppose the population is normal, with a center of 100 and a standard deviation of 15. We took 10,000 samples of size 25, and we found the mean and the median of each one.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-
-df2 <- data.frame(
-  x = x,
-  a = dnorm(x, mean = mu, sd = 0.8),
-  b = dnorm(x, mean = mu, sd = 1.6)
-)
-
-ggplot(df2) +
-  geom_line(aes(x, a), color="blue", linewidth=1.2) +
-  geom_line(aes(x, b), color="red", linewidth=1.2) +
-  geom_vline(xintercept = mu, linetype="dashed") +
-  labs(title="Two Unbiased Estimators with Different Variability",
-       x="Value of statistic",
-       y="Density") +
-  annotate("text", x=mu, y=0, label="μ", vjust=-1) +
-  annotate("text", x=mu, y=.52, label="Estimator a", color="blue") +
-  annotate("text", x=mu, y=.28, label="Estimator b", color="red") +
-  theme_minimal()+
-  ylim(0,0.6)
+#| label: fig-09_eff
+#| fig-cap: Means and medians of 10,000 samples of 25 from a normal population with a center of 100.
+#| fig-height: 3
+#| fig-width: 7.5
+set.seed(96)
+m <- matrix(rnorm(250000, 100, 15), ncol = 25)
+bind_rows(tibble(panel = "Sample mean", x = rowMeans(m)),
+          tibble(panel = "Sample median", x = apply(m, 1, median))) |>
+  ggplot(aes(x)) +
+  geom_histogram(aes(fill = panel), binwidth = 1, center = 100, color = "white", linewidth = 0.2, show.legend = FALSE) +
+  geom_vline(xintercept = 100, linetype = "dashed", color = "red") +
+  scale_fill_manual(values = c(blue, orange)) +
+  facet_wrap(~ panel) +
+  labs(x = "Estimate", y = "Number of samples") +
+  theme(panel.grid.minor = element_blank())
 ```
 
-Both estimators are centered at $\mu$, so both are unbiased. However, estimator **a** has a **narrower sampling distribution**, meaning its values tend to cluster more tightly around the true parameter. Estimator **b** is more spread out, meaning its estimates fluctuate more from sample to sample.
+Both are centered at 100, so both are unbiased. But the medians are more spread out. Their standard deviation is about 25% larger. For a normal population, the mean is the better estimator.
 
-Because of this, estimator **a** is said to be **more efficient**—it has a smaller standard deviation and therefore produces more precise estimates.
+:::
 
-#### Another way to look at it
+This doesn't mean that the mean always wins. If the population has heavy tails or many outliers, the median can vary less than the mean.
 
-Consider the four dartboards shown below.
+### Four dartboards
+
+We can picture both ideas with darts. The center of the board is the parameter. Each dart is an estimate from a different sample.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-#| fig-width: 8
-#| fig-height: 8
-
-library(ggplot2)
-library(dplyr)
-library(tidyr)
-
+#| label: fig-09_darts
+#| fig-cap: Bias and variability. Each dot is the estimate from one sample, and the center of the board is the parameter.
+#| fig-width: 7
+#| fig-height: 7
 set.seed(2026)
-
-# ---- helper: make circles for a dartboard ----
-make_circle <- function(r, n = 400) {
-  tibble(
-    theta = seq(0, 2*pi, length.out = n),
-    x = r * cos(theta),
-    y = r * sin(theta),
-    r = r
-  )
-}
-
-# Dartboard rings (choose a few radii)
-rings <- bind_rows(
-  make_circle(1.00),
-  make_circle(0.75),
-  make_circle(0.50),
-  make_circle(0.25)
-)
-
-# ---- simulate "statistics" as dart throws ----
-n_points <- 60
-
-simulate_points <- function(n, mean_x, mean_y, sd) {
-  tibble(
-    x = rnorm(n, mean = mean_x, sd = sd),
-    y = rnorm(n, mean = mean_y, sd = sd)
-  )
-}
-
-# Parameter is the bullseye at (0,0).
-# Bias is illustrated by shifting the center away from (0,0).
-# Variance is illustrated by changing the spread (sd).
-
-pts <- bind_rows(
-  simulate_points(n_points,  0.0,  0.0, sd = 0.12) %>% mutate(scenario = "Unbiased\nLow variance"),
-  simulate_points(n_points,  0.0,  0.0, sd = 0.35) %>% mutate(scenario = "Unbiased\nHigh variance"),
-  simulate_points(n_points,  0.35, 0.25, sd = 0.12) %>% mutate(scenario = "Biased\nLow variance"),
-  simulate_points(n_points,  0.35, 0.25, sd = 0.35) %>% mutate(scenario = "Biased\nHigh variance")
-)
-
-# Add scenario to rings too (so each panel gets a dartboard)
-rings_faceted <- rings %>%
-  crossing(scenario = unique(pts$scenario))
-
-# Bullseye (the true parameter) for each panel
-bullseye <- tibble(x = 0, y = 0) %>%
-  crossing(scenario = unique(pts$scenario))
-
-# ---- plot ----
-ggplot() +
-  geom_path(
-    data = rings_faceted,
-    aes(x = x, y = y, group = r),
-    linewidth = 0.7
-  ) +
-  geom_hline(yintercept = 0, linewidth = 0.4, alpha = 0.35) +
-  geom_vline(xintercept = 0, linewidth = 0.4, alpha = 0.35) +
-  geom_point(
-    data = pts,
-    aes(x = x, y = y),
-    size = 2.2,
-    alpha = 0.75
-  ) +
-  geom_point(
-    data = bullseye,
-    aes(x = x, y = y),
-    size = 3.2,
-    shape = 4,   # x-mark
-    stroke = 1.1
-  ) +
+rings <- expand_grid(r = c(0.25, 0.5, 0.75, 1), th = seq(0, 2 * pi, length.out = 200)) |>
+  mutate(x = r * cos(th), y = r * sin(th))
+sc <- tibble(panel = c("Unbiased, low variability", "Unbiased, high variability",
+                       "Biased, low variability", "Biased, high variability"),
+             cx = c(0, 0, 0.35, 0.35), cy = c(0, 0, 0.25, 0.25), s = c(0.1, 0.3, 0.1, 0.3)) |>
+  mutate(panel = fct_inorder(panel))
+darts <- sc |> mutate(d = pmap(list(cx, cy, s), \(a, b, s) tibble(x = rnorm(40, a, s), y = rnorm(40, b, s)))) |>
+  unnest(d)
+ggplot(darts, aes(x, y)) +
+  geom_path(data = rings, aes(group = r), color = "gray60") +
+  geom_point(color = blue, alpha = 0.75, size = 2) +
+  annotate("point", x = 0, y = 0, shape = 4, size = 3.5, stroke = 1.3, color = "red") +
+  facet_wrap(~ panel) +
   coord_equal(xlim = c(-1.05, 1.05), ylim = c(-1.05, 1.05)) +
-  facet_wrap(~scenario, nrow = 2) +
-  labs(
-    title = "Unbiasedness and Variability",
-    x = NULL, y = NULL
-  ) +
-  theme_minimal(base_size = 12) +
-  theme(
-    panel.grid = element_blank(),
-    strip.text = element_text(size = 11),
-    axis.text = element_blank(),
-    axis.ticks = element_blank()
-  )
+  labs(x = NULL, y = NULL) +
+  theme(panel.grid = element_blank(), axis.text = element_blank())
 ```
 
-The dartboard analogy provides a useful way to visualize the two desirable properties of an estimator: **unbiasedness** and **low variability**. In the figure above, each panel shows a dartboard target. The **center of the target** represents the true population parameter (for example, the mean (\mu)). Each **dot** represents the value of a statistic calculated from a different random sample. In other words, each point corresponds to one realization of the estimator from repeated sampling.
+* *Unbiased, low variability.* This is what we want. The darts are centered on the target, and they are all close to it.
+* *Unbiased, high variability.* The aim is right, but any one dart can be far off. More data will help.
+* *Biased, low variability.* The darts agree with each other, and they are all wrong. This is dangerous, because the agreement looks like accuracy.
+* *Biased, high variability.* Nothing is right here.
 
-In the **unbiased, low-variance** case, the points are tightly clustered around the center of the target. This represents an estimator whose sampling distribution is centered at the true parameter and whose values do not vary much from sample to sample. Such an estimator is both **accurate** (it aims at the correct value) and **precise** (its estimates tend to fall close to that value). This is the ideal situation in statistical inference.
+In real life, we throw *one* dart, and we can't see the board. We don't know how close we are. What we can do is choose a method that is known to have good aim and a small spread.
 
-In the **unbiased, high-variance** case, the points are still centered around the bullseye, but they are much more widely scattered. On average the estimator still targets the correct parameter, but individual estimates can vary substantially from sample to sample. Although the estimator is unbiased, its large variability makes any single estimate less reliable.
+A larger sample reduces the variability. It doesn't fix the bias. If the sample itself is biased (@sec-02_04), more data will only give us a tighter group of darts in the wrong place.
 
-The **biased, low-variance** case shows points that are tightly clustered but clearly offset from the center of the target. Here the estimator produces very consistent values, but those values systematically miss the true parameter. This estimator is **precise but inaccurate**, meaning it repeatedly estimates the wrong value.
+### Interval estimates
 
-Finally, the **biased, high-variance** case shows points that are both scattered and shifted away from the center. In this situation the estimator neither targets the correct value nor produces stable estimates from sample to sample. This is the least desirable scenario.
+Suppose somebody tells you that the average commute in a city is 27 minutes. Is that from a sample of 10 people, or 10,000? A point estimate doesn't say. It gives no idea of how far off it might be.
 
-The dartboard analogy highlights the two goals of statistical estimation: we want estimators that **aim at the true parameter** (unbiasedness) and whose estimates **cluster tightly around it** (low variability). When comparing estimators, we therefore prefer those whose sampling distributions are centered at the parameter and have relatively small spread.
+A **confidence interval** is a range of plausible values for a parameter. Most of the intervals in this book have the same form:
 
+$$
+\text{point estimate} \pm \text{margin of error}
+$$
 
+The **margin of error** describes how far off the point estimate is likely to be because of random sampling. If a poll finds 46% with a margin of error of 3 points, the interval goes from 43% to 49%.
 
+Every confidence interval comes with a **confidence level**, such as 95%. We will see how to calculate these intervals in the next two sections. First, let's be clear about what the 95% means.
 
-### Why this matters
+### What does "95% confident" mean?
 
-In statistical inference we prefer estimators that satisfy both properties:
+Imagine that 100 researchers each take their own random sample of 200 people from the same population. Each of them calculates a 95% confidence interval for the same proportion, $p$. Since the samples are different, they get 100 different intervals.
 
-* **Unbiasedness:** the estimator is centered at the true parameter.
-* **Low variability:** the estimator tends to fall close to the parameter.
+```{r}
+#| echo: false
+#| label: fig-09_hundred
+#| fig-cap: Confidence intervals (95%) from 100 simulated samples of 200. The dashed line is the true proportion, 0.40. The orange intervals miss it.
+#| fig-height: 5.5
+set.seed(5)
+ci <- tibble(i = 1:100, p = rbinom(100, 200, 0.4) / 200) |>
+  mutate(m = 1.96 * sqrt(p * (1 - p) / 200), miss = p - m > 0.4 | p + m < 0.4)
+ggplot(ci, aes(y = i, color = miss)) +
+  geom_segment(aes(x = p - m, xend = p + m, yend = i), linewidth = 0.7) +
+  geom_point(aes(x = p), size = 0.9) +
+  geom_vline(xintercept = 0.4, linetype = "dashed", color = "red") +
+  scale_color_manual(values = c(blue, orange), guide = "none") +
+  labs(x = "Proportion", y = "Sample") +
+  theme(panel.grid.minor = element_blank())
+```
 
-These ideas help explain why certain statistics are used so frequently. For example, under random sampling the **sample mean** and **sample proportion** are unbiased estimators, and they also have relatively small variability compared with many alternatives. This combination of accuracy and precision makes them central tools throughout statistics.
+In @fig-09_hundred, `r sum(!ci$miss)` of the 100 intervals contain the true value, and `r sum(ci$miss)` miss it. If we repeated this many more times, about 95% of the intervals would contain it.
 
+**That is what 95% confidence means. The method gives an interval that contains the parameter in about 95% of all samples.** The confidence is in the *method*.
 
+Each researcher has only one of these intervals. The ones with an orange interval did nothing wrong. They were unlucky, and they have no way to know it. When we say "we are 95% confident that $p$ is between 0.35 and 0.48," we mean that we got this interval from a method that works 95% of the time.
 
+::: {.example title="Example 9.4: Reading an interval"}
 
+A study of 20 patients finds that a new diet lowered cholesterol by an average of 18 mg/dL, with a 95% confidence interval of 15 to 21 mg/dL.
+
+*A correct statement:* We are 95% confident that the mean reduction for all patients like these is between 15 and 21 mg/dL.
+
+*Wrong:* "95% of patients will have a reduction between 15 and 21." The interval is about the *mean*. Individual patients vary a lot more than that.
+
+*Wrong:* "95% of all studies will find a mean between 15 and 21." Other studies will have their own intervals, centered in other places.
+
+*Wrong:* "We are 95% confident that the mean for these 20 patients is between 15 and 21." We know the mean for these patients. It is 18.
+
+:::
+
+What about "there is a 95% *probability* that $\mu$ is between 15 and 21"? Many people say this, and it is close to the right idea. But strictly speaking it isn't correct. The mean $\mu$ is a fixed number. It is either in this interval or it isn't, and nothing about it is random. The randomness was in choosing the sample. That is why we use the word *confident* once we have the numbers.
+
+### Confidence and width
+
+Why not use 100% confidence? We could. We are 100% confident that a proportion is between 0 and 1. But that tells us nothing.
+
+There is a trade-off. To be more confident of catching the parameter, we need a wider net.
+
+```{r}
+#| echo: false
+#| label: fig-09_level
+#| fig-cap: Confidence intervals at four levels for the same data, 36 successes out of 200.
+#| fig-height: 2.4
+tibble(l = c(0.80, 0.90, 0.95, 0.99)) |>
+  mutate(m = qnorm(1 - (1 - l) / 2) * sqrt(0.18 * 0.82 / 200), lab = fct_inorder(scales::percent(l, accuracy = 1))) |>
+  ggplot(aes(y = lab)) +
+  geom_segment(aes(x = 0.18 - m, xend = 0.18 + m, yend = lab), linewidth = 2, color = blue) +
+  geom_point(aes(x = 0.18), size = 3, color = orange) +
+  labs(x = "Proportion", y = "Confidence level") +
+  theme(panel.grid.minor = element_blank())
+```
+
+Three things affect the width of an interval.
+
+* **The confidence level.** More confidence means a wider interval.
+* **The sample size.** More data means a narrower interval.
+* **The variability in the population.** If individuals vary a lot, the interval is wider.
+
+We usually choose the first two. Most fields use 95% by custom. There is nothing special about it.
+
+### Things to watch out for
+
+#### The margin of error isn't a maximum
+
+It is easy to read "plus or minus 3 points" as a promise that the poll is off by no more than 3 points. It isn't. At the 95% level, about 1 poll in 20 will be off by *more* than its margin of error.
+
+#### The margin of error only covers random sampling
+
+It doesn't include bad questions, people who don't answer, or a sample that isn't random. The real error in a poll is often larger than its margin of error.
+
+#### Some values are more plausible than others
+
+Not all of the values in an interval are equally believable. The values near the middle fit the data better than those near the ends. And nothing special happens right at the edge. A value just outside a 95% interval is only a little less plausible than one just inside.
+
+#### Many intervals
+
+If you calculate twenty 95% intervals, you should expect about one of them to miss. You won't know which one.
 
 ### Working in JMP
 
-JMP makes it straightforward to compute both point and interval estimates:
+* For a quantitative variable, choose **Analyze → Distribution** and put the variable in *Y, Columns*. The *Summary Statistics* table shows the mean (the point estimate). It also shows *Upper 95% Mean* and *Lower 95% Mean*, which are the two ends of a 95% confidence interval.
 
-* **For a mean:** After opening your data table, choose **Analyze → Distribution** and assign your variable to *Y*.  The output displays the sample mean (the point estimate).  To add a confidence interval for the mean, click the red triangle next to the variable name and select **Confidence Interval**.  JMP will display the interval estimate along with the margin of error.
-* **For a proportion:** If your data are coded as 1 = success and 0 = failure, choose **Analyze → Distribution** and assign the binary variable to *Y*.  Under the red triangle menu select **Confidence Interval** to obtain a confidence interval for the proportion.  JMP uses the normal approximation when the number of successes and failures is sufficiently large.
+* To use another confidence level, click the red triangle next to the name of the variable and choose **Confidence Interval**.
+
+* For a categorical variable, do the same thing. The *Frequencies* table shows the sample proportion for each category, and **Confidence Interval** in the red triangle menu adds an interval for each one. Make sure that the variable is set to *nominal*. If it is coded with 0 and 1 and JMP thinks that it is continuous, you will get an interval for a mean.
 
 ### Recap
 
-| **Keyword**                | **Definition** |
-|----------------------------|----------------|
-| **Point estimator**          | A single statistic that estimates a population parameter. |
-| **Interval estimator**        | A range of plausible values for a parameter formed by adding and subtracting a margin of error from the point estimate. |
-| **Margin of error**          | The maximum expected difference between the point estimate and the true parameter; it determines the width of the confidence interval. |
-| **Confidence interval**      | An interval estimate that includes the unknown parameter with a specified level of confidence. |
-| **Unbiased estimator**         | An estimator whose sampling distribution is centered at the parameter (its expected value equals the parameter). |
-
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Point estimate** | A single number, calculated from a sample, used as the best guess for a parameter. |
+| **Estimator** | The statistic used to get a point estimate. |
+| **Unbiased estimator** | An estimator whose sampling distribution has a mean equal to the parameter. |
+| **Efficient** | Having a small standard deviation compared with other estimators of the same parameter. |
+| **Interval estimate (confidence interval)** | A range of plausible values for a parameter, with a stated confidence level. |
+| **Margin of error** | How far off a point estimate is likely to be because of random sampling. It is half the width of the interval. |
+| **Confidence level** | The percentage of all samples for which the method gives an interval that contains the parameter. |
 
 ### Check your understanding
 
-:::{.callout-note collapse="false" title="Problems"}
+::: {.callout-note collapse="false" title="Problems"}
 
-1. Explain why relying solely on a point estimate can be misleading.  What extra information does a confidence interval provide?
-2. In a pilot study of 20 patients, the average cholesterol reduction after a dietary intervention is 18 mg/dL.  Describe the difference between reporting this number alone and reporting a 95% confidence interval of (15 mg/dL, 21 mg/dL).
+1. Explain why relying only on a point estimate can be misleading. What extra information does a confidence interval give?
+
+2. In a pilot study of 20 patients, the average reduction in cholesterol after a change in diet is 18 mg/dL. Describe the difference between reporting this number alone and reporting a 95% confidence interval of (15 mg/dL, 21 mg/dL).
+
+3. A 95% confidence interval for the mean number of hours that students at a college sleep is (6.4, 7.0). Which of these are correct?
+
+    a) 95% of the students sleep between 6.4 and 7.0 hours.
+    b) We are 95% confident that the mean for all students at the college is between 6.4 and 7.0 hours.
+    c) If we took many samples, 95% of them would have a mean between 6.4 and 7.0 hours.
+    d) The sample mean was 6.7 hours.
+
+4. A 95% confidence interval for a proportion is (0.42, 0.50). Find the point estimate and the margin of error.
+
+5. Two students use the same data. One reports the interval (12.1, 15.9), and the other reports (11.5, 16.5). One of them used 90% confidence and the other used 99%. Which is which?
+
+6. A bathroom scale always reads between 3.9 and 4.1 pounds too high. Describe it in terms of bias and variability. Would it help to weigh yourself ten times and take the average?
+
+7. You see 4 taxis, and the largest number is 240. Use the unbiased estimator to estimate the number of taxis.
+
+8. A state agency makes a separate 95% confidence interval for the unemployment rate in each of 200 towns. About how many of the intervals would you expect to miss the true rate? Can the agency tell which ones?
+
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
-1. **Why point estimates need help.** A point estimate is only one number drawn from a single sample.  Because different random samples produce different statistics, the point estimate alone does not convey how much uncertainty surrounds it.  A confidence interval couples the point estimate with a margin of error, giving a range of plausible values for the parameter and a level of confidence.  This range reflects the variability of the statistic due to sampling.
 
-2. **Reporting cholesterol reductions.** Saying that the average reduction is 18 mg/dL hides the fact that the true mean reduction might be lower or higher.  Reporting a 95% confidence interval of (15, 21) mg/dL communicates that, based on the data, we are 95% confident the true mean reduction lies between 15 and 21 mg/dL.  The interval reveals both the estimate and the uncertainty, which is essential for informed decision making.
+1. A point estimate is one number from one sample, and a different sample would have given a different number. By itself, it doesn't say how far off it might be. A confidence interval gives a range of plausible values and a confidence level, so the reader can see how much uncertainty there is.
+
+2. The number 18 alone hides the fact that the true mean reduction could be lower or higher. The interval says that we are 95% confident that the true mean reduction is between 15 and 21 mg/dL. In particular, it says that the diet very likely has some effect, since values near 0 aren't plausible.
+
+3. (b) and (d) are correct. (a) confuses the mean with individual students. (c) is wrong because other samples would be centered around the true mean, which we don't know, and not around our interval. (d) is correct because the sample mean is in the middle of the interval.
+
+4. The point estimate is the middle, $(0.42+0.50)/2 = 0.46$. The margin of error is half of the width, 0.04.
+
+5. The wider interval, (11.5, 16.5), has the higher confidence level, 99%.
+
+6. The scale has low variability and a large bias of about 4 pounds. The average of ten readings would still be about 4 pounds too high. Averaging reduces variability, but it doesn't reduce bias.
+
+7. $240(5/4) - 1 = 299$.
+
+8. About 5% of 200, or 10 intervals. The agency can't tell which ones they are.
+
 :::
 
 ## Confidence Intervals for a Population Proportion {#sec-09_02}
 
-> “Be approximately right rather than exactly wrong."” – John Tukey
+> “Be approximately right rather than exactly wrong.” – John Tukey
 
-When outcomes are categorical—responders vs. non‑responders to a treatment, default vs. no default on a loan, presence or absence of a gene mutation—the parameter of interest is the **population** proportion, denoted $p$.  
+Did the patient respond to the treatment? Did the customer come back? Does this person carry the gene? When there are two possible outcomes, the parameter we want is the population proportion, $p$. Our point estimate is the sample proportion, $\hat p = x/n$, where $x$ is the number of successes.
 
-We estimate $p$ with the **sample** proportion $\hat{p} = x/n$, where $x$ is the number of successes in a random sample of size $n$.  
+### Turning the sampling distribution around
 
-As discussed in Chapter 8, if the sample is large and the number of successes and failures are both at least about 15, the sampling distribution of $\hat{p}$ is approximately normal with mean $p$ and standard error $\sqrt{p(1-p)/n}$. That is,
+From @sec-08_02, we know that if the sample is large enough, $\hat p$ is approximately normal, with a mean of $p$ and a standard deviation of $\sqrt{p(1-p)/n}$. In a normal distribution, 95% of the values are within 1.96 standard deviations of the mean. So,
+
+*in about 95% of samples, $\hat p$ is within 1.96 standard deviations of $p$.*
+
+Now turn it around. If $\hat p$ is within a certain distance of $p$, then $p$ is within that same distance of $\hat p$. If your friend is within a mile of you, then you are within a mile of your friend. So,
+
+*in about 95% of samples, $p$ is within 1.96 standard deviations of $\hat p$.*
+
+We know $\hat p$. So if we start there and go 1.96 standard deviations in each direction, we get an interval that contains $p$ for about 95% of samples. That is a 95% confidence interval.
+
+### The standard error
+
+There is one problem. The standard deviation is $\sqrt{p(1-p)/n}$, and it has $p$ in it, which is what we are trying to find! We do the natural thing and use $\hat p$ in its place.
+
+When we estimate the standard deviation of a statistic from data, we call it a **standard error**. For a proportion, it is
+
 $$
-\begin{align*}
-\hat{p} \overset{\cdot}{\sim}N\left(p, \sqrt{\frac{p(1-p)}{n}}\right)
-\end{align*}
-$$
-for large $n$. 
-
-Recall from Chapter 7, that a normal random variable can be transformed to a standard normal random variable by taking the z-score. For $\hat{p}$, the z-score is
-$$
-z = \frac{\hat p - p}{\sqrt{\frac{p(1-p)}{n}}}
-$$
-
-Using the normal distribution, we choose some area under the curve and find the values of $z_{\alpha/2}$ that satisfies 
-$$
-P(-z_{\alpha/2}<Z<z_{\alpha/2}) = 1-\alpha
-$$
-where
-
-- $1-\alpha$ is the area in the middle you choose,
-- $\alpha$ is the area in the tails
-- $z_{\alpha/2}$ is the value on the standard normal distribution that has $\alpha/2$ area to the right. 
-
-The value $z_{\alpha/2}$ is often referred to as the **critical value**. 
-
-For example, if we chose 95% of the area under the curve, then we would have
-$$
-P(-z_{0.025}<Z<z_{0.025}) = 0.95
+se = \sqrt{\frac{\hat p(1-\hat p)}{n}}
 $$
 
-Using the Distribution Calculator in JMP:
-![](images/criticalvalue1.png)
+### The critical value
 
-Thus, we would have
-$$
-z_{\alpha/2} = 1.96
-$$
-and
-$$
-P(-1.96<Z<1.96) = 0.95
-$$
-when we use 95%.
+For 95% confidence we used 1.96. For other levels we need a different number of standard errors. This number is called the **critical value**, and we write it as $z_{\alpha/2}$.
 
-Let's keep everything general and look at the interval 
-$$
--z_{\alpha/2}<Z<z_{\alpha/2}
-$$
+The notation looks strange, but it says something simple. The confidence level is written as $1-\alpha$. For 95% confidence, $1-\alpha = 0.95$, so $\alpha=0.05$. That is the area that is left over. We split it between the two tails, so each tail has an area of $\alpha/2 = 0.025$. The critical value $z_{\alpha/2}$ is the z-score with that much area to its *right*.
 
-Since we said that $\hat p$ can be converted into the standard normal, we can substitute the z-score for $\hat p$ into this interval:
-$$
--z_{\alpha/2}<\frac{\hat p - p}{\sqrt{\frac{p(1-p)}{n}}}<z_{\alpha/2}
-$$
-Let's now solve this for $p$ in the numerator:
-$$
-\begin{align*}
--z_{\alpha/2}<\frac{\hat p - p}{\sqrt{\frac{p(1-p)}{n}}}<z_{\alpha/2} \Longrightarrow& -z_{\alpha/2}\sqrt{\frac{p(1-p)}{n}}<{\hat p - p}<z_{\alpha/2}\sqrt{\frac{p(1-p)}{n}}\\
-\Longrightarrow& -\hat p-z_{\alpha/2}\sqrt{\frac{p(1-p)}{n}}<{ - p}<-\hat p+z_{\alpha/2}\sqrt{\frac{p(1-p)}{n}}\\
-\Longrightarrow& \hat p+z_{\alpha/2}\sqrt{\frac{p(1-p)}{n}}>{  p}>\hat p-z_{\alpha/2}\sqrt{\frac{p(1-p)}{n}}\\
-\Longrightarrow& \hat p-z_{\alpha/2}\sqrt{\frac{p(1-p)}{n}}<{  p}<\hat p+z_{\alpha/2}\sqrt{\frac{p(1-p)}{n}}\\
-\end{align*}
-$$
+```{r}
+#| echo: false
+#| label: fig-09_crit
+#| fig-cap: Critical values for 95% confidence. The area in the middle is 0.95, and each tail has an area of 0.025.
+#| fig-height: 3
+cv <- tibble(z = seq(-3.6, 3.6, 0.01), y = dnorm(z))
+ggplot(cv, aes(z, y)) +
+  geom_area(data = filter(cv, abs(z) <= 1.96), fill = light) +
+  geom_area(data = filter(cv, z <= -1.96), fill = orange) +
+  geom_area(data = filter(cv, z >= 1.96), fill = orange) +
+  geom_line(linewidth = 0.8) +
+  annotate("text", x = 0, y = 0.16, label = "0.95", size = 5) +
+  annotate("text", x = c(-2.7, 2.7), y = 0.05, label = "0.025", size = 4.2) +
+  scale_x_continuous(breaks = c(-1.96, 0, 1.96)) +
+  labs(x = "z", y = NULL) +
+  theme(panel.grid = element_blank(), axis.text.y = element_blank(), axis.line.x = element_line())
+```
 
-Thus, 
-$$
-\hat p\pm z_{\alpha/2}\sqrt{\frac{p(1-p)}{n}}
-$$
-is a $(1-\alpha)100\%$ confidence interval for $p$.
+These are the most common ones.
 
-Note that we have a problem with this interval. The goal of the above confidence interval is to give an interval estimate for the unknown parameter $p$. How can we calculate this interval that has $p$ in the standard deviation if we don't know $p$. When we have a situation like this, we estimate the standard deviation with statistics that we do know. In this case, we use the statistic $\hat p$ as an estimate of $p$. 
+| Confidence level | $\alpha$ | $\alpha/2$ | $z_{\alpha/2}$ |
+| :---: | :---: | :---: | :---: |
+| 90% | 0.10 | 0.05 | 1.645 |
+| 95% | 0.05 | 0.025 | 1.960 |
+| 99% | 0.01 | 0.005 | 2.576 |
 
-When a standard deviation of a sampling distribution is estimated, we call it the **standard error**. 
+### The interval
 
-Using the standard error, we can construct a $(1-\alpha)100\%$ confidence interval for $p$ with 
+A $(1-\alpha)100\%$ confidence interval for a population proportion is
+
 $$
 \hat p\pm z_{\alpha/2}\sqrt{\frac{\hat p(1-\hat p)}{n}}
 $$
 
-where 
+The part after the $\pm$ is the margin of error. It is the critical value times the standard error.
 
-- $\hat p$ is the point estimate
-- $\sqrt{\frac{\hat p(1-\hat p)}{n}}$ is the standard error
-- $z_{\alpha/2}\sqrt{\frac{\hat p(1-\hat p)}{n}}$ is the margin of error.
+We can use this interval if
 
-This interval is valid if
+* the data come from a random sample,
+* the observations are independent (the sample is less than 10% of the population), and
+* there are at least 15 successes and at least 15 failures: $n\hat p \ge 15$ and $n(1-\hat p)\ge 15$.
 
-- $n\hat p \ge 15$
-- $n(1-\hat p)\ge 15$
+For the last one, you don't need to calculate anything. Just count. $n\hat p$ is the number of successes in your sample, and $n(1-\hat p)$ is the number of failures.
 
+::: {.callout-tip collapse="true" title="For those who want to see the math"}
 
-:::{.example collapse="false" title="Example 9.1: Estimating a gene mutation prevalence"}
+Since the z-score of $\hat p$ is approximately standard normal,
 
-Suppose a geneticist screens $n=200$ individuals for a particular mutation and finds $x=36$ carriers.  Then $\hat{p} = 36/200 = 0.18$.
-
-Suppose we want a 95% confidence interval for $p$ the true proportion of the population that has the mutation. We have
 $$
-n\hat p = 200(36/200) = 36\ge 15
+P\left(-z_{\alpha/2}<\frac{\hat p - p}{\sqrt{\frac{p(1-p)}{n}}}<z_{\alpha/2}\right) \approx 1-\alpha
 $$
-and
-$$
-n(1-\hat p) = 200(164/200)=164\ge 15
-$$
-Since both conditions hold, we can construct the 95% confidence interval.
 
-For a 95% confidence interval, $z_{0.025} = 1.96$.  The standard error is 
+Now solve the inequality for the $p$ in the numerator:
+
 $$
-\sqrt{\frac{\hat{p}(1-\hat{p})}{n}} = \sqrt{\frac{0.18(1-0.18)}{200}} \approx 0.027
-$$  
-The margin of error is 
+\begin{align*}
+-z_{\alpha/2}<\frac{\hat p - p}{\sqrt{\frac{p(1-p)}{n}}}<z_{\alpha/2} \Longrightarrow& -z_{\alpha/2}\sqrt{\frac{p(1-p)}{n}}<{\hat p - p}<z_{\alpha/2}\sqrt{\frac{p(1-p)}{n}}\\
+\Longrightarrow& -\hat p-z_{\alpha/2}\sqrt{\frac{p(1-p)}{n}}<{ - p}<-\hat p+z_{\alpha/2}\sqrt{\frac{p(1-p)}{n}}\\
+\Longrightarrow& \hat p-z_{\alpha/2}\sqrt{\frac{p(1-p)}{n}}<{  p}<\hat p+z_{\alpha/2}\sqrt{\frac{p(1-p)}{n}}
+\end{align*}
 $$
-m = 1.96\times 0.027 \approx 0.053
-$$
-The 95% confidence interval is $0.18 \pm 0.053$, or $(0.127,\,0.233)$.  We are 95% confident that between 12.7% and 23.3% of the population carries the mutation.
+
+In the last step we multiplied by $-1$, which reverses the inequalities. To get the interval in the text, replace $p$ with $\hat p$ inside the square roots.
 
 :::
 
-:::{.example collapse="false" title="Example 9.2: Repeat-purchase rate in online retail"}
+::: {.example title="Example 9.5: Estimating the prevalence of a gene mutation"}
 
-A business analyst wants to estimate the proportion of customers who make a repeat purchase within 30 days.  In a simple random sample of 500 customers, 120 made a repeat purchase. Here $\hat{p} = 120/500 = 0.24$. We have
+A geneticist screens a random sample of 200 people for a mutation and finds 36 carriers. Find a 95% confidence interval for $p$, the proportion of the population that has the mutation.
+
+*Conditions.* There are 36 successes and 164 failures. Both are at least 15.
+
+*Point estimate.* $\hat{p} = 36/200 = 0.18$
+
+*Standard error.*
+
 $$
-n\hat p = 500(120/500)=120\ge 15
-$$
-and
-$$
-n(1-\hat p)=500(380/500)=380\ge 15
+se = \sqrt{\frac{0.18(0.82)}{200}} \approx 0.027
 $$
 
-A 95% confidence level uses $z_{0.025} = 1.96$.  The standard error is $\sqrt{0.24\times 0.76/500} \approx 0.019$.  The margin of error is $1.96\times 0.019 \approx 0.037$.  Thus the 95% confidence interval is $(0.203,\,0.277)$.  We can report that the true repeat‑purchase rate is between 20.3% and 27.7% with 95% confidence.
+*Margin of error.* $1.96(0.027) \approx 0.053$
+
+*Interval.* $0.18 \pm 0.053$, or $(0.127,\ 0.233)$
+
+We are 95% confident that between 12.7% and 23.3% of the population carries the mutation.
 
 :::
 
+::: {.example title="Example 9.6: Repeat purchases"}
 
-### Conditions and cautions
+In a random sample of 500 customers of an online store, 120 made another purchase within 30 days. There are 120 successes and 380 failures, so we can use the formula. The sample proportion is $120/500 = 0.24$, and the standard error is $\sqrt{0.24(0.76)/500} \approx 0.019$. For 95% confidence, the interval is
 
-The normal approximation works well when both $n\hat{p}$ and $n(1-\hat{p})$ are at least about 15.  When the sample size is small or the proportion is very close to 0 or 1, the distribution of $\hat{p}$ is skewed.  In such situations, exact binomial methods or bootstrap confidence intervals may provide more accurate results.  Always check that the sample is random and that the binary outcome is independent across individuals.
+$$
+0.24 \pm 1.96(0.019) = 0.24 \pm 0.037
+$$
+
+We are 95% confident that between 20.3% and 27.7% of all customers make another purchase within 30 days.
+
+:::
+
+### Using an interval to answer a question
+
+A confidence interval is a list of plausible values. We can use it to check whether a certain value is one of them.
+
+::: {.example title="Example 9.7: Too close to call"}
+
+In a random sample of 800 voters, 52% plan to vote for a candidate. Is the candidate winning?
+
+The standard error is $\sqrt{0.52(0.48)/800} \approx 0.0177$, and the margin of error is $1.96(0.0177) \approx 0.035$. The 95% confidence interval is $(0.485,\ 0.555)$.
+
+The interval includes values below 0.50, so it is plausible that the candidate is *losing*. The 52% in the sample could easily be sampling error. This is why reporters say that a race is "too close to call" or "within the margin of error."
+
+:::
+
+::: {.example title="Example 9.8: Checking a claim"}
+
+In @sec-08_02, an email company said that 30% of people open a client's messages. In the client's random sample of 400 people, 25% did. A 95% confidence interval is
+
+$$
+0.25 \pm 1.96\sqrt{\frac{0.25(0.75)}{400}} = 0.25 \pm 0.042 \qquad \text{or} \qquad (0.208,\ 0.292)
+$$
+
+The claim of 30% isn't in the interval, so it isn't a plausible value. This agrees with what we found in Chapter 8. But the interval tells us more. It says which values *are* plausible.
+
+:::
+
+### When the counts are too small
+
+What if there aren't 15 successes and 15 failures? The formula can fail badly.
+
+::: {.example title="Example 9.9: No side effects at all"}
+
+In a trial of a new drug, none of the 50 patients had a serious side effect. So $\hat p=0$, and
+
+$$
+0 \pm 1.96\sqrt{\frac{0(1)}{50}} = 0 \pm 0
+$$
+
+The formula says that we are 95% confident that the proportion is exactly 0. That can't be right. If 2% of all patients had this side effect, there would still be a $0.98^{50} \approx 0.36$ probability of seeing none in a sample of 50.
+
+There is a handy shortcut for this case. If there are 0 successes in $n$ trials, a 95% upper limit for $p$ is about $3/n$. This is called the **rule of three**. Here, $3/50 = 0.06$. We can say with 95% confidence that no more than about 6% of patients would have the side effect.
+
+:::
+
+*None* in a small study is much weaker evidence than it sounds.
+
+If you have some successes, but fewer than 15, there is a simple fix. **Add 2 successes and 2 failures to the data**, and then use the usual formula with the new counts. This is called the **plus four** interval, because it adds four observations. It is meant for 95% confidence. It seems like cheating, but it works very well.
+
+::: {.example title="Example 9.10: Defective parts"}
+
+An inspector finds 6 defective parts in a random sample of 80. There are fewer than 15 successes, so we use the plus four interval. Now we have 8 successes out of 84:
+
+$$
+\tilde p = \frac{6+2}{80+4} = \frac{8}{84} \approx 0.095
+$$
+
+$$
+0.095 \pm 1.96\sqrt{\frac{0.095(0.905)}{84}} \approx 0.095 \pm 0.063
+$$
+
+We are 95% confident that between 3.2% and 15.8% of the parts are defective.
+
+:::
+
+How well do the two methods work? For any value of $p$, we can calculate exactly how often each one gives an interval that contains $p$. It *should* be 95%.
+
+```{r}
+#| echo: false
+#| label: fig-09_cover
+#| fig-cap: How often "95%" intervals contain p when n = 50. The dashed line is 95%.
+#| fig-height: 3.4
+cov <- \(p, a, n = 50) {
+  k <- 0:n; q <- (k + a) / (n + 2 * a); m <- 1.96 * sqrt(q * (1 - q) / (n + 2 * a))
+  sum(dbinom(k, n, p) * (q - m <= p & q + m >= p))
+}
+lv <- c("Usual formula", "Plus four")
+expand_grid(p = seq(0.01, 0.99, 0.005), a = c(0, 2)) |>
+  mutate(cv = map2_dbl(p, a, cov), meth = factor(ifelse(a == 0, lv[1], lv[2]), levels = lv)) |>
+  ggplot(aes(p, cv, color = meth)) +
+  geom_hline(yintercept = 0.95, linetype = "dashed", color = "gray40") +
+  geom_line(linewidth = 0.7) +
+  scale_color_manual(values = c(orange, blue)) +
+  scale_y_continuous(labels = scales::percent, limits = c(0.35, 1)) +
+  labs(x = "True proportion", y = "Intervals that contain p", color = NULL) +
+  theme(legend.position = "top", panel.grid.minor = element_blank())
+```
+
+In @fig-09_cover, the usual formula is fine when $p$ is near the middle. Near the ends it falls apart. If $p=0.02$, a "95%" interval from 50 people only works about 64% of the time. The plus four interval stays near 95% or above it almost everywhere. (The lines are jagged because the number of successes has to be a whole number.)
+
+You may read that the bootstrap is a good choice for small counts. It isn't. We saw in @sec-08_04 that it fails in the same way as the formula. With 0 successes, it also gives a standard error of 0.
+
+### Things to watch out for
+
+#### Which number is in doubt?
+
+We are never "95% confident that $\hat p$ is in the interval." The sample proportion is always in the interval, since it is right in the middle. The interval is for $p$.
+
+#### Who is in the population?
+
+The interval is about the population that you sampled from. If you surveyed the customers who came in on a Tuesday morning, you have an interval for customers who come in on Tuesday mornings.
+
+#### A huge sample can still be wrong
+
+An online poll with 50,000 answers has a margin of error of less than half a percentage point. If the people who answered chose to do so themselves, that number means nothing. The formula assumes a random sample.
+
+#### Limits below 0 or above 1
+
+With small counts, the formula can give a lower limit below 0. Proportions can't be negative. Take it as a warning that you should check your counts and use a better method.
 
 ### Working in JMP
 
-To compute a confidence interval for a proportion in JMP:
+* If you have the raw data, choose **Analyze → Distribution** with the (nominal) variable in *Y, Columns*. Then choose **Confidence Interval** from the red triangle menu, and pick a level.
 
-1. Organize your data so that the binary outcome is coded as 1 = success and 0 = failure.
-2. Use **Analyze → Distribution** and assign the binary variable to *Y*.
-3. Under the red triangle menu, select **Confidence Interval**.  JMP will report the sample proportion, the standard error and the confidence interval.  You can specify the confidence level if you wish to use something other than 95%.
-4. To explore the sampling distribution interactively, use **Graph Builder** and select **Bootstrap** from the red triangle.  Choose the *proportion* statistic and set the number of resamples.  JMP will display the bootstrap distribution, which approximates the sampling distribution.
+* If you only have the counts, make a data table with two rows: one column with the names of the categories and one with the counts. In the *Distribution* window, put the column of counts in *Freq*.
+
+* **JMP's answer won't match yours exactly.** It uses a different formula, called the *score* (or *Wilson*) interval. It works well even with small counts, for much the same reason that the plus four interval does. For 36 successes out of 200, JMP should give about (0.133, 0.239), and our formula gives (0.127, 0.233). With large samples, the two are almost the same.
+
+* To find a critical value, use **Student → Applets → Distribution Calculator**. Choose *Normal* and look for the values that have your confidence level as the area between them.
 
 ### Recap
 
-| **Keyword**                                 | **Definition** |
-|---------------------------------------------|----------------|
-| **Standard error of $\hat{p}$**    | The estimated standard deviation of the sampling distribution of $\hat{p}$, estimated by $\sqrt{\hat{p}(1-\hat{p})/n}$. |
-| **Critical value**             | A quantile of the standard normal distribution used to achieve a desired confidence level (e.g., $z_{0.025}=1.96$ for 95%). |
-| **Confidence interval for $p$**    | The interval $\hat{p} \pm z_{\alpha/2}\sqrt{\hat{p}(1-\hat{p})/n}$ that contains $p$ with a specified level of confidence. |
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Standard error of $\hat p$** | The estimated standard deviation of $\hat p$, $\sqrt{\hat p(1-\hat p)/n}$. |
+| **Critical value ($z_{\alpha/2}$)** | The z-score with an area of $\alpha/2$ to its right. For 95% confidence, it is 1.96. |
+| **Confidence interval for $p$** | $\hat p \pm z_{\alpha/2}\sqrt{\hat p(1-\hat p)/n}$ |
+| **Condition** | At least 15 successes and at least 15 failures in the sample. |
+| **Plus four interval** | A 95% interval that adds 2 successes and 2 failures to the data. It is useful for small counts. |
+| **Rule of three** | With 0 successes in $n$ trials, a 95% upper limit for $p$ is about $3/n$. |
 
 ### Check your understanding
 
-:::{.callout-note collapse="false" title="Problems"}
+::: {.callout-note collapse="false" title="Problems"}
 
-1. In a study of a new vaccine, 75 out of 250 randomly selected participants experienced mild side effects.  Compute a 90% confidence interval for the proportion of all vaccine recipients who experience side effects.
-2. A marketing survey of $1{,}000$ customers finds that 280 prefer a new product design.  At the 99% confidence level, estimate the population proportion of customers who prefer the new design and interpret the result.
+1. In a study of a new vaccine, 75 out of 250 randomly selected participants had mild side effects. Find a 90% confidence interval for the proportion of all recipients who would have side effects.
+
+2. A survey of a random sample of 1,000 customers finds that 280 prefer a new product design. Find a 99% confidence interval for the proportion of all customers who prefer the new design, and interpret the result.
+
+3. In a random sample of 1,000 residents, 540 support a new park. Is there good evidence that a majority of all residents support it?
+
+4. In a random sample of 60 students, 9 are left-handed.
+
+    a) Why shouldn't we use the usual formula?
+    b) Find the 95% plus four interval.
+
+5. A new procedure was done on 300 patients without a single serious complication. Use the rule of three to say what we can conclude about the complication rate.
+
+6. A news website asks its readers whether a law should be repealed. Of the 20,000 who respond, 71% say yes. A reporter calculates a margin of error of 0.6 percentage points. What is wrong with this?
+
+7. Find the critical value for a confidence level of 98%. What is $\alpha/2$?
+
+8. A report says, "We are 95% confident that between 36% and 44% of the people *in our sample* have a pet." What is wrong with this statement?
+
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
-1. **Vaccine side effects.** $\hat{p} = 75/250 = 0.30$.  For a 90% confidence level, $z_{0.05} = 1.645$.  The standard error is $\sqrt{0.30\times 0.70/250} \approx 0.0289$.  The margin of error is $1.645\times 0.0289 \approx 0.0476$.  Thus the confidence interval is $0.30 \pm 0.0476$, or $(0.2524,\,0.3476)$.  We are 90% confident that between 25.2% and 34.8% of all vaccine recipients will experience mild side effects.
 
-2. **Preference for new design.** $\hat{p} = 280/1000 = 0.28$.  For a 99% confidence level, $z_{0.005} = 2.576$.  The standard error is $\sqrt{0.28\times 0.72/1000} \approx 0.0141$.  The margin of error is $2.576\times 0.0141 \approx 0.0363$.  The 99% confidence interval is $(0.2437,\,0.3163)$.  We can say with 99% confidence that between 24.4% and 31.6% of all customers prefer the new design.
+1. $\hat{p} = 75/250 = 0.30$, and there are 75 successes and 175 failures. The standard error is $\sqrt{0.30(0.70)/250} \approx 0.029$. For 90% confidence, the critical value is 1.645, so the margin of error is about 0.048. The interval is $(0.252,\ 0.348)$. We are 90% confident that between 25.2% and 34.8% of all recipients would have mild side effects.
+
+2. $\hat{p} = 0.28$, and the standard error is $\sqrt{0.28(0.72)/1000} \approx 0.0142$. The margin of error is $2.576(0.0142) \approx 0.037$, and the interval is $(0.243,\ 0.317)$. We are 99% confident that between 24.3% and 31.7% of all customers prefer the new design.
+
+3. Yes. $\hat p = 0.54$, the standard error is about 0.0158, and the 95% confidence interval is $0.54 \pm 0.031$, or $(0.509,\ 0.571)$. All of the plausible values are above 0.50.
+
+4. (a) There are only 9 successes, and we need at least 15. (b) $\tilde p = 11/64 \approx 0.172$. The standard error is $\sqrt{0.172(0.828)/64} \approx 0.047$, and the margin of error is about 0.092. The interval is $(0.079,\ 0.264)$.
+
+5. The upper limit is about $3/300 = 0.01$. We are 95% confident that the complication rate is no more than about 1%. We can't conclude that it is 0.
+
+6. The people who responded chose to do so, and they aren't a random sample of anyone. The formula for the margin of error doesn't apply, and the large number of responses doesn't help.
+
+7. For 98% confidence, $\alpha = 0.02$ and $\alpha/2 = 0.01$. The z-score with an area of 0.01 to its right is about 2.326.
+
+8. We know exactly what percentage of the sample has a pet. The interval is for the *population*.
+
 :::
 
 ## Confidence Intervals for a Population Mean {#sec-09_03}
 
 > “Statistics cannot be any smarter than the people who use them. And in some cases, they can make smart people do dumb things.” – Charles Wheelan
 
+Now we move from categories to numbers. How long is the average hospital stay? How much does the average customer spend? The parameter is the population mean, $\mu$, and our point estimate is the sample mean, $\bar x$.
 
+We could try the same plan as in the last section. By the Central Limit Theorem, $\bar x$ is approximately normal, with a standard deviation of $\sigma/\sqrt n$ (@sec-08_03). So a 95% confidence interval would be
 
-
-We’ve learned how to construct a confidence interval for a population proportion—a parameter that summarizes a categorical variable.
-
-Next we’ll learn how to construct a confidence interval for a population mean—a summary parameter for a **quantitative** variable.  
-
-The method resembles that for a proportion.
-
-The confidence interval again has the form
 $$
-\text{point estimate} \pm \text{margin of error}
+\bar x \pm 1.96 \frac{\sigma}{\sqrt n}
 $$
 
-The margin of error again equals a multiple of a standard error.
+As before, there is a problem. We don't know $\sigma$. If we don't know the mean of a population, it would be very strange if we knew its standard deviation. So we use the sample standard deviation, $s$, in its place. The **standard error** of the mean is
 
-The sample mean $\bar{x}$ is the point estimate of the population mean $\mu$.
-
-In Chapter 8, we learned that the standard deviation of the sample mean equals
 $$
-\sigma_{\bar{x}} = \frac{\sigma}{\sqrt{n}}
+se = \frac{s}{\sqrt n}
 $$
 
-where $\sigma$ is the population standard deviation.
+This time, though, the swap causes some trouble.
 
-Like the standard deviation of the sample proportion, the standard deviation of the sample mean depends on a parameter whose value is **unknown**, in this case $\sigma$.
+### Why we can't keep using 1.96
 
-In practice, we estimate $\sigma$ by the sample standard deviation $s$.
+Like $\bar x$, the standard deviation $s$ changes from sample to sample. With a small sample, $s$ can be much too small, just by chance. Then the interval is too short, and it is more likely to miss $\mu$.
 
-So, the estimated standard deviation used in confidence intervals is the standard error,
+How bad is it? For samples from a normal population, we can work out how often the interval $\bar x \pm 1.96\, s/\sqrt n$ contains $\mu$.
+
+| Sample size | 5 | 12 | 30 |
+| --- | :---: | :---: | :---: |
+| **How often it works** | 87.8% | 92.4% | 94.0% |
+
+With $n=5$, our "95%" interval only works about 88% of the time. To get back to 95%, we have to make the interval wider. We do that by using a critical value that is larger than 1.96.
+
+### The $t$ distribution
+
+The right critical values come from the **$t$ distribution**. A chemist named William Gosset worked it out in the early 1900s, when he had to draw conclusions from very small samples at the Guinness brewery. The company didn't let its employees publish under their own names, so he signed his paper "Student." It is still called *Student's* $t$ distribution.
+
+It looks a lot like the standard normal distribution. It is symmetric, it has one peak, and it is centered at 0. But it has *more area in its tails*. This makes room for the extra uncertainty that comes from using $s$ in place of $\sigma$.
+
+There is a different $t$ distribution for each sample size. We tell them apart by the **degrees of freedom**. For a mean,
+
 $$
-se_{\bar{x}} = \frac{s}{\sqrt{n}}
+df = n-1
 $$
-
-As with the proportion, the margin of error for a 95% confidence interval is roughly two standard errors.
-
-However, we need to introduce a new distribution similar to the normal distribution to give us a more **precise** margin of error.
-
-We’ll find the margin of error by multiplying $se$ by a score that is a bit **larger** than the z-score when $n$ is small but very close to it when $n$ is large.
-
-
-### The $t$ Distribution and its Properties
-
-Suppose we knew the standard deviation, $\frac{\sigma}{\sqrt{n}}$, of the sample mean.
-Then, with the additional assumption that the population is *normal*, with small $n$ we could use the formula
-$$
-\bar{x} \pm z_{\alpha/2} \frac{\sigma}{\sqrt{n}}
-$$
-
-
-In practice, we don’t know the population standard deviation $\sigma$.
-Substituting the sample standard deviation $s$ for $\sigma$ then introduces extra **error**.
-
-This error can be sizable when $n$ is small. To account for this increased error, we must replace the z-score by a slightly larger score, called a **t-score**.
-
-The confidence interval is then a bit *wider*.
-
-The $t$-score is like a $z$-score but it comes from a *bell-shaped* distribution that has slightly thicker *tails* than a normal distribution. This distribution is called the $t$ distribution.
-
-The $t$ distribution resembles the standard normal distribution, being bell-shaped around a mean of 0.
-
-Its standard deviation is a bit larger than 1, the precise value depending on what is called the **degrees of freedom**, denoted by $df$.
-
-For inference about a population mean, the degrees of freedom equal
-$$
-df = n - 1
-$$
-
-### Illustration: the $t$ distribution vs. the normal distribution
-
-The $t$ distribution resembles the standard normal distribution but has heavier tails, reflecting extra uncertainty from estimating $\sigma$ with $s$.  As the degrees of freedom increase, the $t$ distribution converges to the normal.  The plot below shows the $t$ densities for $df=2$, $df=5$, $df=20$ and the standard normal for comparison.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-library(tidyverse)
-df_grid <- tibble(x = seq(-4, 4, length.out = 400)) %>%
-  mutate(norm = dnorm(x),
-         t2   = dt(x, df = 2),
-         t5   = dt(x, df = 5),
-         t20  = dt(x, df = 20)) %>%
-  pivot_longer(cols = c(norm,t2, t5, t20), names_to = "dist", values_to = "density")
-
-ggplot(df_grid, aes(x = x, y = density, color = dist)) +
-  geom_line(size = 1) +
-  scale_color_manual(values = c("norm" = "black","t2" = "red", "t5" = "#3182bd", "t20" = "#9ecae1"),
-                     labels = c("Standard normal","t(df=2)", "t(df=5)", "t(df=20)")) +
-  labs(title = "Comparison of t distributions with the standard normal",
-       x = "Value", y = "Density", color = "Distribution") +
-  theme_minimal()
+#| label: fig-09_t
+#| fig-cap: Three t distributions and the standard normal distribution.
+#| fig-height: 3.6
+lv <- c("t, df = 2", "t, df = 5", "t, df = 20", "Standard normal")
+expand_grid(x = seq(-4.5, 4.5, 0.02), d = c(2, 5, 20, Inf)) |>
+  mutate(y = dt(x, d), dist = factor(lv[match(d, c(2, 5, 20, Inf))], levels = lv)) |>
+  ggplot(aes(x, y, color = dist, linetype = dist)) +
+  geom_line(linewidth = 0.9) +
+  scale_color_manual(values = c(orange, blue, "#1b9e77", "black")) +
+  scale_linetype_manual(values = c("solid", "solid", "solid", "dashed")) +
+  labs(x = "Value", y = "Density", color = NULL, linetype = NULL) +
+  theme(panel.grid.minor = element_blank())
 ```
 
+As $n$ gets larger, $s$ gets closer to $\sigma$, and the $t$ distribution gets closer to the normal. In @fig-09_t, the curve for 20 degrees of freedom is already hard to tell from the normal curve. If $df$ were infinite, they would be the same.
 
-### Using the $t$ Distribution to Construct a Confidence Interval for a Mean
+The critical value is written $t_{\alpha/2}$. Just like $z_{\alpha/2}$, it has an area of $\alpha/2$ to its right. For 95% confidence, it starts very large and quickly gets close to 1.96.
 
-The confidence interval for a mean has a margin of error that equals a t-score times the standard error.
+```{r}
+#| echo: false
+#| label: fig-09_tcrit
+#| fig-cap: Critical values of t for 95% confidence. The dashed line is 1.96.
+#| fig-height: 3
+tibble(df = 2:60) |>
+  mutate(t = qt(0.975, df)) |>
+  ggplot(aes(df, t)) +
+  geom_hline(yintercept = 1.96, linetype = "dashed", color = "red") +
+  geom_line(color = blue, linewidth = 0.8) +
+  geom_point(color = blue, size = 1.3) +
+  scale_y_continuous(limits = c(1.8, 4.5)) +
+  scale_x_continuous(breaks = c(2, 10, 20, 30, 40, 50, 60)) +
+  labs(x = "Degrees of freedom", y = "Critical value") +
+  theme(panel.grid.minor = element_blank())
+```
 
-$(1-\alpha)100%$ Confidence Interval for a Population Mean:
+| Sample size | 2 | 5 | 12 | 25 | 40 | 100 |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Degrees of freedom** | 1 | 4 | 11 | 24 | 39 | 99 |
+| **$t_{0.025}$** | 12.706 | 2.776 | 2.201 | 2.064 | 2.023 | 1.984 |
+
+Look at $n=2$. Two observations tell us almost nothing about how much a population varies, and the critical value is huge.
+
+### The interval
+
+A $(1-\alpha)100\%$ confidence interval for a population mean is
+
 $$
-\bar{x} \pm t_{\alpha/2} \frac{s}{\sqrt{n}}
+\bar{x} \pm t_{\alpha/2} \frac{s}{\sqrt{n}} \qquad\qquad df = n-1
 $$
 
-Here, $df = n - 1$ for the t-score.
+We can use it if
 
-To use this method, you need:
+* the data come from a random sample,
+* the observations are independent, and
+* the population is normal, *or* the sample is large enough for the Central Limit Theorem.
 
-* Data obtained by randomization 
-* An approximately *normal* population distribution
+::: {.example title="Example 9.11: Enzyme activity levels"}
 
----
+A biologist measures the activity of an enzyme in a random sample of 12 subjects. The sample mean is 45 units per milliliter, and the sample standard deviation is 10. A graph of the data shows no skewness or outliers. Find a 95% confidence interval for the mean activity.
 
-### If the Population Is Not Normal, Is the Method Robust?
+The degrees of freedom are $12-1=11$, so $t_{0.025} = 2.201$. The standard error is $10/\sqrt{12} \approx 2.89$.
 
-A basic assumption of the confidence interval using the $t$ distribution is that the population distribution is normal.
-
-This is worrisome because many variables have distributions that are far from a bell shape. How problematic is it if we use the $t$ confidence interval even if the population distribution is not normal?
-
-For large random samples, it’s not problematic because of the central limit theorem.
-The sampling distribution is bell shaped even when the population distribution is not. But what about for small $n$?
-
-Suppose we had a dataset with $n = 11$. For the confidence interval with this data to be valid, we must assume that the probability distribution of the population is normal.
-
-How do we know if it is normal? A dot plot, histogram, or stem-and-leaf plot gives us some information about the population distribution, but it is not precise when $n$ is small and it tells us little when $n = 11$.
-
-Fortunately, the confidence interval using the t distribution is a **robust** method in terms of the normality assumption.
-
-A statistical method is said to be robust with respect to a particular assumption if it performs adequately even when that assumption is **modestly** violated.
-
-Even if the population distribution is not normal, confidence intervals using t-scores usually work quite well.
-
-The actual probability that the 95% confidence interval method provides a correct inference is close to 0.95 and gets closer as $n$ increases.
-
-The most important case when the $t$ confidence interval method does not work well is when the data contain extreme **outliers**.
-
-Partly this is because of the effect on the method but also because the mean itself may not then be a representative summary of the center.
-
-
-### In Practice Assumptions Are Rarely Perfectly Satisfied
-
-Knowing that a statistical method is robust (that is, it still performs adequately) even when a particular assumption is violated is important because in practice assumptions are rarely perfectly satisfied.
-
-Confidence intervals for a mean using the $t$ distribution are robust against most violations of the normal population assumption.
-
-However, you should check the data **graphically** to identify outliers that could affect the validity of the mean or its confidence interval.
-
-Also, unless the data production used *randomization*, statistical inference may be inappropriate.
-
-
-:::{.example collapse="false" title="Example 9.3: Enzyme activity levels"}
-
-A biologist measures the activity (in units per milliliter) of a particular enzyme in a sample of $n=12$ subjects.  The sample mean is $\bar{x} = 45$ and the sample standard deviation is $s=10$.  With 11 degrees of freedom, the 95% $t$‑critical value is $t_{.025}=2.201$.  The standard error is 
 $$
-s/\sqrt{n} = 10/\sqrt{12} \approx 2.89
-$$  
-The margin of error is 
+45 \pm 2.201(2.89) = 45 \pm 6.35
 $$
-2.201\times 2.89 \approx 6.35
-$$
-Thus the 95% confidence interval for $\mu$ is $45 \pm 6.35$, or $(38.65,\,51.35)$ units.  We are 95% confident that the true mean enzyme activity lies within this interval.
+
+We are 95% confident that the mean enzyme activity in the population is between 38.65 and 51.35 units per milliliter.
 
 :::
 
-:::{.example collapse="false" title="Example 9.4: Customer satisfaction ratings"}
+::: {.example title="Example 9.12: Customer satisfaction"}
 
-A company surveys 40 customers about their satisfaction on a 1–5 scale and obtains a sample mean of $\bar{x} = 4.2$ with standard deviation $s = 0.6$.  With $n=40$, the degrees of freedom are 39 and the 95% $t$‑critical value is $t_{0.025} \approx 2.023$.  The standard error is 
+A company asks a random sample of 40 customers to rate their satisfaction from 1 to 5. The mean is 4.2, and the standard deviation is 0.6. The degrees of freedom are 39, and $t_{0.025} = 2.023$. The standard error is $0.6/\sqrt{40} \approx 0.095$.
+
 $$
-0.6/\sqrt{40} \approx 0.095
+4.2 \pm 2.023(0.095) \approx 4.2 \pm 0.19
 $$
-The margin of error is 
-$$
-2.023\times 0.095 \approx 0.19
-$$
-Therefore, the 95% confidence interval for the mean satisfaction rating is $(4.01,\,4.39)$.  The company can report that the average satisfaction is between approximately 4.0 and 4.4 out of 5 at the 95% confidence level.
+
+We are 95% confident that the mean rating of all customers is between 4.01 and 4.39.
+
+These ratings can't be normal. They are whole numbers from 1 to 5, and most of them are at the high end. But there can't be any extreme outliers on a scale like this, and with 40 customers the Central Limit Theorem takes care of the rest.
 
 :::
 
+::: {.example title="Example 9.13: Hours of sleep, from start to finish"}
 
+```{r}
+#| echo: false
+slp <- c(5.1, 5.8, 6.0, 6.3, 6.5, 6.6, 6.9, 7.0, 7.1, 7.3, 7.4, 7.8, 8.0, 8.4, 9.0)
+```
+
+A random sample of 15 students at a college were asked how many hours they slept last night:
+
+$$
+\begin{align*}
+&5.1 \quad 5.8 \quad 6.0 \quad 6.3 \quad 6.5 \quad 6.6 \quad 6.9 \quad 7.0\\
+&7.1 \quad 7.3 \quad 7.4 \quad 7.8 \quad 8.0 \quad 8.4 \quad 9.0
+\end{align*}
+$$
+
+*Step 1: Look at the data.* The sample is small, so we need to check that a normal population is reasonable. We use a normal quantile plot (@sec-07_03).
+
+```{r}
+#| echo: false
+#| label: fig-09_sleep
+#| fig-cap: Normal quantile plot of the hours of sleep.
+#| fig-height: 2.9
+tibble(x = slp, z = qnorm(ppoints(15))) |>
+  ggplot(aes(z, x)) +
+  geom_abline(intercept = mean(slp), slope = sd(slp), color = "red") +
+  geom_point(color = blue, size = 2.4) +
+  labs(x = "Expected z-score", y = "Hours of sleep") +
+  theme(panel.grid.minor = element_blank())
+```
+
+The points are close to the line, and there are no outliers.
+
+*Step 2: Calculate.* The mean is 7.01 hours, and the standard deviation is 1.03 hours. With 14 degrees of freedom, $t_{0.025} = 2.145$.
+
+$$
+7.01 \pm 2.145\left(\frac{1.03}{\sqrt{15}}\right) \approx 7.01 \pm 0.57
+$$
+
+*Step 3: Interpret.* We are 95% confident that the mean amount of sleep for all students at the college that night was between 6.4 and 7.6 hours. The 8 hours that doctors often suggest isn't in the interval, so it isn't a plausible value for the mean.
+
+:::
+
+### What if the population isn't normal?
+
+The $t$ interval was worked out for a normal population. No real population is exactly normal, so does it ever work?
+
+We can find out with a simulation. We took 20,000 samples of each size from three populations, and we counted how often a 95% $t$ interval contained the true mean.
+
+| Population | $n=5$ | $n=12$ | $n=30$ | $n=100$ |
+| --- | :---: | :---: | :---: | :---: |
+| **Normal** | 95% | 95% | 95% | 95% |
+| **Skewed** (exponential) | 89% | 91% | 93% | 94% |
+| **Extremely skewed** | 77% | 81% | 85% | 90% |
+
+For the normal population, it works as promised, even with 5 observations. For the skewed population, it is a little below 95%, and it gets better as $n$ gets larger. Many people would say that 93% is close enough. But for a population with *extreme* skewness, such as incomes with a few billionaires, even 100 observations aren't enough.
+
+A method that still works reasonably well when a condition isn't quite met is called **robust**. The $t$ interval is robust against mild departures from normality. It isn't robust against extreme skewness or large outliers. Here is a rough guide.
+
+* **Fewer than about 15 observations:** Use the $t$ interval only if the data look close to normal.
+* **About 15 to 40:** It is fine unless there are outliers or strong skewness.
+* **More than 40:** It is usually fine, but still look for extreme values.
+
+A small sample puts us in an awkward position. That is when the shape of the population is most important, and it is also when we can see the least of it. If there are only 8 observations, you may have to rely on what is known about the variable from other studies.
+
+::: {.example title="Example 9.14: One bad number"}
+
+```{r}
+#| echo: false
+bad <- replace(slp, 15, 90)
+f1 <- \(x) formatC(x, format = "f", digits = 1)
+b <- t.test(bad)$conf.int
+```
+
+Suppose that somebody typed the last value in the sleep data as 90 and not 9.0. The mean goes from 7.0 to `r f1(mean(bad))` hours, and the standard deviation goes from 1.0 to `r f1(sd(bad))`. The 95% confidence interval is now from `r f1(b[1])` to `r f1(b[2])` hours.
+
+```{r}
+#| echo: false
+#| label: fig-09_bad
+#| fig-cap: The sleep data and the 95% confidence interval for the mean, without and with a typing error. The dot at 90 is the error.
+#| fig-height: 2.8
+lv <- c("With the error", "Correct data")
+d <- bind_rows(tibble(g = lv[2], x = slp), tibble(g = lv[1], x = bad)) |> mutate(g = factor(g, levels = lv))
+k <- d |> group_by(g) |> summarize(m = mean(x), lo = t.test(x)$conf.int[1], hi = t.test(x)$conf.int[2])
+ggplot(d, aes(y = as.numeric(g))) +
+  geom_point(aes(x = x), color = blue, alpha = 0.6, size = 2) +
+  geom_segment(data = k, aes(x = lo, xend = hi, y = as.numeric(g) - 0.25, yend = as.numeric(g) - 0.25),
+               color = orange, linewidth = 1.8) +
+  geom_point(data = k, aes(x = m, y = as.numeric(g) - 0.25), color = "black", size = 1) +
+  scale_y_continuous(breaks = 1:2, labels = lv, limits = c(0.5, 2.3)) +
+  labs(x = "Hours of sleep", y = NULL) +
+  theme(panel.grid.minor = element_blank())
+```
+
+One wrong value out of 15 has made the interval useless. Here it is obvious, since nobody sleeps 90 hours in a night. If the error had been 12 hours, we might never have noticed.
+
+:::
+
+If there is an outlier, first find out whether it is a mistake. If it is, fix it. If it is a real value, don't throw it away to get a nicer interval. You can report the results with and without it, or you can estimate the median, which outliers hardly affect.
+
+### A bootstrap interval
+
+We can also use the bootstrap from @sec-08_04. Take thousands of bootstrap samples, find the mean of each one, and use the *middle 95%* of the bootstrap means. This is called a **percentile bootstrap interval**.
+
+::: {.example title="Example 9.15: Commuting times again"}
+
+In @sec-08_04, we had the commuting times of 40 workers, with a mean of 27.2 minutes and a standard deviation of 16.9. The middle 95% of the bootstrap means went from 22.2 to 32.8 minutes.
+
+The $t$ interval, with 39 degrees of freedom, is
+
+$$
+27.2 \pm 2.023\left(\frac{16.9}{\sqrt{40}}\right) \approx 27.2 \pm 5.4
+$$
+
+or 21.8 to 32.6 minutes. The two are nearly the same. The bootstrap interval is a little higher, because the data are skewed to the right and the bootstrap picks up some of that.
+
+:::
+
+For a mean, the bootstrap usually doesn't gain us much. Its real use is for statistics with no simple formula. The same method gives an interval for a median or an IQR. Remember that the bootstrap has trouble with very small samples too, so it won't rescue you if you only have 8 observations.
+
+### An interval for the mean isn't an interval for people
+
+This is probably the most common mistake with confidence intervals, so here it is with numbers.
+
+::: {.example title="Example 9.16: Average heights and people's heights"}
+
+A random sample of 1,000 women has a mean height of 64 inches and a standard deviation of 2.5 inches. The margin of error for a 95% interval is about $1.96(2.5/\sqrt{1000}) \approx 0.155$, so the interval is 63.8 to 64.2 inches.
+
+It is *not* true that 95% of women are between 63.8 and 64.2 inches tall. Only about 6% of them are. If heights are normal, the middle 95% of women are within about 2 standard deviations of the mean, which is from 59 to 69 inches.
+
+:::
+
+The confidence interval describes how well we know the *average*. With enough data we could make it as narrow as we like. The range of people's heights doesn't get any narrower, no matter how many of them we measure.
+
+### Things to watch out for
+
+#### Using $s$ in place of $s/\sqrt n$
+
+The standard deviation describes individuals. The standard error describes the mean. Reports sometimes write "$45 \pm 10$" without saying which one the 10 is, or whether it is a margin of error. Those are three different things.
+
+#### $z$ or $t$?
+
+Use $z$ for proportions and $t$ for means. With a mean, use $t$ even if the sample is large. It is never wrong, and for large $n$ it gives nearly the same answer. Some books tell you to switch to $z$ when $n\ge 30$, but that was mostly to save space in printed tables.
+
+#### Observations that aren't independent
+
+If you measure the blood pressure of 5 patients 10 times each, you don't have a sample of 50. The interval will be much too narrow.
+
+#### Is the mean the right thing to estimate?
+
+For very skewed data, such as house prices, the mean may not describe a typical value. A perfect interval for the wrong parameter isn't much use.
 
 ### Working in JMP
 
-To obtain a confidence interval for a mean in JMP:
+* Choose **Analyze → Distribution** and put the variable in *Y, Columns*. The interval is in the *Summary Statistics* table, as *Lower 95% Mean* and *Upper 95% Mean*. JMP uses the $t$ distribution.
 
-1. Use **Analyze → Distribution** and assign your quantitative variable to *Y*.
-2. Click the red triangle next to the variable name and select **Confidence Interval**.  JMP will display the interval using the $t$ distribution by default when the standard deviation is estimated from the sample.
-3. If you wish to specify a different confidence level, choose **Confidence Interval** again and adjust the level accordingly.
-4. For small samples, visually examine your data using **Graph Builder** or **Distribution** to ensure the normality assumption is reasonable.  If the data are heavily skewed, consider a bootstrap interval instead of relying on the $t$ distribution.
+* For another level, click the red triangle next to the name of the variable and choose **Confidence Interval**.
+
+* Look at the histogram and the box plot in the same report. For a small sample, choose **Normal Quantile Plot** from the red triangle menu as well.
+
+* For a critical value, use **Student → Applets → Distribution Calculator**. Choose *t* and enter the degrees of freedom.
 
 ### Recap
 
-| **Keyword**                               | **Definition** |
-|-------------------------------------------|----------------|
-| **Standard error of $\bar{x}$**    | The estimated standard deviation of the sampling distribution of $\bar{x}$, estimated by $s/\sqrt{n}$. |
-| **$t$ distribution**               | A family of distributions with heavier tails than the normal, indexed by degrees of freedom; used when $\sigma$ is unknown. |
-| **Confidence interval for $\mu$** | The interval $\bar{x} \pm t_{\alpha/2}\, s/\sqrt{n}$ that contains the population mean with a specified level of confidence. |
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Standard error of $\bar x$** | The estimated standard deviation of $\bar x$, $s/\sqrt n$. |
+| **$t$ distribution** | A symmetric distribution centered at 0 with more area in its tails than the standard normal. It is used for means when $\sigma$ is unknown. |
+| **Degrees of freedom** | The number that says which $t$ distribution to use. For one mean, $df = n-1$. |
+| **Confidence interval for $\mu$** | $\bar x \pm t_{\alpha/2}\, s/\sqrt n$ |
+| **Robust** | Still working reasonably well when a condition isn't quite met. |
+| **Percentile bootstrap interval** | The middle 95% (or another level) of the bootstrap distribution. |
 
 ### Check your understanding
 
-:::{.callout-note collapse="false" title="Problems"}
+::: {.callout-note collapse="false" title="Problems"}
 
-1. A physician records the recovery time (in days) for 8 patients after a minor surgery: 5, 7, 6, 4, 6, 8, 5 and 9 days.  Compute a 95% confidence interval for the mean recovery time.
-2. A manufacturing process produces bottles of juice with an unknown mean fill volume.  In a sample of 25 bottles the mean fill volume is 499.2 mL with standard deviation 3.1 mL.  Construct a 99% confidence interval for the true mean fill volume and interpret the result.
+1. A physician records the recovery time (in days) for a random sample of 8 patients after a minor surgery: 5, 7, 6, 4, 6, 8, 5, and 9 days. Find a 95% confidence interval for the mean recovery time.
+
+2. A machine fills bottles of juice. In a random sample of 25 bottles, the mean volume is 499.2 mL, and the standard deviation is 3.1 mL. Find a 99% confidence interval for the mean volume, and interpret the result.
+
+3. For Problem 2, the label says that the bottles have 500 mL. Is that a plausible value for the mean?
+
+4. Why is the critical value for $n=5$ so much larger than the one for $n=100$?
+
+5. A random sample of 400 households spends an average of \$54 a week on eating out, with a standard deviation of \$20. The critical value is 1.966.
+
+    a) Find a 95% confidence interval for the mean.
+    b) Somebody says, "So 95% of households spend between \$52 and \$56 a week." Explain the mistake.
+
+6. A report gives a 95% confidence interval of (20, 28) for a mean, based on 16 observations. Find the sample mean, the margin of error, and the sample standard deviation. (For 15 degrees of freedom, $t_{0.025} = 2.131$.)
+
+7. A real estate agent has a random sample of 10 house prices. Nine of them are between \$180,000 and \$320,000, and one is \$2.4 million. Should the agent use a $t$ interval? What could they do?
+
+8. A student wants an interval for the mean and has data on *every one* of the 30 employees in a small company. What should the student do?
+
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
-1. **Recovery time.** First compute $\bar{x}$ and $s$ for the eight observations (mean = 6.25 days, standard deviation = 1.667 days).  With $n=8$, the degrees of freedom are 7 and the 95% $t$‑critical value is $t_{0.025}=2.365$.  The standard error is $1.667/\sqrt{8}\approx0.589$.  The margin of error is $2.365\times0.589\approx1.39$.  The 95% confidence interval is $6.25\pm1.39$, or $(4.86,\,7.64)$ days.
 
-2. **Bottle fill volumes.** $\bar{x} = 499.2$, $s = 3.1$, $n = 25$ and degrees of freedom $\nu=24$.  The 99% $t$‑critical value is $t_{0.005}=2.797$.  The standard error is $3.1/\sqrt{25}=0.62$.  The margin of error is $2.797\times0.62\approx1.73$.  The confidence interval is $499.2\pm1.73$, or $(497.47,\,500.93)$ mL.  We can be 99% confident that the true mean fill volume lies between about 497.5 mL and 500.9 mL.
+1. The mean is 6.25 days, and the standard deviation is 1.669 days. With 7 degrees of freedom, $t_{0.025}=2.365$. The standard error is $1.669/\sqrt{8}\approx0.590$, and the margin of error is $2.365(0.590)\approx1.40$. The interval is $(4.85,\ 7.65)$ days. We have to assume that recovery times are roughly normal, because $n$ is only 8.
+
+2. With 24 degrees of freedom, $t_{0.005}=2.797$. The standard error is $3.1/\sqrt{25}=0.62$, and the margin of error is $2.797(0.62)\approx1.73$. The interval is $(497.47,\ 500.93)$ mL. We are 99% confident that the mean volume of all bottles is between about 497.5 and 500.9 mL.
+
+3. Yes. 500 is inside the interval. That doesn't prove that the mean is 500, but the data don't rule it out.
+
+4. With only 5 observations, $s$ can be far from $\sigma$, and it is often too small. The interval has to be wider to make up for that. With 100 observations, $s$ is usually very close to $\sigma$.
+
+5. (a) The standard error is $20/\sqrt{400} = 1$, and the margin of error is about 1.97. The interval is about \$52.03 to \$55.97. (b) The interval is for the *mean* of all households. Individual households vary much more, with a standard deviation of about \$20.
+
+6. The mean is the middle, 24, and the margin of error is 4. Since $4 = 2.131\, s/\sqrt{16}$, we get $s = 4(4)/2.131 \approx 7.51$.
+
+7. No. The sample is small, and there is an extreme outlier. The agent should first check that the price is correct. If it is, they could report the median, or collect a larger sample.
+
+8. The student should calculate the mean. There is no sampling error, because the whole population was measured, and no interval is needed. (The student would only need one if the 30 employees were being treated as a sample from some larger group.)
+
 :::
 
 ## Choosing a Sample Size {#sec-09_04}
 
 > “Quality is never an accident; it is always the result of intelligent effort.” – John Ruskin
 
+"How many people do I need?" is one of the first questions that anyone asks about a study. With too few, the interval will be too wide to be of any use. With too many, we waste time and money, and in a medical study we may put people at risk for no reason.
 
-Before collecting data, researchers often want to know how many observations they need to achieve a specified margin of error.  Planning the sample size is crucial for budgeting time and resources.  The margin of error $m$ for a confidence interval depends on three quantities: the critical value ($z_{\alpha/2}$ or $t_{\alpha/2}$), the variability of the data (standard deviation or proportion) and the sample size $n$.  Solving the margin‑of‑error formula for $n$ yields the required sample size.
+To answer the question, we work backwards. We decide how large a margin of error we can live with, and then we find the $n$ that gives it. We write the margin of error as $m$.
 
-### Sample size for estimating a mean
+### Sample size for a mean
 
-If the population standard deviation $\sigma$ is known or can be approximated from previous studies, the required sample size to estimate $\mu$ with margin of error $m$ at confidence level $(1-\alpha)$ is
+If we want to estimate $\mu$ to within $m$ units, we need
 
 $$
-n = \left( \frac{z_{\alpha/2}\,\sigma}{m} \right)^2.
+n = \left( \frac{z_{\alpha/2}\,\sigma}{m} \right)^2
 $$
 
-::: {.callout-tip collapse="true"}
-## For those who want to see the math:
+**Always round up** to the next whole number. If the answer is 61.1, a sample of 61 would give a margin of error that is a tiny bit too large, so we use 62.
 
-Let's denote the margin of error $m$. Then the margin of error is
-$$
-m =  {z_{\alpha/2}{\frac{\sigma}{\sqrt{n}}}}
-$$
+::: {.callout-tip collapse="true" title="For those who want to see the math"}
 
+Start with the margin of error, and solve for $n$:
 
-We can solve this equation for $n$:
 $$
 \begin{align*}
-    m =  z_{\alpha/2}\frac{\sigma}{\sqrt{n}} & \Longrightarrow \frac{m}{z_{\alpha/2}} =  \frac{\sigma}{\sqrt{n}}\\\\
-    &\Longrightarrow \frac{m}{z_{\alpha/2}\sigma} =  \frac{1}{\sqrt{n}}\\\\
-    & \Longrightarrow \left(\frac{m}{z_{\alpha/2}\sigma}\right)^2 =  \frac{1}{n}\\\\
-    &\Longrightarrow n = \left( \frac{z_{\alpha/2}\,\sigma}{m} \right)^2\\\\
-\end{align*}
-$$
-:::
-
-
-When $\sigma$ is unknown, you may use an estimate from a pilot study or a similar population.  Always **round up** to the next whole number—surveying a fractional person is impossible and rounding down yields a margin of error larger than desired.
-
-### Sample size for estimating a proportion
-
-For a desired margin of error $m$ and confidence level $(1-\alpha)$, the sample size needed to estimate a population proportion is
-$$
-n = \left( \frac{z_{\alpha/2}}{m} \right)^2 p^*(1-p^*),
-$$
-
-where $p^*$ is a preliminary estimate of the true proportion.  
-
-::: {.callout-tip collapse="true"}
-## For those who want to see the math:
-
-Let's denote the margin of error $m$. Then the margin of error is
-$$
-m =  {z_{\alpha/2}\sqrt{\frac{p^*(1-p^*)}{n}}}
-$$
-
-
-We can solve this equation for $n$:
-$$
-\begin{align*}
-    m =  z_{\alpha/2}\sqrt{\frac{p^*(1-p^*)}{n}} & \Longrightarrow{  \frac{m}{z_{\alpha/2}} =  \sqrt{\frac{p^*(1-p^*)}{n}}}\\\\
-    & {\Longrightarrow  \frac{m^2}{z^2_{\alpha/2}} =  \frac{p^*(1-p^*)}{n}}\\\\
-    & {\Longrightarrow  \frac{m^2}{z^2_{\alpha/2}p^*(1-p^*)} =  \frac{1}{n}}\\\\
-    &  {\Longrightarrow n =  \frac{z^2_{\alpha/2}p^*(1-p^*)}{m^2} }\\\\
+    m =  z_{\alpha/2}\frac{\sigma}{\sqrt{n}} & \Longrightarrow \sqrt n =  \frac{z_{\alpha/2}\,\sigma}{m}\\
+    &\Longrightarrow n = \left( \frac{z_{\alpha/2}\,\sigma}{m} \right)^2
 \end{align*}
 $$
 
-:::
-
-
-If no prior estimate is available, use $p^* = 0.5$ to obtain the most conservative (largest) sample size.  As with means, round up to the next whole number.
-
-:::{.example collapse="false" title="Example 9.4: Sample size for mean blood pressure reduction"}
-
-A medical researcher wants to estimate the mean reduction in systolic blood pressure produced by a new medication within $2$ mmHg at 95% confidence.  Previous studies suggest the standard deviation of reductions is about $8$ mmHg.  With $z_{\alpha/2} = 1.96$, the sample size is
-$$
-n = \left(\frac{1.96 \times 8}{2}\right)^2 = (7.84)^2 \approx 61.5.
-$$
-
-Rounding up, at least 62 participants are needed to achieve the desired accuracy.
+We use $z$ and not $t$ because the $t$ critical value depends on $n$, which is what we are trying to find.
 
 :::
 
-:::{.example collapse="false" title="Example 9.5: Sample size for a proportion of smokers"}
+The formula needs $\sigma$, and we haven't collected any data yet. Where do we get it? There are a few choices.
 
-Public health officials want to estimate the proportion of adults in a city who smoke cigarettes with a margin of error of $\pm0.04$ at 95% confidence.  A prior survey suggested a smoking rate of 30%.  Using $p^* = 0.30$ and $z_{\alpha_2} = 1.96$,
+* **An earlier study** of the same variable.
+* **A pilot study.** Collect data from a small sample first, and use its standard deviation.
+* **A guess from the range.** If the data are roughly mound-shaped, nearly all of the values are within 2 standard deviations of the mean, so the range is about 4 standard deviations. If you expect most of the values to be between 20 and 60, try $\sigma \approx 40/4 = 10$.
+
+If you aren't sure, guess high. It is better to have a few more observations than you need than too few.
+
+::: {.example title="Example 9.17: Reduction in blood pressure"}
+
+A researcher wants to estimate the mean reduction in systolic blood pressure from a new medication to within 2 mmHg, with 95% confidence. Earlier studies suggest a standard deviation of about 8 mmHg.
+
 $$
-n = \left( \frac{1.96}{0.04} \right)^2 0.30(1 - 0.30) = (49)^2 \times 0.21 \approx 504.0.
+n = \left(\frac{1.96 (8)}{2}\right)^2 = (7.84)^2 \approx 61.5
 $$
 
-Thus at least 505 individuals should be surveyed.  If no prior estimate were available, substituting $p^* = 0.5$ would yield a larger required sample size of 601.
+Rounding up, the researcher needs 62 participants.
 
 :::
 
+::: {.example title="Example 9.18: Planning a satisfaction survey"}
 
-:::{.example collapse="false" title="Example 9.6: Planning a customer satisfaction survey"}
+A company wants to estimate the average rating on a 5-point scale to within 0.1 points, with 95% confidence. In the past, the standard deviation has been about 0.6.
 
-Suppose a company wants to estimate the average satisfaction rating to within 0.1 points on a 5‑point scale at the 95% confidence level.  Past surveys suggest the standard deviation of ratings is about 0.6.  Using $z_{\alpha/2} = 1.96$, we compute
 $$
-n = \left( \frac{1.96 \times 0.6}{0.1} \right)^2 = (11.76)^2 \approx 138.3.
+n = \left( \frac{1.96 (0.6)}{0.1} \right)^2 = (11.76)^2 \approx 138.3
 $$
 
-Therefore, the company should sample 139 customers to achieve the desired precision.
+The company needs ratings from 139 customers. In the last section, a sample of 40 had a margin of error of 0.19. Cutting it roughly in half takes more than three times as many people.
 
 :::
 
-### Exploring the relationship between sample size and margin of error
+### Sample size for a proportion
 
-The margin of error for estimating a mean decreases at a rate proportional to $1/\sqrt{n}$.  The plot below shows how the margin of error changes as $n$ increases when $z_{\alpha/2} = 1.96$ and $\sigma = 10$.  Notice that quadrupling the sample size halves the margin of error.
+To estimate $p$ to within $m$, we need
+
+$$
+n = \left( \frac{z_{\alpha/2}}{m} \right)^2 p^*(1-p^*)
+$$
+
+where $p^*$ is our best guess of the proportion before we collect the data. If we have no idea, we use $p^* = 0.5$.
+
+::: {.callout-tip collapse="true" title="For those who want to see the math"}
+
+$$
+\begin{align*}
+    m =  z_{\alpha/2}\sqrt{\frac{p^*(1-p^*)}{n}} & \Longrightarrow  m^2 =  z^2_{\alpha/2}\,\frac{p^*(1-p^*)}{n}\\
+    &  \Longrightarrow n =  \left(\frac{z_{\alpha/2}}{m}\right)^2 p^*(1-p^*)
+\end{align*}
+$$
+
+:::
+
+Why 0.5? Because it is the *safe* choice. In @fig-09_pq, $p(1-p)$ is largest at $p=0.5$. Whatever the true proportion turns out to be, a sample planned with 0.5 will be large enough.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-library(tidyverse)
-n_vals <- seq(10, 400, by = 5)
-sigma <- 10
-z_star <- 1.96
-margins <- z_star * sigma / sqrt(n_vals)
-plot_df <- tibble(n = n_vals, margin = margins)
-
-ggplot(plot_df, aes(x = n, y = margin)) +
-  geom_line(color = "#31a354", size = 1) +
-  labs(x = "Sample size (n)", y = "Margin of error",
-       title = "Margin of error vs. sample size for estimating a mean (σ = 10, z = 1.96)") +
-  theme_minimal()
+#| label: fig-09_pq
+#| fig-cap: Sample size needed for a margin of error of 0.05 with 95% confidence, for different values of the proportion.
+#| fig-height: 3
+ggplot(tibble(p = seq(0, 1, 0.005), n = (1.96 / 0.05)^2 * p * (1 - p)), aes(p, n)) +
+  geom_line(color = blue, linewidth = 1) +
+  annotate("point", x = 0.5, y = 384.16, color = orange, size = 3) +
+  annotate("text", x = 0.5, y = 290, label = "385 is always enough", size = 4) +
+  scale_x_continuous(breaks = seq(0, 1, 0.1)) +
+  labs(x = "Proportion", y = "Sample size") +
+  theme(panel.grid.minor = element_blank())
 ```
+
+The curve is very flat in the middle. If the true proportion is anywhere from 0.3 to 0.7, using 0.5 doesn't cost much. But if you are sure that the proportion is close to 0 or 1, using a better guess can save a lot of work.
+
+::: {.example title="Example 9.19: Proportion of smokers"}
+
+Officials want to estimate the proportion of adults in a city who smoke, with a margin of error of 0.04 and 95% confidence. An earlier survey found 30%.
+
+$$
+n = \left( \frac{1.96}{0.04} \right)^2 (0.30)(0.70) = (49)^2 (0.21) \approx 504.2
+$$
+
+They need 505 people. Without the earlier survey, they would use $p^* = 0.5$ and get $49^2(0.25) = 600.25$, or 601 people.
+
+:::
+
+### The price of a smaller margin of error
+
+Because $m$ is squared in the formulas, precision gets expensive. To cut the margin of error in half, you need *four* times as much data.
+
+::: {.example title="Example 9.20: What can we afford?"}
+
+A polling company charges \$5 for each person that it interviews. Here is what a client would pay for several margins of error, using $p^*=0.5$ and 95% confidence.
+
+| Margin of error | Sample size | Cost |
+| :---: | :---: | :---: |
+| 0.05 | 385 | \$1,925 |
+| 0.04 | 601 | \$3,005 |
+| 0.03 | 1,068 | \$5,340 |
+| 0.02 | 2,401 | \$12,005 |
+| 0.01 | 9,604 | \$48,020 |
+
+```{r}
+#| echo: false
+#| label: fig-09_cost
+#| fig-cap: Margin of error for a proportion near 0.5 with 95% confidence.
+#| fig-height: 3
+pt <- tibble(n = c(385, 601, 1068, 2401, 9604), m = c(0.05, 0.04, 0.03, 0.02, 0.01))
+ggplot(tibble(n = seq(200, 10000, 20), m = 0.98 / sqrt(n)), aes(n, m)) +
+  geom_line(color = blue, linewidth = 1) +
+  geom_point(data = pt, color = orange, size = 2.6) +
+  scale_x_continuous(labels = scales::comma, breaks = seq(0, 10000, 2000)) +
+  scale_y_continuous(limits = c(0, NA)) +
+  labs(x = "Sample size", y = "Margin of error") +
+  theme(panel.grid.minor = element_blank())
+```
+
+:::
+
+Going from 5 points to 3 costs about \$3,400 more. Going from 3 points to 1 costs almost \$43,000 more. This is why so many national polls stop at 1,000 people or so.
+
+### When real life gets in the way
+
+::: {.example title="Example 9.21: People who don't answer"}
+
+The city officials need 505 completed surveys. In the past, only 40% of the people they contacted answered. How many should they contact?
+
+$$
+\frac{505}{0.40} = 1262.5
+$$
+
+They should contact 1,263 people.
+
+:::
+
+This gives them enough answers. It *doesn't* fix nonresponse bias (@sec-02_04). If smokers are less likely to answer a survey about smoking, the estimate will be too low, no matter how many people they contact.
+
+::: {.example title="Example 9.22: A small population"}
+
+A school with 800 students wants to estimate a proportion to within 0.05, with 95% confidence. The formula says 385 students, which is almost half of the school.
+
+When the sample is a large part of the population, we need fewer people. We can adjust the answer for a population of size $N$:
+
+$$
+\frac{n}{1 + \frac{n-1}{N}} = \frac{385}{1 + \frac{384}{800}} \approx 260.1
+$$
+
+A random sample of 261 students is enough.
+
+:::
+
+For a large population, this adjustment makes almost no difference, and we can ignore it.
+
+### Things to watch out for
+
+#### The margin of error won't come out exactly as planned
+
+The formula uses $z$ and a guess for $\sigma$. When the data are in, we use $t$ and the real $s$. In the blood pressure example, if $s$ turns out to be exactly 8, the margin of error with 62 people is 2.03. If $s$ turns out to be 10, it is 2.54. It is wise to add some extra people to the plan.
+
+#### Estimates for subgroups
+
+A poll of 1,068 people has a margin of error of 3 points for the *whole group*. If 10% of them are under 25, the results for that age group are based on only 107 people, and the margin of error is about 9.5 points. If the subgroups are important to you, choose the sample size for each of them.
+
+#### More than one question
+
+If a survey has several questions, calculate the sample size for each one and use the largest.
+
+#### Rare events
+
+If $p^*$ is very small, the formula may give a small $n$ that doesn't make sense. For $p^*=0.02$ and a margin of 0.05, it gives 31 people. We would expect less than one success! A margin of 5 points is no use for a proportion near 2%, and the count is far below 15. Choose a much smaller margin of error.
+
+#### Sample size doesn't fix a bad design
+
+These formulas assume a random sample. A careful random sample of 400 is worth more than 40,000 volunteers.
 
 ### Working in JMP
 
-JMP includes a *Sample Size and Power* platform that helps you plan your study:
+* Choose **DOE → Sample Size Explorers → Confidence Intervals**. Then choose **Margin of Error for One Sample Mean** or **Margin of Error for One Sample Proportion**.
 
-1. Choose **Analyze → Specialized Modeling → Sample Size and Power** and select the appropriate type of analysis (for means or proportions).
-2. For a mean, specify the standard deviation and the desired margin of error.  JMP computes the required sample size for various confidence levels and displays the results interactively.
-3. For a proportion, enter the anticipated proportion $p^*$ (if available) and the desired margin of error.  JMP will calculate the needed sample size at different confidence levels.
-4. The platform also allows you to explore how changes in confidence level or margin of error affect the sample size.  Use these tools during the design phase to ensure your study is neither under‑ nor over‑powered.
+* Enter the confidence level (or $\alpha$), your guess for the standard deviation or the proportion, and the margin of error. JMP shows the sample size, and you can drag the lines on the graph to see how a change in one affects the other.
+
+* JMP's answer may be slightly different from the formula, because it may not use the same approximation.
+
+* The menus change between versions. If you don't see *Sample Size Explorers*, look for *Sample Size and Power* in the DOE menu.
 
 ### Recap
 
-| **Keyword**                            | **Definition** |
-|----------------------------------|----------------|
-| **Margin of error**          | Half the width of a confidence interval; the maximum allowed difference between the point estimate and the true parameter. |
-| **Sample size for a mean**   | $n = (z_{\alpha/2}\sigma/m)^2$, the number of observations needed to estimate a mean within margin of error $m$ at a given confidence level. |
-| **Sample size for a proportion** | $n = (z_{\alpha/2}/m)^2 p^*(1-p^*)$, the number of observations needed to estimate a proportion within margin of error $m$. |
-| **Conservative estimate**      | When no prior estimate for $p$ is available, use $p^* = 0.5$ to maximize $p^*(1-p^*)$ and obtain a sample size that is large enough for any actual proportion. |
-| **Rounding up**              | Always round up the computed sample size to the next whole number to ensure the margin of error is not exceeded. |
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Sample size for a mean** | $n = \left(z_{\alpha/2}\,\sigma/m\right)^2$ |
+| **Sample size for a proportion** | $n = \left(z_{\alpha/2}/m\right)^2 p^*(1-p^*)$ |
+| **$p^*$** | A guess for the proportion before the data are collected. |
+| **Conservative choice** | $p^* = 0.5$, which gives a sample that is large enough for any proportion. |
+| **Rounding up** | Always go up to the next whole number, so that the margin of error isn't too large. |
 
 ### Check your understanding
 
-:::{.callout-note collapse="false" title="Problems"}
+::: {.callout-note collapse="false" title="Problems"}
 
-1. A dietitian wants to estimate the average daily sodium intake of a population within ± 30 mg at 90% confidence.  Previous studies suggest a standard deviation of 100 mg.  How many individuals should she include in her sample?
-2. No prior information is available about the proportion of employees who prefer working remotely.  The human resources department wants to estimate this proportion within ± 0.05 at 95% confidence.  What sample size is required?  What if prior information suggests the true proportion is around 0.7?
+1. A dietitian wants to estimate the mean daily sodium intake of a population to within 30 mg, with 90% confidence. Earlier studies suggest a standard deviation of 100 mg. How many people should be in the sample?
+
+2. The human resources department of a very large company wants to estimate the proportion of employees who prefer to work remotely, to within 0.05 with 95% confidence.
+
+    a) What sample size do they need if they have no prior information?
+    b) What if they think that the proportion is around 0.7?
+
+3. A sample of 150 gives a margin of error of 6 units. About how large a sample would give a margin of error of 3 units?
+
+4. For the same margin of error, how many times as many people do you need for 99% confidence as for 95% confidence?
+
+5. You want to estimate the mean commute of the students at a college to within 2 minutes, with 95% confidence. You have no earlier study, but you think that nearly all commutes are between 5 and 65 minutes. How many students do you need?
+
+6. A survey needs 385 completed responses, and you expect a response rate of 25%.
+
+    a) How many people should you contact?
+    b) What problem will still be there?
+
+7. Why don't we use $t_{\alpha/2}$ in the sample size formula for a mean?
+
+8. A poll of 1,068 people in a state has a margin of error of 3 points. The population of another state is ten times as large. How many people does a poll need there to have the same margin of error?
 
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
-1. **Sodium intake.** For a 90% confidence level, $z_{\alpha/2} = 1.645$.  Plugging into the formula $n = (z_{\alpha/2}\sigma/m)^2$ with $\sigma = 100$ and $m = 30$ yields $n = (1.645\times100/30)^2 \approx (5.483)^2 = 30.07$.  Rounding up, she should sample at least 31 individuals.
 
-2. **Remote work preference.** Without prior information, use $p^* = 0.5$.  For a 95% confidence level $z_{\alpha/2} = 1.96$ and $m = 0.05$.  The sample size is $n = (1.96/0.05)^2 \times 0.25 = (39.2)^2 \times 0.25 = 1536.64 \times 0.25 = 384.16$.  Rounding up, a sample of 385 employees is required.  If a prior estimate is $p^* = 0.7$, then $p^*(1-p^*) = 0.21$ and $n = (1.96/0.05)^2 \times 0.21 \approx 323.0$.  A sample of 324 employees would suffice.
+1. For 90% confidence, $z_{\alpha/2} = 1.645$. Then $n = (1.645(100)/30)^2 \approx (5.483)^2 \approx 30.07$. Rounding up, the dietitian needs 31 people.
+
+2. (a) With $p^* = 0.5$, $n = (1.96/0.05)^2 (0.25) = 384.16$, so they need 385 employees. (b) With $p^* = 0.7$, $n = (1.96/0.05)^2 (0.21) \approx 322.7$, so they need 323.
+
+3. Half the margin of error takes four times the sample, or about 600.
+
+4. $(2.576/1.96)^2 \approx 1.73$, so about 73% more people.
+
+5. The range is about 60 minutes, so $\sigma \approx 60/4 = 15$. Then $n = (1.96(15)/2)^2 = 14.7^2 \approx 216.1$, and you need 217 students.
+
+6. (a) $385/0.25 = 1540$. (b) The people who answer may be different from those who don't. Contacting more people doesn't remove nonresponse bias.
+
+7. To look up a $t$ critical value we need the degrees of freedom, which depend on $n$. That is what we are trying to find.
+
+8. The same number, 1,068. As long as the sample is a small part of the population, the size of the population makes no difference.
+
 :::

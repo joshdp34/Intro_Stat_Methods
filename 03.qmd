@@ -1,1162 +1,1909 @@
 # Describing Data with Tables and Graphs
 
+```{r}
+#| echo: false
+library(tidyverse)
+theme_set(theme_minimal())
+
+blue <- "#2c7fb8"
+orange <- "#d95f0e"
+
+# prints a stem-and-leaf plot; split = TRUE gives two rows per stem
+stem_plot <- function(x, split = FALSE) {
+  x <- sort(x)
+  stems <- x %/% 10
+  leaves <- x %% 10
+  for (s in min(stems):max(stems)) {
+    halves <- if (split) list(0:4, 5:9) else list(0:9)
+    for (h in halves) {
+      l <- leaves[stems == s & leaves %in% h]
+      cat(sprintf("%3d | %s\n", s, paste(l, collapse = " ")))
+    }
+  }
+}
+
+# dotplot with a real count axis
+dot_plot <- function(x, xlab, ylab) {
+  tibble(x) |>
+    mutate(stack = row_number(), .by = x) |>
+    ggplot(aes(x, stack)) +
+    geom_point(color = blue, size = 2.6) +
+    scale_y_continuous(breaks = scales::breaks_width(2), limits = c(0.5, NA)) +
+    labs(x = xlab, y = ylab) +
+    theme(panel.grid.minor = element_blank())
+}
+```
+
 ## Organizing Categorical Data {#sec-03_01}
 
 > "The greatest value of a picture is when it forces us to notice what we never expected to see." – John Tukey
 
-
-When you collect data that fall into groups—like preferred streaming service, political affiliation, or type of pet—the first step is to count how many observations fall into each category. Those counts form the backbone of both tables and graphs for categorical data. In this section we’ll learn how to build simple frequency tables, translate them into proportions or percentages, and organize two categorical variables together in a two‑way table. Along the way we’ll see when different visual summaries make sense and preview bar and pie charts (covered in detail in @sec-03_02).
-
+When you collect categorical data, such as a preferred streaming service or a type of pet, the first step is to count how many observations fall into each category. Those counts are the basis for the tables and graphs in this section and the next.
 
 ### Frequency and relative frequency tables
 
-A **frequency table** is a basic but powerful tool for summarizing a **categorical variable**. It lists each distinct category and records how many observations fall into that category. By organizing raw data into counts, a frequency table provides an immediate snapshot of how the data are distributed across categories, making patterns and imbalances easy to see.
+A **frequency table** lists each category of a variable along with its **frequency**, which is the number of observations in that category.
 
-A typical frequency table has two columns: one for the category labels and one for their **frequencies** (counts). Constructing a frequency table involves identifying all possible categories and tallying the number of observations in each. This process is often the first step in data analysis because it reduces a potentially large and messy dataset into a clear and interpretable summary.
+A count by itself can be hard to judge. Is 50 a lot? It is if you asked 60 people, and it isn't if you asked 5,000. So we often divide each count by the total number of observations to get the **relative frequency**:
 
-While frequency tables report absolute counts, these counts can be misleading when sample sizes differ. For example, a category with 50 observations may seem large, but its importance depends on whether the total sample size is 100 or 1,000. To address this, we often compute **relative frequencies**.
+$$
+\text{relative frequency} = \frac{\text{frequency}}{\text{total number of observations}}
+$$
 
-A **relative frequency** expresses the count for each category as a proportion of the total number of observations. When a column of relative frequencies—or percentages—is added to a frequency table, the result is called a **relative frequency table**. Relative frequencies are calculated by dividing each category’s count by the total sample size. Because they represent proportions of the whole, relative frequencies always sum to 1 (or 100% when expressed as percentages).
+A relative frequency is a proportion between 0 and 1. Multiply by 100 to get a percentage. A table that includes these is called a **relative frequency table**.
 
-Relative frequency tables are especially useful for **comparing distributions across different samples or populations**. By focusing on proportions rather than raw counts, they allow meaningful comparisons even when the underlying sample sizes are not the same. For this reason, relative frequencies are commonly used in reports, visualizations, and summaries intended for broad audiences.
+::: {.example title="Example 3.1: Common Symptoms in a Clinic"}
 
-In practice, frequency and relative frequency tables often serve as the foundation for graphical displays such as bar charts and pie charts, providing a clear numerical summary that complements visual representations of categorical data.
-
-
-::: {.example title="Example 3.1: Common symptoms in a clinic"}
-
-Imagine you survey 30 patients at a local clinic about the primary symptom that brought them in. You record four categories: “Headache,” “Back pain,” “Fatigue,” and “Nausea.” We can organize the responses in a simple table of counts and proportions. Below we simulate such a survey and display the results.
+Suppose you ask 30 patients at a clinic for the main symptom that brought them in. There are four answers: headache, back pain, fatigue, and nausea. Here are the (simulated) results.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
 set.seed(123)
-library(dplyr)
-library(ggplot2)
-
-# Simulate 30 survey responses
 symptom <- sample(c("Headache", "Back pain", "Fatigue", "Nausea"), size = 30,
-                   replace = TRUE, prob = c(0.35, 0.25, 0.30, 0.10))
-symptom_tbl <- tibble(response = symptom) %>%
-  count(response, name = "frequency") %>%
-  mutate(relative_frequency = frequency / sum(frequency))
+                  replace = TRUE, prob = c(0.35, 0.25, 0.30, 0.10))
+symptom_tbl <- tibble(Symptom = symptom) |>
+  count(Symptom, name = "Frequency") |>
+  mutate(`Relative frequency` = Frequency / sum(Frequency))
 
-# Print the table
-symptom_tbl|> kableExtra::kable()
-
-# Create a bar chart (we'll discuss bar charts more in Section 3.2)
-ggplot(symptom_tbl, aes(x = response, y = frequency)) +
-  geom_bar(stat = "identity", fill = "#2c7fb8") +
-  labs(x = "Symptom", y = "Number of patients", title = "Primary symptom reported by patients") +
-  theme_minimal()+
-  scale_y_continuous(breaks = c(2, 4, 6, 8, 10))
+symptom_tbl |>
+  mutate(Percent = sprintf("%.1f%%", 100 * `Relative frequency`),
+         `Relative frequency` = sprintf("%.3f", `Relative frequency`)) |>
+  add_row(Symptom = "Total", Frequency = 30, `Relative frequency` = "1.000",
+          Percent = "100.0%") |>
+  knitr::kable(align = "lccc")
 ```
 
+For instance, 8 of the 30 patients reported a headache, so the relative frequency of headaches is $8/30 \approx 0.267$, or 26.7%. The same information is shown as a bar chart in @fig-03_symptoms. We will look at bar charts more closely in @sec-03_02.
 
-The table lists the four categories in alphabetical order with their counts and relative frequencies. For instance, if 8 of the 30 patients reported “Headache,” the relative frequency of “Headache” is $8/30 \approx 0.27$. The accompanying bar chart gives a visual sense of the same information: each bar’s height corresponds to a category’s frequency, and the bars are separated to emphasize that the categories have no inherent order. In practice you might reorder the bars to make the graph easier to read—perhaps putting the largest category first. 
+```{r}
+#| echo: false
+#| label: fig-03_symptoms
+#| fig-cap: Main symptom reported by 30 patients.
+ggplot(symptom_tbl, aes(fct_reorder(Symptom, -Frequency), Frequency)) +
+  geom_col(fill = blue, width = 0.7) +
+  scale_y_continuous(breaks = seq(0, 10, 2)) +
+  labs(x = "Symptom", y = "Number of patients")
+```
 
 :::
 
-::: {.callout-note collapse="false" title="Pareto charts"}
-Sometimes you want to highlight the few categories that account for most of the observations. A **Pareto chart** is a bar chart arranged in descending order of frequency and often paired with a cumulative percentage line. It helps you identify the “vital few and trivial many” in quality control and business applications. Pareto charts are useful when there are many categories and you want to focus attention on the most common causes or responses.
+Relative frequencies are what you need for comparing groups of different sizes. If 20 people out of 50 in one survey like a movie and 20 out of 500 in another survey like it, the counts are the same, but the percentages are 40% and 4%.
+
+::: {.example title="Example 3.2: Favorite Type of Movie in Two Classes"}
+
+Students in a small class and a large class were asked for their favorite type of movie.
+
+| | Small class | | Large class | |
+| --- | :---: | :---: | :---: | :---: |
+| | Frequency | Percent | Frequency | Percent |
+| **Comedy** | 18 | 45% | 90 | 36% |
+| **Action** | 12 | 30% | 100 | 40% |
+| **Drama** | 6 | 15% | 35 | 14% |
+| **Horror** | 4 | 10% | 25 | 10% |
+| **Total** | 40 | 100% | 250 | 100% |
+
+Five times as many students chose comedy in the large class (90 compared to 18). But the large class has more of everything. The percentages show that comedy was *more* popular in the small class, 45% to 36%.
+
+How big is that difference? There are two ways to say it, and they sound very different. The difference is $45 - 36 = 9$ **percentage points**. It is also true that 45 is 25% larger than 36, because $9/36 = 0.25$. News stories mix these up all of the time. If a tax goes from 4% to 5%, it went up by 1 percentage point, but you will pay 25% more tax.
+
 :::
 
-::: {.callout-note collapse="false"}
-## Tip:
-In JMP you can create a frequency table by selecting **Analyze → Distribution**, assigning your categorical variable to the X role, and examining the resulting counts. To add relative frequencies, use the red triangle menu (▸) to choose **Display Options → Show Percent**. JMP’s Graph Builder will automatically construct a bar chart when you drag a categorical variable to the X‑axis and the count statistic to the Y‑axis.
-:::
-
+When you report percentages, also report the total. "Half of our patients improved" could mean 200 out of 400 or 1 out of 2.
 
 ### Two-way (contingency) tables
 
-When data include two categorical variables, a natural question is whether—and how—those variables are related. A **two-way table**, also called a **contingency table**, provides a clear way to summarize and explore this relationship. Rather than listing categories separately, a contingency table displays the *counts for every combination* of categories across the two variables.
+When we record two categorical variables for each case, we can count every combination of the two. The result is a **two-way table**, also called a **contingency table**. One variable defines the rows and the other defines the columns. Each **cell** holds the count for one combination.
 
-In a contingency table, one categorical variable defines the *rows* and the other defines the *columns*. Each cell in the table shows how many observations fall into the corresponding pair of categories. The table also often includes *row totals*, *column totals*, and a *grand total*, which help place the individual cell counts in context.
+::: {.example title="Example 3.3: Symptom by Age Group"}
 
-Contingency tables are especially useful for examining **associations** between variables. By comparing counts or proportions across rows or columns, you can look for patterns such as whether certain categories tend to occur together more often than would be expected by chance. For example, you might ask whether voting preference differs by age group, or whether product satisfaction varies by subscription type.
-
-To aid interpretation, contingency tables are often converted to **conditional distributions** by computing row or column percentages. Row percentages answer questions like “Given this row category, how are observations distributed across the columns?” Column percentages reverse the conditioning. Choosing which percentages to compute depends on the research question and which variable is considered explanatory versus response.
-
-Contingency tables form the foundation for formal statistical analysis of categorical data. In later chapters, these tables will provide the structure for chi-square tests of independence, which assess whether the observed association between two categorical variables is stronger than would be expected from random variation alone. Even before formal testing, however, contingency tables offer a powerful descriptive tool for uncovering relationships in categorical data.
-
-
-::: {.example title="Example 3.2: symptom by age group"}
-
-Suppose we collect data on the same symptom question but also record each patient’s age group: “Under 30,” “30–50,” or “Over 50.” We can summarize the joint distribution in a two‑way table.
+Suppose we also recorded the age group of each of the 30 patients in Example 3.1.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
 set.seed(456)
-
 age_group <- sample(c("Under 30", "30–50", "Over 50"), size = 30,
-                     replace = TRUE, prob = c(0.3, 0.5, 0.2))
-survey_data <- tibble(symptom = symptom, age_group = age_group)
-
-two_way <- survey_data %>%
-  count(age_group, symptom) %>%
-  tidyr::pivot_wider(names_from = symptom, values_from = n, values_fill = 0)
-
-two_way|> kableExtra::kable()
+                    replace = TRUE, prob = c(0.3, 0.5, 0.2))
+two_way <- tibble(symptom, age_group) |>
+  mutate(age_group = factor(age_group, levels = c("Under 30", "30–50", "Over 50"))) |>
+  count(age_group, symptom) |>
+  pivot_wider(names_from = symptom, values_from = n, values_fill = 0) |>
+  mutate(`Age group` = as.character(age_group), .before = 1) |>
+  select(-age_group)
+two_way <- two_way |>
+  mutate(Total = rowSums(pick(where(is.numeric))))
+bind_rows(two_way,
+          two_way |> summarize(across(where(is.numeric), sum)) |>
+            mutate(`Age group` = "Total")) |>
+  knitr::kable(align = "lccccc")
 ```
 
-Each cell in the table shows the number of patients who fall into the corresponding combination of age group and symptom. We can also compute row or column relative frequencies to see percentages within each group; for example, dividing each row by its total gives the distribution of symptoms within each age group. Contingency tables allow us to see whether symptom patterns differ across age groups and serve as input for clustered or stacked bar charts (discussed in Section 3.2).
+The 4 in the upper left tells us that four patients were under 30 *and* had back pain. The totals on the right are the frequency table for age group alone, and the totals on the bottom are the frequency table for symptom alone (the same one we made in Example 3.1). Because they are in the margins of the table, they are called **marginal totals**.
+
+The rows are in order from youngest to oldest. Age group is an ordinal variable, so its categories should stay in order.
 
 :::
 
-### Why percentages matter
+### Percentages in a two-way table
 
-Because categorical variables can have different numbers of levels and sample sizes can vary, relative frequencies are essential for fair comparisons. Reporting only counts can be misleading: 20 supporters of a movie genre in a survey of 50 people represent a large fraction, while 20 supporters in a survey of 500 people represent a much smaller fraction. Percentages standardize the scale.
+The counts in a two-way table are hard to compare when the groups have different sizes. There are three kinds of percentages we can calculate, and they answer different questions.
 
-When displaying percentages, make sure they add to 100%. In a pie chart (a circular graph we’ll describe in the next section), each slice represents a category’s percentage of the whole. Pie charts are useful for showing how the total is divided among categories, but they become cluttered with too many slices. Bar charts are more flexible: you can reorder the bars, show counts or percentages, and compare multiple groups using side‑by‑side or stacked bars.
+::: {.example title="Example 3.4: Cars on Campus"}
+
+A (made-up) survey of 500 students asked where they live and whether they have a car at school.
+
+| | Has a car | No car | Total |
+| --- | :---: | :---: | :---: |
+| **On campus** | 120 | 180 | 300 |
+| **Off campus** | 160 | 40 | 200 |
+| **Total** | 280 | 220 | 500 |
+
+**Row percentages** divide each count by its *row* total. They answer the question "Among students who live in a certain place, what percentage have a car?"
+
+| | Has a car | No car | Total |
+| --- | :---: | :---: | :---: |
+| **On campus** | 120/300 = 40% | 180/300 = 60% | 100% |
+| **Off campus** | 160/200 = 80% | 40/200 = 20% | 100% |
+
+**Column percentages** divide each count by its *column* total. They answer the question "Among students with (or without) a car, what percentage live in each place?"
+
+| | Has a car | No car |
+| --- | :---: | :---: |
+| **On campus** | 120/280 = 43% | 180/220 = 82% |
+| **Off campus** | 160/280 = 57% | 40/220 = 18% |
+| **Total** | 100% | 100% |
+
+**Overall percentages** divide each count by the grand total. For example, $120/500 = 24\%$ of all of the students live on campus *and* have a car.
+
+The same 120 students are 40% of one group, 43% of another, and 24% of everyone. When you read a percentage, ask "percent of *what*?"
+
+:::
+
+The row percentages describe the **conditional distribution** of car ownership for each place of residence. ("Conditional" because we first restrict ourselves to one row.) If the conditional distributions are different, the two variables are **associated**. Here 80% of off-campus students have a car, compared to 40% of on-campus students, so having a car is associated with where a student lives. If both rows had shown 56%, there would be no association.
+
+::: {.example title="Example 3.5: No Association"}
+
+Do art majors and science majors differ in how many are left-handed? Suppose we have these counts.
+
+| | Left-handed | Right-handed | Total |
+| --- | :---: | :---: | :---: |
+| **Art** | 11 | 89 | 100 |
+| **Science** | 22 | 178 | 200 |
+
+There are twice as many left-handed science majors as left-handed art majors. But there are twice as many science majors to begin with. The row percentages are 11% and $22/200 = 11\%$. The conditional distributions are the same, so in these data there is no association between major and handedness.
+
+Real data almost never match this perfectly. If we had found 11% and 12%, we would not get excited, because a difference that small could easily come from which students happened to be in the sample. Deciding how large a difference has to be before we take it seriously is a big part of the second half of this book.
+
+:::
+
+@fig-03_rowcol shows the row and column percentages from this one table.
+
+```{r}
+#| echo: false
+#| label: fig-03_rowcol
+#| fig-cap: The same 500 students, shown two ways. Each bar adds up to 100%.
+#| fig-subcap:
+#|   - "Row percentages: who has a car, by residence"
+#|   - "Column percentages: residence, by car ownership"
+#| layout-ncol: 2
+#| fig-width: 4.2
+#| fig-height: 3.4
+cars <- tibble(live = c("On campus", "On campus", "Off campus", "Off campus"),
+               car = c("Has a car", "No car", "Has a car", "No car"),
+               n = c(120, 180, 160, 40)) |>
+  mutate(live = fct_inorder(live), car = fct_inorder(car))
+
+cars |>
+  mutate(p = n / sum(n), .by = live) |>
+  ggplot(aes(live, p, fill = car)) +
+  geom_col(width = 0.65) +
+  geom_text(aes(label = scales::percent(p, 1)), position = position_stack(vjust = 0.5),
+            color = "white", size = 4) +
+  scale_fill_manual(values = c(blue, orange)) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(x = NULL, y = NULL, fill = NULL) +
+  theme(legend.position = "top")
+
+cars |>
+  mutate(p = n / sum(n), .by = car) |>
+  ggplot(aes(car, p, fill = live)) +
+  geom_col(width = 0.65) +
+  geom_text(aes(label = scales::percent(p, 1)), position = position_stack(vjust = 0.5),
+            color = "white", size = 4) +
+  scale_fill_manual(values = c("#1b9e77", "#7570b3")) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(x = NULL, y = NULL, fill = NULL) +
+  theme(legend.position = "top")
+```
+
+#### Which percentages should you use?
+
+If one variable is explanatory and the other is the response, calculate percentages *within each group of the explanatory variable*. Then compare across the groups. In the car example, where you live probably influences whether you have a car, so we want the percentage with a car within each type of residence. With residence in the rows, those are the row percentages.
+
+Using the wrong ones can lead to a very wrong conclusion.
+
+::: {.example title="Example 3.6: Most of the Sick People Were Vaccinated"}
+
+In a (made-up) town of 1,000 people, 900 are vaccinated against a disease and 100 are not. During an outbreak, 65 people get sick.
+
+| | Got sick | Did not get sick | Total |
+| --- | :---: | :---: | :---: |
+| **Vaccinated** | 45 | 855 | 900 |
+| **Not vaccinated** | 20 | 80 | 100 |
+| **Total** | 65 | 935 | 1,000 |
+
+A headline says, "69% of the people who got sick were vaccinated!" That is true, since $45/65 = 69\%$. It sounds like the vaccine is useless, or worse.
+
+But that is a column percentage. The question we care about is whether vaccinated people are less likely to get sick, and for that we need the row percentages. Among vaccinated people, $45/900 = 5\%$ got sick. Among unvaccinated people, $20/100 = 20\%$ got sick. The unvaccinated were four times as likely to get sick. Most of the sick people were vaccinated only because most of *all* the people were vaccinated.
+
+:::
+
+Two-way tables come back in @sec-05_01, where we use them to find probabilities, and in @sec-11_04, where we test whether an association is stronger than chance would produce.
+
+### Things to watch out for
+
+#### Percentages that don't add to 100%
+
+If each person is in exactly one category, the percentages should add to 100%. They may still miss by a little because of rounding. Three equal groups are 33%, 33%, and 33%, which add to 99%. This is normal, and you don't need to change one of the numbers to fix it. A total of 87% or 130% is a different matter and needs an explanation.
+
+#### "Choose all that apply"
+
+Sometimes the total *should* be more than 100%. Suppose 200 commuters are asked to check every way they got to work last month. 140 drove, 60 walked, 50 took a bus, and 30 biked. The percentages are 70%, 30%, 25%, and 15%, which add to 140%. Nothing is wrong. One person can be in several categories. Each percentage is a percentage of *people*, so divide by the 200 people and not by the 280 check marks. Data like these should never be put in a pie chart.
+
+#### Missing answers
+
+Suppose 100 people are asked a yes/no question. 40 say yes, 30 say no, and 30 don't answer. Is it 40% yes (40 out of 100) or 57% yes (40 out of the 70 who answered)? Both are used. Say which one you are reporting, and give the number who didn't answer.
+
+#### Small groups
+
+In Example 3.3 there were only 6 patients over 50. Three of them reported fatigue, which is 50%. One more or one fewer patient would change that to 67% or 33%. Percentages from very small groups jump around, so show the counts too.
+
+#### Too many categories, or too few
+
+A table with 40 categories that each have one or two observations is not much of a summary. Combine related ones, or put the rare ones in "Other." But if "Other" turns out to be one of the largest categories, your categories are not doing their job. Also watch for the same category entered in different ways. Software will count "Texas," "texas," and "TX" as three different states.
+
+#### Combining categories changes the story
+
+Combining categories is often necessary, but the way you do it is a choice, and it can be made to help one side.
+
+::: {.example title="Example 3.7: Are the Customers Happy?"}
+
+A company asks 200 customers to rate its service.
+
+| | Frequency | Percent |
+| --- | :---: | :---: |
+| **Very dissatisfied** | 10 | 5% |
+| **Dissatisfied** | 24 | 12% |
+| **Neutral** | 70 | 35% |
+| **Satisfied** | 66 | 33% |
+| **Very satisfied** | 30 | 15% |
+| **Total** | 200 | 100% |
+
+The company can say, "83% of our customers are *not dissatisfied*," by combining the last three rows. A competitor can say, "Fewer than half of their customers are satisfied," by combining only the last two rows (48%). Both are using the same table correctly. The difference is what they did with the 70 people in the middle.
+
+If you combine categories, decide how before you look at the results, and tell the reader what you did.
+
+:::
+
+#### Hidden variables
+
+A two-way table shows only two variables. We saw in @sec-01_04 that an association can shrink, disappear, or even reverse when a third variable is taken into account.
 
 ### Working in JMP
 
-In JMP, tables and graphs for categorical variables are straightforward:
+* For one categorical variable, choose **Analyze → Distribution**, put the variable in the **Y, Columns** box, and click **OK**. The report has a bar chart and a table of *Frequencies* with the count and proportion (labeled *Prob*) for each category.
 
-* To create a frequency table, go to **Analyze → Distribution**, assign your categorical variable to **X**, and click **OK**. The report shows counts and percentages; use the red triangle (▸) menu to toggle percentages, counts, or both.
-* For two categorical variables, use **Analyze → Fit Y by X** and assign one variable to Y and the other to X. Choose **Contingency Table** from the platform to see the two‑way counts and associated statistics.
-* To visualize categorical distributions, open **Graph Builder**, drag the categorical variable to the X‑axis, and drop the **N** summary statistic onto the Y‑axis. You can change the chart type to “Bar” or “Pie.” Dragging a second categorical variable onto the **Group** drop zone will create clustered or stacked bars.
+* For two categorical variables, choose **Analyze → Fit Y by X**. Put the response in **Y, Response** and the explanatory variable in **X, Factor**. The report has a two-way table. Each cell shows four numbers: the count, the overall percentage (*Total %*), the column percentage (*Col %*), and the row percentage (*Row %*). JMP puts the X variable in the rows, so *Row %* is usually the one you want. Use the red triangle ► next to *Contingency Table* to turn any of them off.
+
+* JMP lists categories in alphabetical order unless you tell it otherwise. To set the order of an ordinal variable, open **Column Info** and choose **Column Properties → Value Order** (called **Value Ordering** in older versions).
 
 ### Recap
 
-| **Keyword**                   | **Definition**                                                                                                                   |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| **Frequency table**          | A table that lists each category of a variable and the number of observations in that category. |
-| **Relative frequency**        | The proportion or percentage of observations in a category, equal to the category’s count divided by the total count. |
-| **Relative frequency table**  | A frequency table with an additional column showing the relative frequency of each category.                                     |
-| **Two‑way (contingency) table** | A table that displays the counts for each combination of levels of two categorical variable. |
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Frequency** | The number of observations in a category. |
+| **Frequency table** | A table that lists each category and its frequency. |
+| **Relative frequency** | The proportion (or percentage) of observations in a category: the frequency divided by the total. |
+| **Two-way (contingency) table** | A table of counts for every combination of two categorical variables. |
+| **Marginal totals** | The row totals and column totals of a two-way table. |
+| **Row / column / overall percentages** | Counts divided by the row total / the column total / the grand total. |
+| **Conditional distribution** | The percentages for one variable within a single category of the other variable. |
+| **Association** | Two variables are associated if the conditional distributions differ from group to group. |
 
 ### Check your understanding
 
 ::: {.callout-note collapse="false" title="Problems"}
 
-1. In a survey of 80 households, 32 own a dog, 20 own a cat, 12 own both, and the remainder own no pets. Construct a frequency table that shows the number and percentage of households in each pet ownership category (Dog only, Cat only, Both, None). Which visualization—a bar chart or a pie chart—would you choose, and why?
+1. In a survey of 80 households, 32 own a dog, 20 own a cat, 12 own both, and the remainder own no pets. (The 32 and the 20 both include the 12 who own both.) Construct a frequency table that shows the number and percentage of households in each category (Dog only, Cat only, Both, None).
 
-2. Explain the difference between a frequency table and a relative frequency table. In what situations is it more informative to look at relative frequencies rather than absolute frequencies?
+2. Explain the difference between a frequency table and a relative frequency table. In what situations is it more informative to look at relative frequencies?
 
-3. What is a two‑way (contingency) table? Describe a scenario where a two‑way table could help you explore the relationship between two categorical variables.
+3. What is a two-way (contingency) table? Describe a scenario where a two-way table could help you explore the relationship between two categorical variables.
 
-4. Bar charts have spaces between bars and can be drawn in any order. Why are these design choices appropriate for categorical variables? What might go wrong if you drew the bars touching or forced them into a numerical order?
+4. A gym records whether its 400 members are students and whether they come mostly in the morning or the evening.
+
+    | | Morning | Evening | Total |
+    | --- | :---: | :---: | :---: |
+    | **Student** | 30 | 120 | 150 |
+    | **Not a student** | 150 | 100 | 250 |
+    | **Total** | 180 | 220 | 400 |
+
+    a) What percentage of students come in the evening?
+    b) What percentage of evening members are students?
+    c) What percentage of all members are students who come in the evening?
+    d) Does there appear to be an association between being a student and time of day? Explain.
+
+5. A news story reports that 60% of car accidents happen within 10 miles of home and advises people to be extra careful near home. What other information would you want?
+
+6. A survey lets people choose all of the social media sites they use. The percentages add up to 260%. Is this a mistake? What does it tell you about the average number of sites chosen?
+
+7. The percentage of employees at a company who work from home rose from 20% to 30%. One report says it rose by 10%. Another says it rose by 50%. What should each one have said?
+
+8. In a school, 60% of the students who play a sport are boys. A student concludes that 60% of the boys play a sport. Make up a two-way table with 200 students that shows why this is wrong.
 
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
 
-1. **Pet ownership table.** The four categories and their counts are: Dog only (20), Cat only (8), Both (12), None (40). The total number of households is 80. The relative frequencies are 25% dog only, 10% cat only, 15% both, and 50% none. A bar chart would be preferable here because it allows you to order the bars from most to least common and makes it easy to compare magnitudes. A pie chart could work for four categories, but it becomes harder to read when slices are similar in size or when there are many categories.
+1. Dog only is $32 - 12 = 20$ and cat only is $20 - 12 = 8$. That leaves $80 - 20 - 8 - 12 = 40$ with no pets. The percentages are 25% dog only, 10% cat only, 15% both, and 50% none.
 
-2. **Frequency vs. relative frequency.** A frequency table reports the counts of observations in each category. A relative frequency table adds a column showing the proportion or percentage of observations in each category. Relative frequencies are more informative when comparing groups of different sizes or when you want to focus on the distribution rather than the sample size—for example, comparing survey results from two classes of different sizes.
+2. A frequency table reports counts. A relative frequency table reports proportions or percentages. Relative frequencies are more informative when comparing groups of different sizes, such as survey results from two classes with different numbers of students.
 
-3. **Contingency table example.** A two‑way table displays counts for each combination of levels of two categorical variable. For instance, you could record whether each patient in a clinic has insurance (Yes/No) and whether they arrived on time (On time/Late). A contingency table would show how many patients fall into each combination (e.g., insured & on time, insured & late, uninsured & on time, uninsured & late), helping you explore whether punctuality differs by insurance status.
+3. A two-way table displays counts for each combination of the categories of two variables. For instance, you could record whether each patient in a clinic has insurance (yes/no) and whether they arrived on time (on time/late), and see whether punctuality differs by insurance status.
 
-4. **Design choices.** Categories have no intrinsic numeric order, so bars in a bar chart can be arranged in any order without misrepresenting the data. Leaving space between bars reinforces that the categories are distinct and unordered. If you drew the bars touching, it might suggest a continuous scale (like a histogram), which could confuse readers. Forcing categories into a numerical order might imply ranking where none exists.
+4. (a) $120/150 = 80\%$. (b) $120/220 \approx 55\%$. (c) $120/400 = 30\%$. (d) Yes. 80% of students come in the evening, compared to $100/250 = 40\%$ of members who are not students.
+
+5. What percentage of *driving* happens within 10 miles of home? If 75% of driving is that close to home, then having only 60% of the accidents there would make it safer than average. The story gives the percentage of accidents that are near home. The advice requires the chance of an accident for driving near home compared to driving elsewhere.
+
+6. It is not a mistake, because each person can be in several categories. It means that the average person chose 2.6 sites.
+
+7. The first should say that it rose by 10 *percentage points*. The second is right if it makes clear that the 50% is relative to the starting value: $(30 - 20)/20 = 0.50$. A reader could take "rose by 50%" to mean that it went from 20% to 70%, so the safest thing is to report both percentages.
+
+8. There are many answers. Here is one.
+
+    | | Plays a sport | Does not | Total |
+    | --- | :---: | :---: | :---: |
+    | **Boys** | 30 | 70 | 100 |
+    | **Girls** | 20 | 80 | 100 |
+    | **Total** | 50 | 150 | 200 |
+
+    Among the students who play a sport, $30/50 = 60\%$ are boys. But among the boys, only $30/100 = 30\%$ play a sport. The two percentages have different denominators.
+
 :::
-
-
-
-
-
-
 
 ## Bar Charts and Pie Charts {#sec-03_02}
 
 > "Normally if given a choice between doing something and nothing, I'd choose to do nothing. But I would do something if it helps someone do nothing. I'd work all night if it meant nothing got done." – Ron Swanson
 
+Once you have counted a categorical variable, the next step is usually a picture. The two most common are the bar chart and the pie chart.
 
-When you've tallied the counts of a categorical variable, your next job is to turn those numbers into a picture. Two of the simplest pictures—*bar charts* and *pie charts*—seem deceptively alike: each shows categories and their sizes. But as we'll see, they serve different purposes and come with different design rules.
+### Bar charts
 
-### What is a bar chart?
+A **bar chart** has one bar for each category, and the length of the bar shows the count or percentage for that category. The bars can be vertical or horizontal. Horizontal bars are a good choice when the category names are long.
 
-As we have already seen in @sec-03_01, a **bar chart** is one of the most common and effective ways to visualize *categorical data*. It displays distinct categories along one axis and represents a numerical value for each category—such as a count, proportion, or percentage—using the length of a bar along the other axis. Bar charts can be drawn with bars oriented vertically (often called *column charts*) or horizontally, depending on which layout best supports readability.
+The bars are separated by gaps to show that the categories are separate groups. This is different from a histogram (@sec-03_4), where the bars touch because the horizontal axis is a continuous number line.
 
-A defining feature of bar charts is that the bars are *separated by gaps*. These gaps signal that the categories are discrete and unordered, distinguishing bar charts from histograms, which display continuous data with adjacent bins. The axis along which the bars extend typically starts at zero, ensuring that bar lengths accurately reflect the magnitudes being compared.
+::: {.example title="Example 3.8: Distribution of Blood Types"}
 
-Bar charts are especially effective because humans are very good at comparing lengths that share a *common baseline*. This makes it easy to see which categories are larger or smaller, to compare differences across groups, and to identify patterns or outliers at a glance. For this reason, bar charts are a natural choice for summarizing frequency tables, relative frequency tables, and summary statistics across categories.
-
-Bar charts are also flexible. They can be used to display raw counts, percentages, averages, or other summary measures, as long as the underlying variable is categorical. When categories have long labels or there are many of them, horizontal bar charts often improve readability. In more advanced settings, grouped or stacked bar charts can be used to compare categories across additional variables.
-
-Because of their clarity and versatility, bar charts are often the first visualization used to explore categorical data and to communicate results to a broad audience.
-
-
-::: {.example title="Example 3.3: Distribution of blood types"}
-
-Suppose a hospital records the blood type (A, B, AB or O) of 200 randomly chosen donors. The counts are shown in the table below along with a bar chart. Notice that the bars are separated and can be reordered to make patterns easy to see.
+A hospital records the blood type of 200 randomly chosen donors.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
 set.seed(2024)
-library(tidyverse)
-# simulate blood type counts
-types <- c("O", "A", "B", "AB")
-donors <- sample(types, size = 200, replace = TRUE, prob = c(0.45, 0.35, 0.15, 0.05))
-blood_tbl <- tibble(type = donors) %>% count(type, name = "count") %>% mutate(prop = count/sum(count))
-# display table
-blood_tbl|> kableExtra::kable()
-# bar chart
-ggplot(blood_tbl, aes(x = reorder(type, -count), y = count)) +
-  geom_bar(stat = "identity") +
-  labs(x = "Blood type", y = "Number of donors", title = "Distribution of blood types among donors") +
-  theme_minimal()
+donors <- sample(c("O", "A", "B", "AB"), size = 200, replace = TRUE,
+                 prob = c(0.45, 0.35, 0.15, 0.05))
+blood_tbl <- tibble(type = donors) |>
+  count(type) |>
+  arrange(desc(n))
+blood_tbl |>
+  mutate(pct = sprintf("%.1f%%", 100 * n / sum(n))) |>
+  knitr::kable(col.names = c("Blood type", "Frequency", "Percent"), align = "lcc")
 ```
 
-The vertical bar chart emphasizes how common type O is relative to the others. You could flip the axes to make a horizontal bar chart if your category names are long or if you prefer to read labels on the y‑axis.
+```{r}
+#| echo: false
+#| label: fig-03_blood
+#| fig-cap: Blood types of 200 donors.
+ggplot(blood_tbl, aes(fct_inorder(type), n)) +
+  geom_col(fill = blue, width = 0.7) +
+  labs(x = "Blood type", y = "Number of donors")
+```
+
+It is easy to see in @fig-03_blood that type O is the most common and type AB is rare. Blood type is nominal, so we were free to put the bars in any order. Sorting them from largest to smallest makes the chart easier to read.
 
 :::
 
-### Design tips for bar charts
+### Making a good bar chart
 
-Bar charts are powerful because they encode values using **length**, which humans perceive accurately when bars share a common baseline. Poor design choices can undermine that strength and unintentionally (or intentionally) mislead the reader. The following guidelines help ensure that bar charts communicate information honestly and clearly.
-
+Bar charts work because people are very good at comparing lengths that start from the same line. Most of the advice below is about not getting in the way of that.
 
 #### Start the axis at zero
 
-Because bar charts represent magnitude through bar length, the axis should almost always start at **zero**. Truncating the axis exaggerates differences by making small changes appear visually dramatic. While truncated axes are sometimes acceptable for line charts, they are almost always misleading for bar charts.
-
-**What goes wrong if you don’t:**
-Two categories with similar values may appear drastically different, leading readers to overestimate the importance of the difference.
+The *length* of the bar is what people see. If the axis doesn't start at zero, the lengths no longer match the numbers. The two panels in @fig-03_axis show the same two values, 48 and 52. On the left, B looks more than twice as large as A.
 
 ```{r}
 #| echo: false
-
-# Simulated data
-df <- data.frame(
-  group = c("A", "B"),
-  value = c(48, 52)
-)
-
-ggplot(df, aes(x=group, y = value))+
-  geom_col()+
-  coord_cartesian(ylim = c(45, 55))+
-  scale_y_continuous(breaks = c(45, 50, 55))+
-  labs(title = "Misleading: Truncated Axis")
-  
-
-ggplot(df, aes(x=group, y = value))+
-  geom_col()+
-  coord_cartesian(ylim = c(0, 55))+
-  # scale_y_continuous(breaks = c(45, 50, 55))+
-  labs(title = "Correct: Axis Starts at Zero")
+#| label: fig-03_axis
+#| fig-cap: The values 48 and 52, with and without zero on the axis.
+#| fig-subcap:
+#|   - "Misleading: the axis starts at 45"
+#|   - "Correct: the axis starts at 0"
+#| layout-ncol: 2
+#| fig-width: 4
+#| fig-height: 3
+ab <- tibble(group = c("A", "B"), value = c(48, 52))
+p <- ggplot(ab, aes(group, value)) +
+  geom_col(fill = blue, width = 0.65) +
+  labs(x = "Group", y = "Value")
+p + coord_cartesian(ylim = c(45, 54), expand = FALSE, xlim = c(0.4, 2.6))
+p + coord_cartesian(ylim = c(0, 54), expand = FALSE, xlim = c(0.4, 2.6))
 ```
 
+You may object that the difference between 48 and 52 is important and is hard to see on the right. If so, a bar chart is the wrong graph. Use points instead of bars. A point shows its value by its *position*, so its axis doesn't have to include zero. For the same reason, a graph of body temperature over a week should not start at 0 degrees.
 
-### Keep consistent spacing
+::: {.example title="Example 3.9: Points Instead of Bars"}
 
-Bars should be evenly spaced, with visible gaps between them. The gaps reinforce that categories are **discrete**, not continuous, and help the eye separate groups cleanly.
-
-**What goes wrong if you don’t:**
-Inconsistent or missing gaps can make bars blend together, confusing the chart with a histogram or suggesting unintended relationships.
+Four sections of a course had average exam scores of 71.2, 74.8, 73.1, and 78.4. In a bar chart that starts at zero, the four bars would look nearly the same. @fig-03_points uses points on an axis that goes from 70 to 80. The differences are easy to see, and nothing in the graph suggests that one average is several times as large as another.
 
 ```{r}
 #| echo: false
-#| 
-# Simulated data
-values <- c(10, 14, 18, 22)
-
-# Bad: bars too close together
-barplot(values,
-        space = 0.01,
-        main = "Poor Design: Bars Too Close")
+#| label: fig-03_points
+#| fig-cap: Average exam scores for four sections of a course.
+#| fig-height: 2.6
+tibble(section = paste("Section", 1:4), avg = c(71.2, 74.8, 73.1, 78.4)) |>
+  ggplot(aes(avg, fct_reorder(section, avg))) +
+  geom_point(color = blue, size = 3.5) +
+  geom_text(aes(label = avg), vjust = -1, size = 3.4) +
+  scale_x_continuous(limits = c(70, 80), breaks = seq(70, 80, 2)) +
+  labs(x = "Average exam score", y = NULL)
 ```
-
-```{r}
-#| echo: false
-# Good: appropriate spacing
-barplot(values,
-        space = 0.25,
-        main = "Good Design: Clear Separation")
-```
-
-
-### Sort deliberately
-
-The order of bars should help the reader understand the data. Common choices include **alphabetical order**, **chronological order**, or **ordering by value**. A deliberate ordering allows patterns and comparisons to emerge naturally.
-
-**What goes wrong if you don’t:**
-Random or arbitrary ordering forces the reader to work harder and can hide meaningful trends.
-
-```{r}
-#| echo: false
-# Simulated data
-df2 <- data.frame(
-  category = c("Delta", "Alpha", "Charlie", "Bravo"),
-  count = c(12, 25, 18, 30)
-)
-
-# Bad: arbitrary order
-barplot(df2$count,
-        names.arg = df2$category,
-        main = "Poor Design: Arbitrary Order")
-```
-
-```{r}
-#| echo: false
-# Good: sorted by size
-ord <- order(df2$count)
-barplot(df2$count[ord],
-        names.arg = df2$category[ord],
-        main = "Good Design: Sorted by Value")
-```
-
-
-### Avoid clutter and gimmicks
-
-Decorative elements—such as 3-D bars, shadows, gradients, icons, or excessive labels—do not add information. Instead, they distort perception, make values harder to compare, and distract from the data itself.
-
-**What goes wrong if you don’t:**
-3-D effects change apparent bar lengths depending on viewing angle, and visual clutter overwhelms the message.
-
-```{r}
-#| echo: false
-# Simulated data
-values <- c(8, 15, 12)
-
-# Bad: excessive decoration (simulated via colors and density)
-barplot(values,
-        col = c("red", "blue", "green"),
-        density = c(20, 30, 40),
-        main = "Poor Design: Visual Clutter")
-```
-
-```{r}
-#| echo: false
-# Good: clean, minimal design
-barplot(values,
-        col = "gray",
-        main = "Good Design: Clean and Honest")
-```
-
-
-### Why these rules matter
-
-Each of these principles protects the integrity of the visual message. Bar charts are most effective when they are **simple, proportional, and transparent**. Violating these guidelines can exaggerate differences, obscure patterns, or mislead readers—sometimes unintentionally, sometimes not.
-
-Following these design tips ensures that your bar charts support accurate interpretation and reinforce, rather than undermine, the credibility of your analysis.
-
-
-### What is a pie chart?
-
-A **pie chart** is a graphical display used to show how a *whole is divided into parts*. The entire circle represents the total—typically 100% of the observations—and each *slice* corresponds to a category within a categorical variable. The size of each slice is proportional to the category’s share of the total, with larger proportions occupying larger angles and areas of the circle.
-
-Pie charts are widely recognized and easy to interpret at a glance. Their circular shape immediately signals a “part-of-a-whole” relationship, making them intuitive for audiences without formal statistical training. For this reason, pie charts are often used in presentations, reports, and media when the goal is to convey how a total is allocated across a small number of categories.
-
-However, pie charts have important limitations. Human perception is better at comparing *lengths along a common baseline* than comparing angles or areas. As a result, it can be difficult to judge small differences between slices, especially when categories have similar proportions or when the chart contains many slices. Labels can also become crowded as the number of categories increases.
-
-Because of these limitations, pie charts work best when:
-
-* There are only a few categories,
-* The proportions differ substantially,
-* The goal is to emphasize the overall composition rather than precise comparisons.
-
-In situations where accurate comparison across categories is important, a bar chart often provides a clearer and more informative alternative. Nonetheless, when used sparingly and appropriately, pie charts can be an effective way to communicate simple part-whole relationships.
-
-
-::: {.example title="Example 3.4: Reasons for missing an appointment"}
-
-A dental clinic tracks why patients miss scheduled cleanings. Out of 100 missed appointments, 50 were due to forgetfulness, 20 to fear, 15 to cost, and 15 to other reasons. A pie chart makes the share of each reason obvious.
-
-```{r}
-#| echo: false
-#| message: false
-#| warning: false
-reasons <- tibble(
-  reason = c("Forgot", "Fear", "Cost", "Other"),
-  count = c(50, 20, 15, 15)
-) %>% mutate(prop = count / sum(count))
-# pie chart
-ggplot(reasons, aes(x = "", y = prop, fill = reason)) +
-  geom_bar(width = 1, stat = "identity") +
-  coord_polar(theta = "y") +
-  labs(title = "Why patients missed dental appointments") +
-  theme_void()
-```
-
-The slices emphasize that half of the missed appointments were simply forgotten. However, imagine adding three more reasons of similar size. The slices would become crowded and hard to compare. Pie charts work only when the categories sum to a meaningful whole and there are no more than a few slices.
 
 :::
 
-### When to use bar charts vs. pie charts
+#### Put the bars in a sensible order
 
-Although the same categorical data can often be displayed using either a bar chart or a pie chart, the two serve *different analytical purposes* and are not interchangeable. Choosing the right chart depends on what you want the reader to notice and compare.
+Software usually puts categories in alphabetical order, which is rarely useful to the reader. For a nominal variable, sorting by size is a good default. (If there is an "Other" category, it usually goes last, whatever its size.)
 
-#### Use a **bar chart** when you want to:
-
-* **Compare values across categories or between groups.**
-  Bar charts place values along a common baseline, making differences in magnitude easy to see. This is especially important when categories have similar values or when precise comparisons matter, such as comparing approval ratings across departments or test scores across teaching methods.
-
-* **Display statistics that do not form a meaningful whole.**
-  Many summary statistics—such as averages, medians, rates, or scores—do not add up to 100% and therefore do not represent parts of a single total. A pie chart would be inappropriate in these cases, while a bar chart can display these values clearly and honestly.
-
-* **Show many categories, even if some are small.**
-  Bar charts remain readable with a large number of categories, particularly when sorted or displayed horizontally. Small values can still be compared accurately, whereas tiny pie slices are difficult to see and label.
-
-Because bar charts rely on length comparisons, they align well with how people naturally judge quantity, making them the default choice for most categorical comparisons.
-
-#### Use a **pie chart** only when:
-
-* **The values represent parts of a whole that add up to 100%.**
-  Pie charts are specifically designed to show how a total is divided among categories. If the data do not represent proportions of a single whole, a pie chart is misleading.
-
-* **The number of categories is small.**
-  Pie charts work best with a limited number of slices—ideally no more than four or five. Too many slices make the chart cluttered and difficult to interpret.
-
-* **The goal is to communicate the overall composition, not precise differences.**
-  Pie charts are effective for conveying the big picture—such as showing that one category dominates the total—rather than for comparing closely sized categories.
-
-
-### A practical rule of thumb
-
-If you find yourself *squinting at a pie chart* to decide which slice is larger, that’s a sign the chart is doing too much. In those cases, switch to a bar chart. Because humans are far better at judging lengths than angles or areas, bar charts almost always provide clearer and more accurate comparisons.
-
-In practice, bar charts should be your default choice, with pie charts reserved for simple, high-level part-of-a-whole messages.
-
-
-### Clustered and stacked bar charts
-
-Sometimes you have two categorical variables and want to see how their categories interact. We introduced two‑way tables in @sec-03_01; here’s how to graph them.
-
-A **clustered (side‑by‑side) bar chart** groups bars for each level of a second variable next to each other so you can compare across groups. For example, imagine you survey 120 patients about how satisfied they were with a new physical therapy program (satisfied, neutral, dissatisfied) and record whether they were in the treatment or control group. A clustered bar chart shows differences in satisfaction between the two groups.
+For an *ordinal* variable, keep the natural order. @fig-03_order shows what happens to a satisfaction question when it is left in alphabetical order. The categories jump back and forth between good and bad, and you have to work to see that most people are satisfied.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-set.seed(2023)
-patients <- tibble(
-  group = sample(c("Treatment", "Control"), size = 120, replace = TRUE),
-  satisfaction = sample(c("Satisfied", "Neutral", "Dissatisfied"), size = 120, replace = TRUE, prob = c(0.6,0.25,0.15))
-)
-clust_tbl <- patients %>% count(group, satisfaction)
-ggplot(clust_tbl, aes(x = satisfaction, y = n, fill = group)) +
-  geom_bar(position = "dodge", stat = "identity") +
-  labs(x = "Satisfaction category", y = "Number of patients", fill = "Group",
-       title = "Patient satisfaction by treatment group") +
-  theme_minimal()
+#| label: fig-03_order
+#| fig-cap: Answers to a satisfaction question from 150 customers.
+#| fig-subcap:
+#|   - "Alphabetical order"
+#|   - "Natural order"
+#| layout-ncol: 2
+#| fig-width: 4.4
+#| fig-height: 3
+sat <- tibble(ans = c("Very dissatisfied", "Dissatisfied", "Neutral", "Satisfied",
+                      "Very satisfied"),
+              n = c(8, 17, 30, 58, 37))
+ggplot(sat, aes(n, fct_rev(factor(ans, levels = sort(ans))))) +
+  geom_col(fill = blue, width = 0.7) +
+  labs(x = "Number of customers", y = NULL)
+ggplot(sat, aes(n, fct_rev(fct_inorder(ans)))) +
+  geom_col(fill = blue, width = 0.7) +
+  labs(x = "Number of customers", y = NULL)
 ```
 
-In a **stacked bar chart**, bars for each category are stacked atop one another. This emphasizes the total size of each category but makes it harder to compare the segments across stacks. You might use a stacked chart to show how types of injuries (sprain, fracture, other) contribute to emergency visits across departments; if you convert each bar to 100% of its height, you get a *100% stacked bar chart* that highlights composition within each group.
+#### Keep it plain
+
+Decoration doesn't add information, and some of it does damage. The worst offender is the 3-D bar chart. In @fig-03_3d, both panels show the values 8, 15, and 12. In the 3-D version, should you read the front edge of the top or the back edge? The depth also makes every bar look bigger than it is.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-set.seed(2022)
-dept <- sample(c("Orthopedics","Cardiology","Neurology"), size = 150, replace = TRUE)
-injury <- sample(c("Sprain","Fracture","Other"), size = 150, replace = TRUE, prob = c(0.4,0.35,0.25))
-er_tbl <- tibble(dept, injury) %>% count(dept, injury) %>% group_by(dept) %>% mutate(prop = n / sum(n))
-# stacked count
-ggplot(er_tbl, aes(x = dept, y = n, fill = injury)) +
-  geom_bar(stat = "identity") +
-  labs(x = "Department", y = "Emergency visits", fill = "Injury type",
-       title = "Types of injuries by department") +
-  theme_minimal()
-# 100% stacked
-ggplot(er_tbl, aes(x = dept, y = prop, fill = injury)) +
-  geom_bar(stat = "identity") +
-  labs(x = "Department", y = "Proportion of visits", fill = "Injury type",
-       title = "Composition of injuries by department (100% stacked)") +
-  theme_minimal()
+#| label: fig-03_3d
+#| fig-cap: The values 8, 15, and 12, with and without a 3-D effect.
+#| fig-subcap:
+#|   - "3-D bars"
+#|   - "Plain bars"
+#| layout-ncol: 2
+#| fig-width: 4
+#| fig-height: 3
+b3 <- tibble(x = 1:3, v = c(8, 15, 12), lab = c("A", "B", "C"))
+w <- 0.3; dx <- 0.25; dy <- 1.8
+faces <- pmap_dfr(b3, \(x, v, lab) bind_rows(
+  tibble(id = paste(lab, "front"), shade = "front",
+         px = c(x - w, x + w, x + w, x - w), py = c(0, 0, v, v)),
+  tibble(id = paste(lab, "side"), shade = "side",
+         px = c(x + w, x + w + dx, x + w + dx, x + w), py = c(0, dy, v + dy, v)),
+  tibble(id = paste(lab, "top"), shade = "top",
+         px = c(x - w, x + w, x + w + dx, x - w + dx), py = c(v, v, v + dy, v + dy))
+))
+ggplot(faces, aes(px, py, group = id, fill = shade)) +
+  geom_polygon(color = "white", linewidth = 0.2) +
+  scale_fill_manual(values = c(front = blue, side = "#1c5a86", top = "#7fb8dd")) +
+  scale_x_continuous(breaks = 1:3, labels = c("A", "B", "C")) +
+  scale_y_continuous(breaks = seq(0, 15, 5), limits = c(0, 17)) +
+  labs(x = "Group", y = "Value") +
+  theme(legend.position = "none")
+ggplot(b3, aes(lab, v)) +
+  geom_col(fill = blue, width = 0.6) +
+  scale_y_continuous(breaks = seq(0, 15, 5), limits = c(0, 17)) +
+  labs(x = "Group", y = "Value")
 ```
 
-#### Cautions with stacked bars
+Use color only when it means something. If every bar is a different color, readers will look for a reason. And about 1 man in 12 has some form of color blindness, most often trouble telling red from green, so avoid making the reader depend on that pair.
 
-Stacked bars are useful when you care about the total across categories, but they hide patterns in the middle segments. In the last plot, you can easily compare the overall emergency visits across departments and the share of fractures, but it’s harder to compare the “other” injuries across departments because their segments float at different heights. If your goal is to compare subgroups, a clustered bar chart is usually better.
+### Pareto charts
+
+A **Pareto chart** is a bar chart sorted from largest to smallest with a line added to show the running total of the percentages. It is used a lot in quality control, where a few causes are often responsible for most of the problems.
+
+::: {.example title="Example 3.10: Hotel Complaints"}
+
+A hotel sorts the 200 complaints it received last year by type. The results are in @fig-03_pareto.
+
+```{r}
+#| echo: false
+#| label: fig-03_pareto
+#| fig-cap: Pareto chart of 200 hotel complaints. The bars show the percentage for each type, and the line shows the running total.
+#| fig-height: 3.4
+hotel <- tibble(type = c("Noise", "Wi-Fi", "Slow check-in", "Cleanliness", "Parking", "Other"),
+                n = c(78, 52, 26, 18, 14, 12)) |>
+  mutate(type = fct_inorder(type), p = n / sum(n), cum = cumsum(p))
+ggplot(hotel, aes(type)) +
+  geom_col(aes(y = p), fill = blue, width = 0.7) +
+  geom_line(aes(y = cum, group = 1), color = orange) +
+  geom_point(aes(y = cum), color = orange, size = 2) +
+  geom_text(aes(y = cum, label = scales::percent(cum, 1)), vjust = -0.6, hjust = 0.9, size = 3.2,
+            color = orange) +
+  scale_y_continuous(labels = scales::percent, limits = c(0, 1.08),
+                     breaks = seq(0, 1, 0.25)) +
+  labs(x = "Type of complaint", y = "Percent of complaints")
+```
+
+Noise and Wi-Fi together make up 65% of the complaints. If the hotel can fix only two things this year, those are the ones to look at first.
+
+A count treats every complaint as equal. If one of the "Other" complaints was about a gas leak, it should not wait its turn.
+
+:::
+
+### Pie charts
+
+A **pie chart** shows how a whole is divided into parts. The circle is 100% of the observations, and each slice is a category.
+
+::: {.example title="Example 3.11: Reasons for Missing an Appointment"}
+
+A dental clinic looks at why patients missed scheduled cleanings. Out of 100 missed appointments, 50 were forgotten, 20 were due to fear, 15 to cost, and 15 to other reasons.
+
+```{r}
+#| echo: false
+#| label: fig-03_pie
+#| fig-cap: Reasons for 100 missed dental appointments.
+reasons <- tibble(reason = c("Forgot", "Fear", "Cost", "Other"), n = c(50, 20, 15, 15)) |>
+  mutate(reason = fct_inorder(reason))
+ggplot(reasons, aes(x = "", y = n, fill = reason)) +
+  geom_col(width = 1, color = "white") +
+  geom_text(aes(label = paste0(reason, "\n", n, "%")), color = "white", size = 3.6,
+            position = position_stack(vjust = 0.5), lineheight = 0.95) +
+  coord_polar(theta = "y", direction = -1) +
+  scale_fill_manual(values = c(blue, orange, "#1b9e77", "gray50")) +
+  theme_void() +
+  theme(legend.position = "none")
+```
+
+The pie chart in @fig-03_pie makes one point well: half of the missed appointments were simply forgotten. That would be a good argument for sending text reminders.
+
+:::
+
+The weakness of pie charts is that people are not good at comparing angles and areas. @fig-03_pie_bar shows five categories with values of 18%, 19%, 20%, 21%, and 22%. Try to put the slices in order from the pie chart alone. In the bar chart it takes no effort.
+
+```{r}
+#| echo: false
+#| label: fig-03_pie_bar
+#| fig-cap: The same five percentages as a pie chart and as a bar chart.
+#| fig-subcap:
+#|   - "Pie chart"
+#|   - "Bar chart"
+#| layout-ncol: 2
+#| fig-width: 4
+#| fig-height: 3.2
+five <- tibble(cat = LETTERS[1:5], p = c(20, 22, 19, 21, 18))
+pal5 <- c(blue, orange, "#1b9e77", "#7570b3", "gray50")
+ggplot(five, aes(x = "", y = p, fill = cat)) +
+  geom_col(width = 1, color = "white") +
+  geom_text(aes(label = cat), color = "white", size = 4.5,
+            position = position_stack(vjust = 0.5)) +
+  coord_polar(theta = "y", direction = -1) +
+  scale_fill_manual(values = pal5) +
+  theme_void() +
+  theme(legend.position = "none")
+ggplot(five, aes(cat, p, fill = cat)) +
+  geom_col(width = 0.7) +
+  scale_fill_manual(values = pal5) +
+  labs(x = "Category", y = "Percent") +
+  theme(legend.position = "none")
+```
+
+### Bar chart or pie chart?
+
+A bar chart is almost always a safe choice. A pie chart can work if *all* of the following are true:
+
+* The categories are parts of one whole, and every observation is in exactly one category.
+
+* There are only a few categories, about five at most.
+
+* You want to show a rough share of the whole ("about half"), and the reader won't need to compare slices of similar size.
+
+Averages, for example, can't go in a pie chart. If the average pain scores for three treatments are 3.1, 4.5, and 5.2, the sum of 12.8 isn't a whole of anything.
+
+### Graphs for two categorical variables
+
+In @sec-03_01 we used two-way tables for two categorical variables. There are three ways to turn one into a bar chart.
+
+#### Clustered bar charts
+
+A **clustered** (or *side-by-side*) bar chart puts the bars for the groups next to each other within each category.
+
+::: {.example title="Example 3.12: Satisfaction with a Therapy Program"}
+
+A (made-up) study asks 120 patients how satisfied they are with their physical therapy. Of these, 55 were in a new program and 65 were in the standard one.
+
+| | Satisfied | Neutral | Dissatisfied | Total |
+| --- | :---: | :---: | :---: | :---: |
+| **New program** | 38 (69%) | 11 (20%) | 6 (11%) | 55 |
+| **Standard program** | 32 (49%) | 19 (29%) | 14 (22%) | 65 |
+
+```{r}
+#| echo: false
+#| label: fig-03_cluster
+#| fig-cap: Satisfaction with two physical therapy programs. Percentages are out of the patients in each program.
+#| fig-height: 3.3
+therapy <- tibble(group = rep(c("New program", "Standard program"), each = 3),
+                  ans = rep(c("Satisfied", "Neutral", "Dissatisfied"), 2),
+                  n = c(38, 11, 6, 32, 19, 14)) |>
+  mutate(ans = fct_inorder(ans)) |>
+  mutate(p = n / sum(n), .by = group)
+ggplot(therapy, aes(ans, p, fill = group)) +
+  geom_col(position = position_dodge(0.75), width = 0.7) +
+  geom_text(aes(label = scales::percent(p, 1)), position = position_dodge(0.75),
+            vjust = -0.5, size = 3.3) +
+  scale_fill_manual(values = c(blue, orange)) +
+  scale_y_continuous(labels = scales::percent, limits = c(0, 0.78)) +
+  labs(x = NULL, y = "Percent of patients in the program", fill = NULL) +
+  theme(legend.position = "top")
+```
+
+@fig-03_cluster shows that patients in the new program were more likely to be satisfied and less likely to be dissatisfied.
+
+The bars show percentages *within each program*, because the programs have different numbers of patients. If we had plotted the counts, the standard program would have gotten a head start on every bar. For the "Satisfied" bars, the gap between 69% and 49% would have looked like the much smaller gap between 38 and 32 patients.
+
+:::
+
+#### Stacked bar charts
+
+A **stacked** bar chart puts the pieces for one group on top of each other in a single bar. If the bars show counts, the height of the whole bar is the group's total. In a **100% stacked** bar chart, every bar has the same height, and the pieces show percentages within the group.
+
+::: {.example title="Example 3.13: Sports Injuries"}
+
+A sports medicine clinic records the type of injury for 180 athletes in three sports. The two panels of @fig-03_stack use the same data.
+
+```{r}
+#| echo: false
+#| label: fig-03_stack
+#| fig-cap: Injuries treated at a (made-up) sports medicine clinic.
+#| fig-subcap:
+#|   - "Stacked counts"
+#|   - "100% stacked"
+#| layout-ncol: 2
+#| fig-width: 4.2
+#| fig-height: 3.6
+inj <- tibble(sport = rep(c("Soccer", "Basketball", "Football"), each = 3),
+              type = rep(c("Sprain", "Fracture", "Concussion"), 3),
+              n = c(24, 9, 12, 40, 10, 10, 30, 15, 30)) |>
+  mutate(sport = fct_inorder(sport),
+         type = factor(type, levels = c("Concussion", "Fracture", "Sprain")))
+pal3 <- c(Sprain = blue, Fracture = "#1b9e77", Concussion = orange)
+ggplot(inj, aes(sport, n, fill = type)) +
+  geom_col(width = 0.65) +
+  scale_fill_manual(values = pal3) +
+  labs(x = NULL, y = "Number of injuries", fill = NULL) +
+  theme(legend.position = "top")
+ggplot(inj, aes(sport, n, fill = type)) +
+  geom_col(width = 0.65, position = "fill") +
+  scale_fill_manual(values = pal3) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(x = NULL, y = "Percent of injuries", fill = NULL) +
+  theme(legend.position = "top")
+```
+
+The stacked counts tell us that the clinic saw the most injuries from football (75) and the fewest from soccer (45). The 100% stacked chart tells us that concussions made up 40% of the football injuries, compared to 27% for soccer and 17% for basketball.
+
+Neither chart tells us which sport is the most dangerous. For that we would need to know how many people play each one.
+
+:::
+
+The pieces at the bottom of a stacked bar all start from the same line, so they are easy to compare. In a 100% stacked chart, the pieces at the top are easy too, because they all end at the same line. The ones in the middle float, and comparing them is hard. Look at the fractures in the right panel of @fig-03_stack: can you tell which sport has the largest percentage? (Soccer and football are tied at 20%, and basketball has 17%.) If you want readers to compare one particular category, put it at the bottom, or use a clustered chart.
+
+| To show | Use |
+| --- | --- |
+| How groups compare on each category | Clustered bar chart of percentages |
+| Group totals, with a rough idea of what makes them up | Stacked bar chart of counts |
+| How the makeup differs from group to group | 100% stacked bar chart |
+
+### Things to watch out for
+
+#### Pictures used as bars
+
+Newspapers like to replace bars with pictures. If sales doubled, they may draw a money bag that is twice as tall. But the picture is also twice as wide, so it covers *four* times the area, and the increase looks far larger than it was. @fig-03_area shows the effect with plain squares. The second square is twice as tall as the first. Does it look like twice as much?
+
+```{r}
+#| echo: false
+#| label: fig-03_area
+#| fig-cap: Sales doubled from $1 million to $2 million. The height of the square doubled, but the area went up by a factor of four.
+#| fig-height: 2.8
+tibble(x0 = c(0, 2), s = c(1, 2), lab = c("Last year\n$1 million", "This year\n$2 million")) |>
+  ggplot() +
+  geom_rect(aes(xmin = x0, xmax = x0 + s, ymin = 0, ymax = s), fill = "#1b9e77") +
+  geom_text(aes(x0 + s / 2, -0.3, label = lab), size = 3.6, lineheight = 0.95) +
+  coord_equal(ylim = c(-0.55, 2)) +
+  theme_void()
+```
+
+#### Bars that show averages
+
+A bar chart can show the average of a quantitative variable for each group. That is common, but it hides a lot. Two classes could both average 75 on an exam, one with everybody between 70 and 80 and the other with half near 50 and half near 100. The bars in @fig-03_avg are identical, and the classes could hardly be more different.
+
+```{r}
+#| echo: false
+#| label: fig-03_avg
+#| fig-cap: Exam scores for two (made-up) classes of 20 students.
+#| fig-subcap:
+#|   - "The averages"
+#|   - "The individual scores"
+#| layout-ncol: 2
+#| fig-width: 4
+#| fig-height: 3
+two_classes <- tibble(
+  class = rep(c("Class 1", "Class 2"), each = 20),
+  score = c(70, 71, 72, 73, 73, 74, 74, 75, 75, 75, 75, 75, 75, 76, 76, 77, 77, 78, 79, 80,
+            48, 50, 51, 52, 52, 52, 53, 53, 54, 55, 96, 96, 97, 97, 98, 98, 99, 99, 100, 100))
+two_classes |>
+  summarize(avg = mean(score), .by = class) |>
+  ggplot(aes(class, avg)) +
+  geom_col(fill = blue, width = 0.6) +
+  scale_y_continuous(limits = c(0, 100)) +
+  labs(x = NULL, y = "Average score")
+set.seed(2381)
+ggplot(two_classes, aes(class, score)) +
+  geom_jitter(color = blue, width = 0.12, height = 0, alpha = 0.7, size = 2) +
+  scale_y_continuous(limits = c(0, 100)) +
+  labs(x = NULL, y = "Score")
+```
+
+When you have the individual values, one of the graphs in @sec-03_4 will show more.
+
+#### Counts when you need rates
+
+A bar chart of the number of car thefts in each state will always have California and Texas near the top, because that is where the people are. Divide by the population (or the number of cars) first.
+
+::: {.example title="Example 3.14: Bicycle Thefts in Three Towns"}
+
+| | Thefts | Population | Thefts per 1,000 people |
+| --- | :---: | :---: | :---: |
+| **Ashford** | 900 | 200,000 | 4.5 |
+| **Brookside** | 400 | 50,000 | 8.0 |
+| **Cedar Hill** | 220 | 20,000 | 11.0 |
+
+By the counts, Ashford (all three towns are made up) has the biggest problem. By the rates, it has the smallest. @fig-03_rates shows that the order is completely reversed.
+
+```{r}
+#| echo: false
+#| label: fig-03_rates
+#| fig-cap: Bicycle thefts in three towns, as counts and as rates.
+#| fig-subcap:
+#|   - "Number of thefts"
+#|   - "Thefts per 1,000 people"
+#| layout-ncol: 2
+#| fig-width: 4
+#| fig-height: 3
+towns <- tibble(town = c("Ashford", "Brookside", "Cedar Hill"),
+                thefts = c(900, 400, 220), pop = c(200000, 50000, 20000))
+ggplot(towns, aes(town, thefts)) +
+  geom_col(fill = orange, width = 0.65) +
+  labs(x = NULL, y = "Number of thefts")
+ggplot(towns, aes(town, 1000 * thefts / pop)) +
+  geom_col(fill = blue, width = 0.65) +
+  labs(x = NULL, y = "Thefts per 1,000 people")
+```
+
+Which one you want depends on the question. If you are deciding how likely your own bike is to be stolen, use the rate. (Thefts per 1,000 *bicycles* would be even better.) If you are deciding how many officers to send to each town, the count may be what you need.
+
+:::
+
+#### Changes that are hidden by percentages
+
+A 100% stacked chart hides the size of the groups. If a store's online sales go from 10% to 50% of the total, it may be that online sales grew, or it may be that sales in the store collapsed. Give the totals somewhere, for example under the name of each bar ("2024, n = 1,200").
+
+#### Categories with zero observations
+
+If nobody chose "Very dissatisfied," software may leave it off of the chart entirely. For an ordinal scale, that hides something the reader would like to know. Keep the category and show a bar of height zero.
 
 ### Working in JMP
 
-In JMP, bar and pie charts live in the **Graph Builder**. Drag your categorical variable to the X‑axis and drop the **N** or **%** statistic onto the Y‑axis to create a bar chart. To cluster by a second categorical variable, drop it in the **Group** or **Overlay** zone, and choose *Bar (Horizontal)* or *Bar (Vertical)* from the chart palette. To stack, use the **Stack** option in the legend. To make a pie chart, drag the categorical variable to a blank canvas and choose *Pie*; JMP will automatically convert counts to percentages and label the slices. Use the red triangle (▸) menu to display data labels, reorder slices, or combine small categories into an “Other” slice.
+* **Graph → Graph Builder** makes all of the graphs in this section. Drag a categorical variable to the **X** zone and click the bar icon at the top. By default the bars show counts.
+
+* To show percentages, find the *Bar* settings on the left side and change **Summary Statistic** to **% of Total** (percentage of everything) or **% of Factor** (percentage within each category on the axis).
+
+* To add a second categorical variable, drag it to the **Overlay** zone. The **Bar Style** setting switches between **Side by side** and **Stacked**.
+
+* To make a pie chart, click the pie icon.
+
+* To sort the bars, right-click the axis and look under **Order By**.
+
+* For a Pareto chart, choose **Analyze → Quality and Process → Pareto Plot**.
 
 ### Recap
 
-| **Keyword/Concept**                 | **Definition or note**                                                                                                                                                                                                                                                                 |
-|------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Bar chart**                      | Graph that displays categories along one axis and uses the length of bars to represent numeric values; great for comparing counts or percentages across categories.                                                                                         |
-| **Pie chart**                      | Circular chart in which slices represent how a total is divided among categories; appropriate only when values sum to a meaningful whole and the number of categories is small.                                               |
-| **Clustered (side‑by‑side) bar chart** | Bar chart where categories are grouped side by side for levels of a second variable; useful for comparing groups across categories.                                                                                                                                                    |
-| **Stacked bar chart**              | Bar chart where bars for each subgroup are stacked; shows composition and totals but makes it harder to compare individual segments.                                                                                                                       |
-                                                                                                                                                                   |
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Bar chart** | A graph with a separate bar for each category; the length of the bar shows the count or percentage. |
+| **Pareto chart** | A bar chart sorted from largest to smallest with a line showing the cumulative percentage. |
+| **Pie chart** | A circle divided into slices that show each category's share of the whole. |
+| **Clustered bar chart** | Bars for each group placed side by side within each category. |
+| **Stacked bar chart** | Pieces for each category stacked in one bar per group; the total height is the group's total. |
+| **100% stacked bar chart** | A stacked bar chart in which every bar is the same height, showing percentages within each group. |
 
 ### Check your understanding
 
 ::: {.callout-note collapse="false" title="Problems"}
 
-1. A clinical trial reports the average pain score (on a 0–10 scale) for three physical therapy programs. Should you use a bar chart or a pie chart? Explain your reasoning.
+1. A clinical trial reports the average pain score (on a 0-10 scale) for three physical therapy programs. Should you use a bar chart or a pie chart? Explain your reasoning.
 
-2. A nutritionist surveys 500 patients about their preferred breakfast type: cereal, fruit, eggs, or none. The counts are 150, 120, 80, and 150. Sketch how you would display this information with a pie chart. When might a bar chart be preferable?
+2. A nutritionist surveys 500 patients about their preferred breakfast type: cereal, fruit, eggs, or none. The counts are 150, 120, 80, and 150. What percentage would each slice of a pie chart show? When might a bar chart be preferable?
 
-3. In a mental health study, participants are classified into stress levels (low, moderate, high) and whether they attended counseling (Yes/No). Which type of bar chart would you use to compare stress levels between counseling and non‑counseling participants? What pattern would indicate that counseling is associated with lower stress?
+3. In a mental health study, participants are classified by stress level (low, moderate, high) and whether they attended counseling (yes/no). Which type of bar chart would you use to compare stress levels between counseling and non-counseling participants? What pattern would indicate that counseling is associated with lower stress?
 
-4. A bar chart shows the average number of cavities per patient in three dental clinics: 1.2, 1.3 and 1.4 cavities. The y‑axis starts at 1.0. Explain why this design might mislead and how to fix it.
+4. A bar chart shows the average number of cavities per patient in three dental clinics: 1.2, 1.3, and 1.4 cavities. The y-axis starts at 1.0. Explain why this design might mislead and how to fix it.
 
 5. Give two reasons why pie charts often make it harder to compare categories than bar charts.
+
+6. Bar charts have spaces between the bars. Why is this appropriate for categorical variables? For which categorical variables are you free to rearrange the bars, and for which are you not?
+
+7. A school makes a pie chart of the percentage of students who play each sport: soccer 30%, basketball 35%, track 25%, swimming 20%. What is wrong?
+
+8. In a stacked bar chart of counts, the "Late" piece is taller for Airline A than for Airline B. Can you conclude that Airline A is late more often? What would you do to compare them?
+
+9. A Pareto chart of 400 returned products shows these reasons: wrong size 180, damaged 100, changed mind 60, late 40, other 20. Find the cumulative percentages. How many reasons does it take to account for at least 80% of the returns?
+
+10. A magazine compares the number of doctors in two countries with drawings of a doctor. Country A has three times as many doctors, so its drawing is three times as tall and three times as wide. How many times as large is its area? How would you fix the graph?
 
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
 
-1. You should use a **bar chart** because the numbers represent average pain scores and do not sum to a meaningful whole. Pie charts imply a part‑to‑whole relationship and would be misleading here.
+1. Use a bar chart. The numbers are average pain scores, and they are not parts of a whole.
 
-2. The four breakfast types form parts of the whole sample (500 patients). In a pie chart, the slices would be 30% cereal, 24% fruit, 16% eggs, and 30% none. However, a bar chart may be preferable because it allows you to order the categories from most to least common and makes it easier to compare the cereal and none categories, which are equal in size.
+2. The slices would be 30% cereal, 24% fruit, 16% eggs, and 30% none. A bar chart is preferable if you want readers to compare the categories, for example to see that cereal and none are equal and that fruit is only a little behind.
 
-3. A **clustered (side‑by‑side) bar chart** would let you compare the counts (or proportions) of low, moderate, and high stress within the counseling and non‑counseling groups. If counseling is associated with lower stress, you would expect the “low” bar to be taller (or the “high” bar shorter) in the counseling group than in the non‑counseling group.
+3. Use a clustered bar chart (or a 100% stacked one) with percentages calculated *within* the counseling group and *within* the non-counseling group. If counseling is associated with lower stress, the "low" bar would be taller, or the "high" bar shorter, for the counseling group.
 
-4. Starting the y‑axis at 1.0 truncates the bars and exaggerates small difference. To avoid misleading readers, start the axis at zero. Alternatively, use a dot plot or annotate the differences directly if the differences are small but meaningful.
+4. With the axis starting at 1.0, the bar for 1.4 is twice as tall as the bar for 1.2, even though the value is only 17% larger. Start the axis at zero, or use points instead of bars.
 
-5. First, people judge lengths more accurately than angles; in a pie chart it is hard to gauge the exact size of a slice. Second, when slices are similar in size or there are many categories, comparing slices becomes difficult and the chart becomes cluttered. Bar charts avoid these issues by using a common baseline and allowing many bars.
+5. People judge lengths more accurately than angles or areas. And with many categories, the slices become too small to compare or label.
+
+6. The gaps show that the categories are separate groups and not intervals on a number line. For nominal variables (blood type), any order is allowed. For ordinal variables (class standing), keep the natural order.
+
+7. The percentages add to 110%, because some students play more than one sport. The categories aren't parts of one whole, so use a bar chart.
+
+8. No. Airline A may just have more flights. Compare the percentage of flights that were late for each airline, using a 100% stacked or clustered bar chart of percentages.
+
+9. The percentages are 45%, 25%, 15%, 10%, and 5%, so the cumulative percentages are 45%, 70%, 85%, 95%, and 100%. It takes the first three reasons.
+
+10. The area is $3 \times 3 = 9$ times as large. Use plain bars of equal width, or show rows of small drawings that are all the same size, with each one standing for the same number of doctors. To compare the two countries fairly, you would probably want doctors per 1,000 people as well.
 
 :::
-
-
 
 ## Organizing Quantitative Data {#sec-03_03}
 
 > "It’s not what you look at that matters, it’s what you see." - Henry David Thoreau
 
-
-Categorical variables describe membership in distinct groups, but **quantitative variables** operate on an entirely different scale. Measurements such as height, blood pressure, cholesterol level, income, or reaction time can take on a wide range of numerical values along a continuum. When presented as a raw list, these numbers are often difficult to interpret on their own.
-
-To extract meaning from quantitative data, we must *organize and summarize* it in a systematic way. One of the most effective approaches is to group numerical values into intervals and display the results in tables. These tables provide a structured summary of the data and serve as the foundation for graphical displays such as **histograms**, **stem-and-leaf plots**, and **dotplots**.
-
-Well-constructed tables help reveal key features of a distribution. They show where values tend to cluster, how widely the data are spread, and how observations accumulate across the range of possible values. By organizing quantitative data before visualizing it, we gain insight into its overall shape and structure that raw numbers alone rarely provide.
-
+A frequency table for blood types has four rows. If we tried the same thing with cholesterol levels, we might get 200 rows with a count of 1 in nearly all of them. For quantitative data, we usually have to group the values first.
 
 ### Constructing frequency distributions
 
-A **frequency distribution** for quantitative data is a table that organizes numerical values into a set of *non-overlapping intervals*, called **classes**, and records how many observations fall into each class. Instead of examining individual data points one by one, a frequency distribution provides a structured summary that reveals the overall pattern of the data.
+A **frequency distribution** for quantitative data divides the range of values into non-overlapping intervals, called **classes**, and records how many observations fall into each one. The **class width** is the distance from the lower limit of one class to the lower limit of the next.
 
-Each class is defined by a *lower limit* and an *upper limit*, and together the classes cover the entire range of the dataset. The *class width* is the distance between consecutive class boundaries (or lower limits), and the *range* of the data is the difference between the maximum and minimum observed values. Thoughtful choices about the number of classes and their widths are essential: too few classes hide important structure, while too many classes make the table overly detailed and difficult to interpret.
-
-The purpose of a frequency distribution is not to preserve every detail, but to highlight the **shape**, **center**, and **spread** of the data in a compact and interpretable form.
-
+Grouping is a trade. We give up the exact values, and in return we can see how the data are distributed: where most of the values are, how spread out they are, and whether there are gaps.
 
 #### Steps for constructing a frequency distribution
 
-1. **Decide on the number of classes.**
-   A common guideline is to use between *5 and 20 classes*. Fewer classes may oversimplify the distribution, masking important features such as skewness or multiple peaks. Too many classes, on the other hand, can make the distribution appear noisy and obscure the overall pattern.
+1. **Choose the number of classes.** Something between 5 and 20 is typical. Use fewer when you have less data.
 
-2. **Compute the class width.**
-   Subtract the minimum value from the maximum value to obtain the range. Divide this range by the chosen number of classes, then *round up* to a convenient number. Rounding up ensures that all observations fit neatly into the defined classes without overlap.
+2. **Find the class width.** Divide the range (maximum minus minimum) by the number of classes, and round *up* to a convenient number.
 
-3. **Determine class limits.**
-   Choose a starting point at or slightly below the minimum value, then add the class width repeatedly to establish the remaining class boundaries. Consistent class widths make the table easier to read and interpret.
+3. **Choose a starting point** at or a little below the minimum. Add the class width over and over to get the rest of the class limits, until you have a class that contains the maximum.
 
-4. **Tally the frequencies.**
-   Count the number of observations falling into each class. Each observation should belong to exactly one class.
+4. **Count the observations in each class.** Every observation must go into exactly one class.
 
+::: {.example title="Example 3.15: Number of Cavities Filled (Discrete Data)"}
 
-::: {.example title = "Example 3.5: Number of cavities filled (discrete data)"}
-
-Suppose a dental researcher records the number of cavities filled for 40 patients in a clinic over the past month. The raw data is shown below.
-
-
+A dental researcher records the number of cavities filled for 40 patients in a clinic over the past month. The data are shown below.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
 set.seed(2025)
-library(dplyr)
-
-# Simulate the number of cavities filled for 40 patients
 cavities <- rpois(40, lambda = 2)
-
-cat(cavities, sep=", ")
-
+cat(strwrap(paste(cavities, collapse = ", "), 70), sep = "\n")
 ```
 
-
-We want to summarize the distribution of cavities per patient.
+These are counts, and there are only seven different values. We don't need to group them. Each number of cavities can be its own class.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-cavity_tbl <- tibble(cavities = cavities) |>
-  mutate(class = cut(
-    cavities,
-    breaks = seq(-0.5, max(cavities) + 0.5, by = 1),
-    right = TRUE
-  )) |>
-  count(class, name = "frequency")
-
-cavity_tbl
+cavity_tbl <- tibble(cavities) |> count(cavities, name = "frequency")
+knitr::kable(cavity_tbl, col.names = c("Number of cavities", "Frequency"), align = "cc")
 ```
 
-Because the data are *counts*, classes of width 1 are natural and easy to interpret. Each class corresponds to an exact number of cavities (0, 1, 2, 3, and so on). The frequency distribution shows how common each count is and immediately reveals whether most patients have few cavities or whether higher counts are common.
+Most patients had 3 or fewer cavities filled, and 2 was the most common number.
 
 :::
 
-::: {.example title = "Example 3.6: Systolic blood pressure (continuous data)"}
+::: {.example title="Example 3.16: Systolic Blood Pressure (Continuous Data)"}
 
-Now consider a study measuring systolic blood pressure (in mmHg) for 60 adults. Unlike cavity counts, blood pressure is a *continuous* variable, so it makes sense to group values into wider intervals.
-
-The 60 measurements are shown below.
+A study measures the systolic blood pressure (in mm Hg) of 60 adults.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
 set.seed(2026)
-
-# Simulate systolic blood pressure measurements
 bp <- round(rnorm(60, mean = 125, sd = 15), 1)
-
-cat(bp, sep=", ")
+cat(strwrap(paste(sprintf("%.1f", bp), collapse = ", "), 70), sep = "\n")
 ```
 
-The minimum measurement is `r min(bp)` and the max is `r max(bp)` which gives us a range of 
+Nearly every value is different, so we need to group them. The smallest is `r min(bp)` and the largest is `r max(bp)`, so the range is $`r max(bp)` - `r min(bp)` = `r round(max(bp) - min(bp), 1)`$.
+
+If we choose seven classes, the class width is
+
 $$
-\text{max} - \text{min} = `r max(bp)` - `r min(bp)` = `r max(bp) - min(bp)`
+\frac{`r round(max(bp) - min(bp), 1)`}{7} = `r round((max(bp) - min(bp)) / 7, 2)`,
 $$
 
-
-If we choose seven classes, then we find the class width to be
-$$
-\frac{\text{range}}{7}=\frac{`r max(bp) - min(bp)`}{7}=`r (max(bp) - min(bp))/7`
-$$
-
-which we will round up to `r ceiling((max(bp) - min(bp))/7)`. We use 85 as the starting point since it is slightly below the minimum measurement. Now we can construct the intervals and find the frequencies for each. 
+which we round up to 10. We start at 85, a convenient number just below the minimum.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-set.seed(2026)
-
-# Simulate systolic blood pressure measurements
-bp_tbl <- tibble(bp = bp) |>
-  mutate(class = cut(
-    bp,
-    breaks = seq(85, 155, by = 10),
-    right = FALSE
-  )) |>
+bp_breaks <- seq(85, 155, by = 10)
+bp_tbl <- tibble(bp) |>
+  mutate(class = cut(bp, breaks = bp_breaks, right = FALSE,
+                     labels = paste(head(bp_breaks, -1), "to under", bp_breaks[-1]))) |>
   count(class, name = "frequency")
-
-bp_tbl
+knitr::kable(bp_tbl, col.names = c("Blood pressure (mm Hg)", "Frequency"), align = "lc")
 ```
 
-Here, the classes span 10 mmHg intervals (e.g., 85–95, 95-105, etc.). This grouping smooths out small measurement differences and highlights the overall distribution, where most values cluster, how spread out the measurements are, and whether unusually high or low values appear.
+Now we can see that most of the adults had a blood pressure between 105 and 135, and very few were below 105.
 
 :::
 
+#### Values on a boundary
+
+If the classes are "85 to 95" and "95 to 105," where does a value of exactly 95 go? You have to decide on a rule and use it for every class. In this book, a class includes its lower limit and not its upper limit, so 95 goes in the second class. You may see this written with interval notation as $[85, 95)$, where the square bracket means "included" and the parenthesis means "not included." Some software does it the other way around. If your table doesn't quite match the software's, this is the first thing to check.
+
+#### Classes written with whole numbers
+
+Tables of ages, scores, and other whole numbers are often written as "20-29, 30-39, 40-49." The upper limits don't touch the next lower limits, so there is no question about where a value goes. But be careful with the class width. It is $30 - 20 = 10$, the distance from one lower limit to the next. It is *not* $29 - 20 = 9$. The class "20-29" contains ten different ages.
+
+::: {.example title="Example 3.17: Ages at a Community Center"}
+
+A community center has 80 members.
+
+| Age | Frequency | Relative frequency | Cumulative relative frequency |
+| --- | :---: | :---: | :---: |
+| 20-29 | 14 | 0.175 | 0.175 |
+| 30-39 | 22 | 0.275 | 0.450 |
+| 40-49 | 18 | 0.225 | 0.675 |
+| 50-59 | 11 | 0.1375 | 0.8125 |
+| 60 and over | 15 | 0.1875 | 1.000 |
+
+(The last column is a running total of the relative frequencies. We will define it below.)
+
+Here are some questions that this table can answer.
+
+* What percentage of the members are in their 40s? 22.5%.
+
+* What percentage are under 40? $0.175 + 0.275 = 0.450$, or 45%.
+
+And here are some that it can't.
+
+* How old is the oldest member? The last class has no upper limit.
+
+* What percentage are over 65? They are somewhere in the last class, mixed in with those who are 60 to 65.
+
+* What percentage are 35 or older? The 30-39 class would have to be split, and we don't know how. If we assume that ages are spread evenly within the class, about half of the 22 are 35 or older. That is only an estimate.
+
+Ages have one more quirk. Most measurements are rounded to the *nearest* whole number, but people round their age *down*. Someone who will turn 30 tomorrow says 29. So the class "20-29" really covers everyone from exactly 20 up to, but not including, 30.
+
+:::
+
+#### When rounding up isn't enough
+
+Suppose the smallest value is 10, the largest is 50, and you want 8 classes. The width is $40/8 = 5$ exactly. Starting at 10, the last class is "45 to under 50," and the maximum of 50 has nowhere to go. When the width comes out to a whole number, use the next one up (here, a width of 6) or add one more class. In any case, add up the frequencies when you are done. The total should be the number of observations.
 
 ### Relative and cumulative frequencies
 
-Raw counts are helpful, but sometimes we want to know what proportion of observations fall into each class. The **relative frequency** of a class is the class frequency divided by the total number of observations. 
+Relative frequencies work the same way as they did for categorical data: divide each class frequency by the total.
 
-If you add successive relative frequencies as you move across the classes, you get the **cumulative frequency**, which tells you the proportion of observations less than or equal to a given class boundary. Each entry is the sum of the current class’s relative frequency and all those below it. Because it represents a running total of proportions, the cumulative frequency increases monotonically and must end at 1 (or 100%) in the final class, reflecting that all observations have been accounted for.
+For quantitative data (and ordinal data), the classes are in order, so it also makes sense to keep a running total. The **cumulative frequency** of a class is the number of observations in that class and all of the classes below it. Divide by the total to get the **cumulative relative frequency**, which is the *proportion* of observations at or below that class. The last one is always 1.
 
-A graphical display of cumulative frequencies is called an **ogive** (pronounced *“O-jive”*). An ogive plots the cumulative proportion (or cumulative percentage) on the vertical axis against the class boundaries on the horizontal axis. Each point on the ogive shows the proportion of observations that are *less than or equal to* a given value.
+It would not make sense to do this for blood type, because "type A or below" has no meaning.
 
-
-::: {.example title = "Example 3.7: Relative and cumulative frequencies for cavity data"}
-
-We can extend our cavities example to compute relative and cumulative frequencies.
+::: {.example title="Example 3.18: Relative and Cumulative Frequencies for the Cavity Data"}
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-cavity_tbl <- cavity_tbl %>%
-  mutate(relative_frequency = frequency / sum(frequency),
-         cumulative_frequency = cumsum(frequency) / sum(frequency))
-
-cavity_tbl|> kableExtra::kable()
-
-# Plot an ogive (cumulative frequency graph)
-ggplot(cavity_tbl, aes(x = 0:6, y = cumulative_frequency)) +
-  geom_line() +
-  geom_point() +
-  labs(x = "Number of cavities",
-       y = "Cumulative proportion",
-       title = "Ogive of cavities per patient") +
-  theme_minimal()+
-  ylim(0,1)
+cavity_tbl <- cavity_tbl |>
+  mutate(rel = frequency / sum(frequency), cumf = cumsum(frequency),
+         cumrel = cumf / sum(frequency))
+cavity_tbl |>
+  mutate(rel = sprintf("%.3f", rel), cumrel = sprintf("%.3f", cumrel)) |>
+  knitr::kable(col.names = c("Cavities", "Frequency", "Relative frequency",
+                             "Cumulative frequency", "Cumulative relative frequency"),
+               align = "ccccc")
 ```
 
+From the row for 2 cavities, 27 of the 40 patients (67.5%) had 2 *or fewer* cavities filled. We can also subtract: $1 - 0.675 = 0.325$, so 32.5% had more than 2.
 
 :::
 
-::: {.example title = "Example 3.8: Relative and cumulative frequencies for blood pressure data"}
+### Ogives
 
+A graph of the cumulative relative frequencies is called an **ogive** (pronounced "OH-jive"). For grouped data, each point goes at the *upper* limit of its class, because that is where the class's observations have all been counted. The graph starts at a height of 0 at the lower limit of the first class.
+
+::: {.example title="Example 3.19: Ogive for the Blood Pressure Data"}
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-
-
-
-bp_tbl <- tibble(bp = bp) |>
-  mutate(class = cut(
-    bp,
-    breaks = seq(85, 155, by = 10),
-    right = FALSE
-  )) |>
-  count(class, name = "frequency")
-
-
-bp_tbl <- bp_tbl %>%
-  mutate(relative_frequency = frequency / sum(frequency),
-         cumulative_frequency = cumsum(frequency) / sum(frequency))
-
-bp_tbl|> kableExtra::kable()
-
-# Plot an ogive (cumulative frequency graph)
-ggplot(bp_tbl, aes(x = 0:6, y = cumulative_frequency)) +
-  geom_line() +
-  geom_point() +
-  labs(x = "Systolic Blood Pressure",
-       y = "Cumulative proportion",
-       title = "Ogive of Systolic Blood Pressure") +
-  theme_minimal()+
-  scale_x_continuous(breaks = c(0, 1, 2, 3, 4, 5, 6), # specify where ticks appear
-                     labels = c("[85,95)", "[95,105)", "[105,115)", "[115,125)", "[125,135)", "[135,145)", "[145,155)"))+
-  ylim(0,1)
+bp_tbl <- bp_tbl |>
+  mutate(rel = frequency / sum(frequency), cumf = cumsum(frequency),
+         cumrel = cumf / sum(frequency))
+bp_tbl |>
+  mutate(rel = sprintf("%.3f", rel), cumrel = sprintf("%.3f", cumrel)) |>
+  knitr::kable(col.names = c("Blood pressure", "Frequency", "Relative frequency",
+                             "Cumulative frequency", "Cumulative relative frequency"),
+               align = "lcccc")
 ```
 
+```{r}
+#| echo: false
+#| label: fig-03_ogive
+#| fig-cap: Ogive for the blood pressure of 60 adults. The dashed line shows how to find the value that half of the adults are below.
+#| fig-height: 3.5
+og <- tibble(x = bp_breaks, y = c(0, bp_tbl$cumrel))
+x50 <- approx(og$y, og$x, xout = 0.5)$y
+ggplot(og, aes(x, y)) +
+  annotate("segment", x = 85, xend = x50, y = 0.5, yend = 0.5, linetype = "dashed",
+           color = orange) +
+  annotate("segment", x = x50, xend = x50, y = 0.5, yend = 0, linetype = "dashed",
+           color = orange,
+           arrow = arrow(length = unit(0.09, "in"), type = "closed")) +
+  annotate("text", x = x50 + 1, y = 0.06, hjust = 0, color = orange, size = 3.5,
+           label = paste("about", round(x50))) +
+  geom_line(color = blue) +
+  geom_point(color = blue, size = 2) +
+  scale_x_continuous(breaks = bp_breaks) +
+  scale_y_continuous(breaks = seq(0, 1, 0.25)) +
+  labs(x = "Systolic blood pressure (mm Hg)", y = "Cumulative relative frequency")
+```
+
+The ogive in @fig-03_ogive can be read in either direction.
+
+*From a value to a proportion.* What proportion of the adults had a blood pressure below 135? Go up from 135 to the curve and read across: about 0.82.
+
+*From a proportion to a value.* What blood pressure are half of the adults below? Go across from 0.50 to the curve and read down: about `r round(x50)` mm Hg. A value like this is called a **percentile**. Here it is the 50th percentile, because 50% of the data are below it. In the same way, the curve reaches a height of 0.90 at 145, so 145 is the 90th percentile. A patient with a blood pressure of 145 is higher than 90% of this group.
+
+A value that we read between two points is an estimate. By connecting the points with straight lines, we are assuming that the observations are spread evenly within each class. With the original 60 values, the middle turns out to be `r round(median(bp), 1)`, so the estimate of `r round(x50)` is off by a little.
+
+The curve is steep where there are many observations and flat where there are few.
 
 :::
 
-### Choosing the number of classes
+For discrete data with a separate class for each value, like the cavities, the cumulative proportion jumps at each whole number and stays flat in between. Nobody has 2.5 cavities filled. So we draw it as steps (@fig-03_steps).
 
-Selecting an appropriate number of classes is more art than science, but a few guidelines help. Many textbooks suggest between 5 and 20 classes; an alternative rule of thumb for histograms is to use 5 to 15 bars. As the sample size grows, more classes allow finer detail, but too many classes produce a sparse table. In practice, try several class widths and see which one provides a clear picture of the data. Software like JMP and R will automatically suggest class widths, but you can adjust them manually.
+```{r}
+#| echo: false
+#| label: fig-03_steps
+#| fig-cap: Cumulative relative frequencies for the number of cavities filled.
+ggplot(cavity_tbl, aes(cavities, cumrel)) +
+  geom_step(data = tibble(cavities = c(-0.7, 0:6, 6.7), cumrel = c(0, cavity_tbl$cumrel, 1)),
+            color = blue) +
+  geom_point(color = blue, size = 2) +
+  scale_x_continuous(breaks = 0:6) +
+  scale_y_continuous(breaks = seq(0, 1, 0.25), limits = c(0, 1)) +
+  labs(x = "Number of cavities filled", y = "Cumulative relative frequency")
+```
+
+### Things to watch out for
+
+#### The number of classes is your choice
+
+There is no single correct number. Two people can make different tables from the same data, and both can be right. Try a few class widths. If a feature shows up with only one of them, be suspicious of it.
+
+#### Convenient class limits
+
+A table with classes of "86.8 to 96.34" and "96.34 to 105.88" may follow the formula exactly, but nobody wants to read it. Round to numbers people use.
+
+#### Unequal class widths
+
+Reports often use classes with different widths, such as ages 18-24, 25-34, 35-64. The 35-64 class covers 30 years and the 18-24 class covers 7, so of course it has more people. Compare the *percent per year of age*, or make the widths equal. We will see what this does to a graph in @sec-03_4.
+
+#### Open-ended classes
+
+A last class such as "65 and over" or "\$200,000 or more" is called **open-ended**. It is useful when a few values are very far from the rest. The cost is that we no longer know the largest value or how wide that class is.
+
+#### Grouping can't be undone
+
+A report that gives only a frequency table has lost the original values. From the table in Example 3.16, you can't tell whether the 15 people in the "105 to under 115" class were all near 106 or all near 114. When you have the choice, keep the raw data.
+
+#### Rounded data
+
+If people report their weight, there will be too many values ending in 0 and 5. This is called **heaping**. @fig-03_heaping shows the reported weights of 400 people, most of whom rounded to the nearest 5 pounds. With a class width of 1, there are tall spikes at the multiples of 5. The spikes come from how people round and have nothing to do with how much they weigh. With a class width of 10, they are gone.
+
+```{r}
+#| echo: false
+#| label: fig-03_heaping
+#| fig-cap: Reported weights of 400 people (simulated), most of them rounded to the nearest 5 pounds.
+#| fig-subcap:
+#|   - "Class width of 1 pound"
+#|   - "Class width of 10 pounds"
+#| layout-ncol: 2
+#| fig-width: 4.2
+#| fig-height: 3
+set.seed(2381)
+wt <- tibble(true = rnorm(400, 165, 18), r5 = runif(400) < 0.75) |>
+  mutate(w = if_else(r5, 5 * round(true / 5), round(true)))
+ggplot(wt, aes(w)) +
+  geom_bar(fill = orange, width = 1) +
+  labs(x = "Reported weight (pounds)", y = "Number of people")
+ggplot(wt, aes(w)) +
+  geom_histogram(binwidth = 10, center = 160, fill = blue, color = "white") +
+  labs(x = "Reported weight (pounds)", y = "Number of people")
+```
+
+The same thing happens with ages, incomes, the number of cigarettes smoked per day, and blood pressures read by hand.
 
 ### Working in JMP
 
-To organize quantitative data in JMP:
+* **Analyze → Distribution** gives a histogram and summary statistics for a quantitative variable. To show the counts or percentages for each class, click the red triangle ► next to the variable's name and choose **Histogram Options → Show Counts** or **Show Percents**.
 
-* Use **Analyze → Distribution** and assign your quantitative variable to the Y‑axis. JMP will display a histogram along with a frequency table showing counts, percentages, and cumulative percentages. The red triangle (▸) menu lets you change the number of bins or show the cumulative distribution.
-* To extract a frequency table without a histogram, go to **Analyze → Tabulate**, drag your quantitative variable to the **Drop Zone for columns**, and select a statistic such as **N** or **Percent**. JMP’s Tabulate platform can create grouped summaries by another variable (e.g., cavities by gender).
+* To graph the cumulative proportions, click the same red triangle and choose **CDF Plot**. JMP plots every value separately instead of grouping them into classes.
+
+* To put a frequency distribution in a table, you first need a column with the classes. Select the column, choose **Cols → Utilities → Make Binning Formula**, and set the starting point and width. Then run **Analyze → Distribution** on the new column.
 
 ### Recap
 
-| **Keyword**               | **Definition**                                                                                                                                                        |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Class**                 | An interval into which quantitative data are grouped in a frequency distribution; each class has lower and upper limits.                      |
-| **Frequency distribution** | A table that lists classes of quantitative data and the number of observations in each class.                                                 |
-| **Class width**           | The difference between consecutive lower class limits, computed by dividing the data range by the number of classes. |
-| **Relative frequency**     | The fraction or percentage of observations in a class, equal to the class frequency divided by the total sample size.                           |
-| **Cumulative frequency**   | The running total of frequencies (or relative frequencies) up to a given class, used to construct an ogive.         |
-| **Ogive**                 | A graph of cumulative frequencies or cumulative relative frequencies versus the upper class boundary, useful for identifying percentiles.      |
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Class** | An interval used to group quantitative data. |
+| **Class width** | The distance between the lower limits of consecutive classes. |
+| **Frequency distribution** | A table that lists the classes and the number of observations in each. |
+| **Relative frequency** | The class frequency divided by the total number of observations. |
+| **Cumulative frequency** | The number of observations in a class and all of the classes below it. |
+| **Cumulative relative frequency** | The proportion of observations in a class and all of the classes below it. |
+| **Ogive** | A graph of the cumulative relative frequencies, plotted at the upper class limits. |
+| **Percentile** | The value that a given percentage of the data fall below. |
+| **Open-ended class** | A first or last class with no lower or upper limit, such as "65 and over." |
 
 ### Check your understanding
 
 ::: {.callout-note collapse="false" title="Problems"}
 
-1. The heights (in centimeters) of 50 adolescents undergoing orthodontic treatment are recorded. Explain how you would construct a frequency distribution for these heights. How might your choice of the number of classes affect your ability to see the shape of the distribution?
+1. The heights (in centimeters) of 50 adolescents undergoing orthodontic treatment are recorded. Explain how you would construct a frequency distribution for these heights. How might your choice of the number of classes affect what you see?
 
-2. Differentiate between a relative frequency distribution and a cumulative frequency distribution. In what situations would you prefer to look at cumulative frequencies instead of simple frequencies?
+2. What is the difference between a relative frequency and a cumulative relative frequency? Give a question that is easier to answer with cumulative relative frequencies.
 
-3. Suppose a hospital’s quality control team records the time (in minutes) it takes to triage 100 emergency room patients. The times range from 1 to 28 minutes. If you decide to use eight classes in your frequency distribution, what is the class width? After building the frequency table, describe how you would create an ogive for the data.
+3. A hospital records the time (in minutes) it takes to triage 100 emergency room patients. The times range from 1 to 28 minutes. If you use eight classes, what class width would you choose? Where would you plot the points of an ogive?
 
-4. A dataset contains the number of decayed teeth per child in a dental study. Why might a class width of 1 be appropriate for this frequency distribution? When might you choose a wider class width?
+4. A dataset contains the number of decayed teeth per child in a dental study. Why might a class width of 1 be appropriate? When might you choose a wider class width?
+
+5. The ages of members of a club range from 20 to 80. Someone makes six classes of width 10, starting at 20, with each class including its lower limit but not its upper limit. What goes wrong? Give two ways to fix it.
+
+6. Use the table in Example 3.19.
+
+    a) What percentage of the adults had a blood pressure of at least 135?
+    b) What percentage had a blood pressure from 105 to under 125?
+
+7. A report on household income uses the classes "under \$25,000," "\$25,000 to under \$50,000," "\$50,000 to under \$100,000," and "\$100,000 or more." The third class has the most households. Can you conclude that incomes are concentrated there? Explain.
+
+8. A table of quiz scores uses the classes 10-14, 15-19, 20-24, and 25-29. What is the class width?
+
+9. In an ogive of the waiting times at a clinic, the curve is almost flat between 20 and 30 minutes and very steep between 30 and 40 minutes. What does this tell you about the waiting times?
+
+10. A student's cumulative relative frequencies are 0.10, 0.35, 0.30, 0.80, and 1.00. How do you know that there is a mistake?
 
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
 
-1. **Constructing a frequency distribution.** List the minimum and maximum heights, decide on the number of classes (e.g., between 5 and 15), compute the class width by dividing the range by the number of classes, and set class limits starting at or below the minimum. Tally the number of heights falling into each class. Fewer classes smooth out details; more classes reveal fine structure but may result in many empty or low‑frequency intervals. Experimenting with different numbers of classes helps you see the underlying shape.
+1. Find the minimum and maximum heights, decide on the number of classes (perhaps 6 to 8 for 50 values), divide the range by the number of classes, and round up to get the class width. Start at or below the minimum and count the heights in each class. Too few classes hide details. Too many leave most classes with only a few observations, and the pattern gets lost.
 
-2. **Relative vs. cumulative frequency.** A relative frequency distribution reports the proportion of observations in each class. A cumulative frequency distribution adds the proportions successively to show the total proportion up to each class. Cumulative frequencies are useful when you care about percentiles or thresholds—for example, determining the percentage of patients whose heights are below a certain value.
+2. A relative frequency is the proportion in one class. A cumulative relative frequency is the proportion in that class and all of the classes below it. Cumulative relative frequencies are better for a question like "What percentage of patients are shorter than 160 cm?"
 
-3. **Calculating class width and drawing an ogive.** The range is 28 − 1 = 27 minutes. Dividing by eight classes gives 3.375 minutes; rounding up to 4 minutes yields a class width of 4. You would start your first class at or below 1 minute and create successive 4‑minute intervals (e.g., 0–4, 4–8, … ). After tallying frequencies, compute cumulative frequencies and plot them against the upper class boundaries to form the ogive.
+3. The range is $28 - 1 = 27$, and $27/8 = 3.375$, which rounds up to 4. Starting at 0, the eight classes are 0 to under 4, 4 to under 8, and so on up to 28 to under 32. The last one is needed for the patient who took 28 minutes. Points on the ogive go at the upper limit of each class, beginning with a height of 0 at the lower limit of the first class.
 
-4. **Choosing class width for count data.** Decayed teeth are counted in whole numbers, so using a class width of 1 preserves each distinct count (0, 1, 2, …) and yields an easy‑to‑interpret distribution. If the counts range widely or if some counts are rare, a wider class width (e.g., grouping 4–6 teeth together) could reduce sparsity and simplify the table.
+4. Decayed teeth are counted in whole numbers, so a width of 1 keeps each count separate. If the counts covered a wide range, say 0 to 20, many counts would have few or no children, and wider classes would make the pattern easier to see.
+
+5. The classes end with "70 to under 80," so an 80-year-old doesn't belong to any of them. You could add a seventh class or use a wider class width, such as 11 or 12.
+
+6. (a) $1 - 0.817 = 0.183$, or about 18%. (b) $0.533 - 0.050 = 0.483$, or about 48%.
+
+7. No. The third class is twice as wide as the second, so we would expect it to have more households even if incomes were evenly spread. The last class is open-ended, so we can't tell how wide it is at all. Compare the number of households per \$1,000 of income in each class.
+
+8. The class width is $15 - 10 = 5$. Each class contains five possible scores.
+
+9. Very few patients waited between 20 and 30 minutes, and a lot of them waited between 30 and 40 minutes.
+
+10. A running total can't go down. The third value is smaller than the second, which would require a negative frequency.
+
 :::
 
-
-
-
-
-
-
-## Histograms, Stem‑and‑Leaf Plots, and Dotplots {#sec-03_4}
+## Histograms, Stem-and-Leaf Plots, and Dotplots {#sec-03_4}
 
 > The purpose of [data] display is comparison (recognition of phenomena), not numbers… The phenomena are the main actors, numbers are the supporting cast. - John Tukey
 
-Once quantitative data are grouped into classes, we can visualize the distribution using several complementary plots. Histograms show how the data are distributed across intervals; stem‑and‑leaf plots preserve individual values while offering a quick visual summary; and dotplots display each observation as a dot. Choosing the right tool depends on your sample size, measurement scale, and the story you want to tell.
+This section covers three graphs for a quantitative variable. Histograms group the data into classes. Stem-and-leaf plots and dotplots show every value. At the end we look at line graphs, which are used for data collected over time.
 
 ### Histograms
 
-A **histogram** is a graphical display for *quantitative data* that shows how values are distributed across a range. Like a bar chart, it uses rectangular bars, but the interpretation is fundamentally different. Each bar in a histogram represents a *class interval* of numerical values, and the height of the bar shows how many observations fall within that interval (or the proportion of observations, if relative frequencies are used).
+A **histogram** is a graph of a frequency distribution. Each class gets a bar, and the height of the bar is the frequency (or relative frequency) of the class. The classes are often called **bins**.
 
-Because quantitative data are measured on a *continuous scale*, the bars in a histogram *touch*. This visual continuity emphasizes that values flow smoothly from one class to the next, unlike categorical bar charts where gaps indicate distinct groups. The horizontal axis is measured in the original units of the data, while the vertical axis displays either frequency, relative frequency, or density.
-
-Histograms are especially useful for revealing the **shape**, **center**, and **spread** of a distribution. They allow us to see whether data are symmetric or skewed, whether there are multiple peaks, and whether unusually large or small values (outliers) are present.
-
+It looks like a bar chart, but there is a big difference: the horizontal axis is a number line. The bars touch because one class begins where the last one ends. A gap in a histogram means that there were no observations in that interval. You can't rearrange the bars.
 
 #### Constructing a histogram
 
-A histogram is built directly from a frequency distribution. The steps are:
+1. Construct a frequency distribution with classes of equal width (see @sec-03_03).
 
-1. **Construct a frequency distribution** using classes of equal width (see @sec-03_03).
-2. **Label the horizontal axis** with the class boundaries and the vertical axis with frequencies or relative frequencies.
-3. **Draw adjacent rectangles** whose widths equal the class widths and whose heights equal the corresponding frequencies.
+2. Label the horizontal axis with the units of the variable and mark the class limits.
 
-In a *density histogram*, the bar heights are scaled so that the *area* of each bar equals the class’s relative frequency. In that case, the total area of the histogram equals 1.
+3. For each class, draw a bar whose height is the frequency or relative frequency.
 
-The number of classes (bins) strongly affects the appearance of a histogram. Too few bins oversmooth the data and hide structure; too many bins create a jagged, noisy plot. A common guideline is to use *between 5 and 15 bins*, adjusting as needed to highlight meaningful patterns rather than random variation. As with bar charts, decorative effects such as 3-D bars should be avoided, they distort perception without adding information.
+::: {.example title="Example 3.20: Resting Heart Rates"}
 
-
-::: {.example title = "Example 3.9: Resting heart rates"}
-
-Consider a study of the resting heart rates (in beats per minute) of 100 individuals undergoing physical therapy. Resting heart rate is a *continuous quantitative variable*, so grouping values into intervals is appropriate.
-
-The 100 measurements are shown below.
+Here are the resting heart rates (in beats per minute) of 100 people undergoing physical therapy.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
 set.seed(2025)
 heart_rates <- round(rnorm(100, mean = 70, sd = 8))
-cat(heart_rates, sep = ", ")
+cat(strwrap(paste(heart_rates, collapse = ", "), 70), sep = "\n")
 ```
 
-The minimum heart rate is `r min(heart_rates)` and the maximum is `r max(heart_rates)`, giving a range of
-$$
-\text{range} = `r max(heart_rates)` - `r min(heart_rates)` = `r max(heart_rates) - min(heart_rates)`.
-$$
+The minimum is `r min(heart_rates)` and the maximum is `r max(heart_rates)`, so the range is `r max(heart_rates) - min(heart_rates)`. If we want 10 classes, the class width is $`r max(heart_rates) - min(heart_rates)`/10 = `r (max(heart_rates) - min(heart_rates)) / 10`$, which we round up to 5.
 
-Suppose we choose 10 classes. The class width is
-$$
-\frac{\text{range}}{10} = \frac{`r max(heart_rates) - min(heart_rates)`}{10}
-$$
-which we round up to a convenient value of 5 beats per minute. We start slightly below the minimum value at 47.5 and construct the class intervals.
+We will start at 47.5. Why the half? All of the heart rates are whole numbers, so with limits like 47.5 and 52.5, no value can land on a boundary.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-library(dplyr)
-
-hr_tbl <- tibble(rate = heart_rates) |>
-  mutate(class = cut(
-    rate,
-    breaks = seq(47.5, 100, by = 5),
-    right = FALSE
-  )) |>
-  count(class, name = "frequency")
-
-hr_tbl
-
+hr_breaks <- seq(47.5, 97.5, by = 5)
+tibble(rate = heart_rates) |>
+  mutate(class = cut(rate, breaks = hr_breaks, right = FALSE,
+                     labels = paste(head(hr_breaks, -1), "to", hr_breaks[-1]))) |>
+  count(class) |>
+  knitr::kable(col.names = c("Heart rate (bpm)", "Frequency"), align = "lc")
 ```
-
-This frequency distribution shows how heart rates accumulate across the range. From this table, we construct the histogram by drawing adjacent bars whose heights correspond to these frequencies.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-library(ggplot2)
-
-tibble(rate = heart_rates) |> 
-ggplot( aes(x = rate)) +
-  geom_histogram(binwidth = 5, color = "black", fill = "steelblue", ) +
-  labs(
-    x = "Resting heart rate (beats per minute)",
-    y = "Number of individuals",
-    title = "Histogram of resting heart rates"
-  ) +
-  theme_minimal()
+#| label: fig-03_heart
+#| fig-cap: Resting heart rates of 100 people.
+ggplot(tibble(rate = heart_rates), aes(rate)) +
+  geom_histogram(breaks = hr_breaks, color = "white", fill = blue) +
+  scale_x_continuous(breaks = seq(50, 90, 10)) +
+  labs(x = "Resting heart rate (beats per minute)", y = "Number of people")
 ```
+
+In @fig-03_heart, most of the heart rates are between about 57 and 83, centered around 70. Only a few people are below 57 or above 83.
 
 :::
 
-::: {.example title = "Example 3.10: Daily delivery times"}
+::: {.example title="Example 3.21: Daily Delivery Times"}
 
-A logistics company records the *delivery times* (in minutes) for 75 packages delivered within a city on a given day. Delivery time is a continuous quantitative variable, so we again begin by constructing a frequency distribution.
+A delivery company records the delivery times (in minutes) for 75 packages.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
 set.seed(20301)
 delivery_time <- round(rnorm(75, mean = 42, sd = 10), 1)
-cat(delivery_time, sep = ", ")
+cat(strwrap(paste(sprintf("%.1f", delivery_time), collapse = ", "), 70), sep = "\n")
 ```
 
-The minimum delivery time is `r min(delivery_time)` minutes and the maximum is `r max(delivery_time)` minutes, giving a range of
-$$
-`r max(delivery_time)` - `r min(delivery_time)` = `r max(delivery_time) - min(delivery_time)`.
-$$
-
-Suppose we choose *8 classes*. The class width is
-$$
-\frac{\text{range}}{8} = \frac{`r max(delivery_time) - min(delivery_time)`}{8},
-$$
-which we round up to 6 minutes. We start at 17 minutes and construct the intervals.
+The range is $`r max(delivery_time)` - `r min(delivery_time)` = `r round(max(delivery_time) - min(delivery_time), 1)`$. With 8 classes, the width is $`r round(max(delivery_time) - min(delivery_time), 1)`/8 = `r round((max(delivery_time) - min(delivery_time)) / 8, 3)`$, which we round up to 6. We start at 17.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-delivery_tbl <- tibble(time = delivery_time) |>
-  mutate(class = cut(
-    time,
-    breaks = seq(17, 75, by = 6),
-    right = FALSE
-  )) |>
-  count(class, name = "frequency")
-
-delivery_tbl
+dl_breaks <- seq(17, 65, by = 6)
+tibble(time = delivery_time) |>
+  mutate(class = cut(time, breaks = dl_breaks, right = FALSE,
+                     labels = paste(head(dl_breaks, -1), "to under", dl_breaks[-1]))) |>
+  count(class) |>
+  knitr::kable(col.names = c("Delivery time (minutes)", "Frequency"), align = "lc")
 ```
-
-Using this frequency distribution, we now draw the histogram.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-tibble(time = delivery_time) |> 
-ggplot( aes(x = delivery_time)) +
-  geom_histogram(closed = "left", boundary=17, bins = 8, binwidth = 6, color = "black", fill = "darkorange") +
-  labs(
-    x = "Delivery time (minutes)",
-    y = "Number of packages",
-    title = "Histogram of delivery times"
-  ) +
-  theme_minimal()
+#| label: fig-03_delivery
+#| fig-cap: Delivery times for 75 packages, using 8 classes.
+ggplot(tibble(time = delivery_time), aes(time)) +
+  geom_histogram(breaks = dl_breaks, closed = "left", color = "white", fill = blue) +
+  scale_x_continuous(breaks = dl_breaks) +
+  labs(x = "Delivery time (minutes)", y = "Number of packages")
 ```
 
 :::
 
+#### Choosing the number of classes
 
-### Why histograms matter
-
-Histograms transform a frequency distribution into a visual summary that highlights the *shape* of the data. They help us see where observations cluster, how variable the data are, and whether unusual values are present. Because many statistical methods rely on assumptions about distributional shape, histograms play a central role in both exploratory analysis and model checking.
-
-#### Caution about number of classes
-
-When constructing a histogram, the choice of the number of classes (bins) requires care. *Too few classes* oversmooth the data, hiding important features such as skewness, gaps, or multiple peaks. In contrast, *too many classes* make the histogram appear jagged and noisy, emphasizing random variation rather than meaningful structure. A well-chosen number of classes balances detail with clarity, revealing the overall shape of the distribution without distracting from its main features.
-
-From Example 3.10, suppose we chose 40 classes instead of 8. The resulting histogram would look like:
+The number of classes can change how a histogram looks a great deal. @fig-03_bins shows the delivery times again with three choices.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-tibble(time = delivery_time) |> 
-ggplot( aes(x = delivery_time)) +
-  geom_histogram(closed = "left", boundary=17, bins = 40, color = "black", fill = "darkorange") +
-  labs(
-    x = "Delivery time (minutes)",
-    y = "Number of packages",
-    title = "Histogram of delivery times"
-  ) +
-  theme_minimal()
+#| label: fig-03_bins
+#| fig-cap: The same 75 delivery times with too many classes, a reasonable number, and too few.
+#| fig-height: 2.8
+#| fig-width: 7.5
+bin_dat <- map_dfr(c(1.2, 6, 16), \(w) {
+  b <- seq(17, 65, by = w)
+  tibble(mid = head(b, -1) + w / 2, w = w,
+         n = as.numeric(table(cut(delivery_time, b, right = FALSE))),
+         panel = paste(length(b) - 1, "classes"))
+}) |>
+  mutate(panel = fct_inorder(panel))
+ggplot(bin_dat, aes(mid, n)) +
+  geom_col(aes(width = w), fill = blue, color = "white", linewidth = 0.2) +
+  facet_wrap(~ panel, scales = "free_y") +
+  labs(x = "Delivery time (minutes)", y = "Number of packages")
 ```
 
-From this histogram, we cannot determine much about the structure due to the jagged shape from too many bars. 
+With 40 classes, most have three packages or fewer. The bars go up and down at random, and it is hard to see anything else. With 3 classes, nearly all of the detail is gone. With 8 classes, we can see that most deliveries took between 35 and 53 minutes and that fast deliveries were spread out to the left.
 
-Suppose we chose 4 classes instead:
+A common guideline is 5 to 15 classes for a small or medium data set. With thousands of observations, you can use more. Software picks a reasonable number for you, but it is only a starting point.
+
+### Describing the shape
+
+A histogram lets us describe the **shape** of a distribution. We go into more detail in @sec-measures_of_center, but a few words will be useful now. They are pictured in @fig-03_shapes.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-tibble(time = delivery_time) |> 
-ggplot( aes(x = delivery_time)) +
-  geom_histogram(closed = "left", boundary=17, bins = 4, color = "black", fill = "darkorange") +
-  labs(
-    x = "Delivery time (minutes)",
-    y = "Number of packages",
-    title = "Histogram of delivery times"
-  ) +
-  theme_minimal()
+#| label: fig-03_shapes
+#| fig-cap: Four common shapes (simulated data).
+#| fig-height: 4.4
+set.seed(2381)
+bind_rows(
+  tibble(x = rnorm(1500, 50, 10), panel = "Symmetric"),
+  tibble(x = c(rnorm(750, 35, 6), rnorm(750, 65, 6)), panel = "Bimodal"),
+  tibble(x = 20 + rgamma(1500, 2, scale = 9), panel = "Skewed to the right"),
+  tibble(x = 80 - rgamma(1500, 2, scale = 9), panel = "Skewed to the left")
+) |>
+  mutate(panel = fct_inorder(panel)) |>
+  filter(x > 5, x < 95) |>
+  ggplot(aes(x)) +
+  geom_histogram(binwidth = 4, boundary = 0, fill = blue, color = "white", linewidth = 0.2) +
+  facet_wrap(~ panel) +
+  scale_x_continuous(breaks = seq(20, 80, 20)) +
+  labs(x = NULL, y = "Frequency")
 ```
 
+A distribution is **symmetric** if the left and right sides are roughly mirror images. Heights of adult women look like this.
 
-Here, some of the features of the data is lost since the bars span too large of a class interval. We may want to know more on how the values are distributed in these large intervals. Fortunately, most software like JMP do a good job in finding a right balance in determining the number of classes. 
+A distribution is **skewed** if one side stretches out farther than the other. It is **skewed to the right** if the long tail is on the right. Income is a classic example: most people are at the low end and a few make enormous amounts. It is **skewed to the left** if the long tail is on the left, as with scores on an easy exam. The name goes with the *tail*, not with where most of the data are. This trips up almost everyone at first.
+
+A distribution with one peak is **unimodal**, and one with two peaks is **bimodal**. Two peaks often mean that two different groups are mixed together. If you see them, try to find out what the groups are.
+
+An **outlier** is a value far away from the rest. Look for a bar standing by itself, separated by a gap.
+
+Real data are never perfectly symmetric. Don't call a distribution skewed or bimodal because of one or two bars that are a little taller than their neighbors, especially in a small sample.
+
+::: {.example title="Example 3.22: Old Faithful"}
+
+Old Faithful is a geyser in Yellowstone National Park. @fig-03_faithful shows how long 272 of its eruptions lasted. (These are real data, and they come with the statistics software R.)
+
+```{r}
+#| echo: false
+#| label: fig-03_faithful
+#| fig-cap: Lengths of 272 eruptions of Old Faithful.
+ggplot(faithful, aes(eruptions)) +
+  geom_histogram(breaks = seq(1.5, 5.25, 0.25), closed = "left", fill = blue, color = "white") +
+  labs(x = "Length of eruption (minutes)", y = "Number of eruptions")
+```
+
+The distribution is clearly bimodal. There is one group of short eruptions of about 2 minutes and another of long eruptions of about 4 to 5 minutes. There were 97 eruptions under 3 minutes and 175 of 3 minutes or more.
+
+The average is about 3.5 minutes. If a park sign said, "The average eruption lasts 3.5 minutes," it would be true, and it would also be a poor description. Eruptions of about that length are some of the least common. One number can't describe two groups. This is a good reason to look at a graph before calculating anything.
+
+:::
+
+#### What to say about a histogram
+
+When you are asked to describe a distribution, mention four things, in the context of the data:
+
+1. the **shape** (symmetric or skewed, and the number of peaks),
+2. the **center** (a typical value),
+3. the **spread** (from where to where most of the data go), and
+4. anything **unusual** (outliers and gaps).
+
+::: {.example title="Example 3.23: Describing the Delivery Times"}
+
+Look at @fig-03_delivery again. A weak description would be "It goes up and then comes down." Here is a better one.
+
+"The delivery times have one main peak and are roughly symmetric. A typical delivery takes a little over 40 minutes. Most take between 35 and 53 minutes, and they range from about 18 to 62 minutes. There are no outliers."
+
+Someone who has never seen the graph could now draw a fair sketch of it. Notice the word "roughly," and that the numbers have units.
+
+What about the class from 23 to 29, which is a little taller than the one after it? The counts are 8 and 7. That is a difference of a single package, so we don't call it a second peak.
+
+:::
+
+### Comparing two groups
+
+To compare two groups, put their histograms one above the other *with the same horizontal axis and the same classes*. If the groups have different sizes, use relative frequencies.
+
+::: {.example title="Example 3.24: Phone and Chat Support"}
+
+A company tracks how long customers wait for help by phone and by online chat. There were 400 phone calls and 80 chats. On the left of @fig-03_groups, the counts make the chat histogram almost disappear. On the right, with percentages, it is easy to compare them: chat waits tend to be shorter, and there is less variation.
+
+```{r}
+#| echo: false
+#| label: fig-03_groups
+#| fig-cap: Wait times for 400 phone calls and 80 online chats (simulated).
+#| fig-subcap:
+#|   - "Counts"
+#|   - "Percent of each group"
+#| layout-ncol: 2
+#| fig-width: 4.2
+#| fig-height: 3.8
+set.seed(2381)
+waits <- bind_rows(tibble(type = "Phone", min = rgamma(400, 6, scale = 1.7)),
+                   tibble(type = "Chat", min = rgamma(80, 6, scale = 0.8))) |>
+  mutate(type = fct_inorder(type))
+g <- ggplot(waits, aes(min, fill = type)) +
+  facet_wrap(~ type, ncol = 1) +
+  scale_fill_manual(values = c(blue, orange)) +
+  theme(legend.position = "none")
+g + geom_histogram(binwidth = 2, boundary = 0, color = "white", linewidth = 0.2) +
+  labs(x = "Wait (minutes)", y = "Number of customers")
+g + geom_histogram(aes(y = after_stat(density) * 2), binwidth = 2, boundary = 0,
+                   color = "white", linewidth = 0.2) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(x = "Wait (minutes)", y = "Percent of customers")
+```
+
+:::
+
+### Density histograms and unequal classes
+
+In most histograms, the *height* of the bar tells you how many observations are in the class. Your eye, though, responds to the *area*. When all of the classes have the same width, it makes no difference. When they don't, it matters a lot.
+
+::: {.example title="Example 3.25: Commute Times with a Wide Class"}
+
+A report gives the commute times of 120 workers like this:
+
+| Commute (minutes) | Frequency | Percent | Percent per minute |
+| --- | :---: | :---: | :---: |
+| 0 to under 10 | 20 | 16.7% | 1.67 |
+| 10 to under 20 | 40 | 33.3% | 3.33 |
+| 20 to under 30 | 30 | 25.0% | 2.50 |
+| 30 to under 60 | 30 | 25.0% | 0.83 |
+
+The last class is three times as wide as the others. If we use the frequencies as heights (@fig-03_density, left), the last bar is a huge block, and it looks as if long commutes are the most common kind.
+
+```{r}
+#| echo: false
+#| label: fig-03_density
+#| fig-cap: Commute times grouped into classes of unequal width.
+#| fig-subcap:
+#|   - "Wrong: the height is the frequency"
+#|   - "Right: the area is the percentage"
+#| layout-ncol: 2
+#| fig-width: 4.2
+#| fig-height: 3
+comm <- tibble(lo = c(0, 10, 20, 30), hi = c(10, 20, 30, 60), n = c(20, 40, 30, 30)) |>
+  mutate(dens = 100 * n / sum(n) / (hi - lo))
+ggplot(comm) +
+  geom_rect(aes(xmin = lo, xmax = hi, ymin = 0, ymax = n), fill = orange, color = "white") +
+  scale_x_continuous(breaks = seq(0, 60, 10)) +
+  labs(x = "Commute (minutes)", y = "Number of workers")
+ggplot(comm) +
+  geom_rect(aes(xmin = lo, xmax = hi, ymin = 0, ymax = dens), fill = blue, color = "white") +
+  scale_x_continuous(breaks = seq(0, 60, 10)) +
+  labs(x = "Commute (minutes)", y = "Percent per minute")
+```
+
+The fix is to divide each percentage by the class width, which gives the percent *per minute*. Now the *area* of each bar is the percentage of workers in that class. For the last class, the area is $30 \times 0.83 \approx 25\%$.
+
+:::
+
+A histogram drawn this way is called a **density histogram**. If proportions are used instead of percentages, the total area of the bars is 1. This idea returns in @sec-07_01, where areas under a curve represent probabilities.
 
 ### Stem-and-leaf plots
 
-A **stem-and-leaf plot** is a simple display for *quantitative data* that preserves the original numerical values while providing a visual summary of the distribution. Each observation is split into two parts: a *stem*, consisting of the leading digit(s), and a *leaf*, consisting of the final digit. The stems are listed in increasing order in a column, and the leaves corresponding to each stem are written to the right.
+A **stem-and-leaf plot** is a quick way to show a small data set by hand without losing any of the values. Each number is split into a **stem** (all of the digits but the last) and a **leaf** (the last digit). The number 47 has a stem of 4 and a leaf of 7.
 
-Because stem-and-leaf plots retain every data value, they allow you to see the *shape*, *center*, and *spread* of the distribution and recover the original dataset if needed. This makes them especially useful for small to moderate sample sizes (typically fewer than about 100 observations), where displaying individual values is still manageable.
+::: {.example title="Example 3.26: Recovery Times after Knee Surgery"}
 
-Unlike histograms, which group data into intervals and sacrifice some detail, stem-and-leaf plots show exactly where each observation falls. At the same time, the ordered stems and leaves create a visual structure that reveals clustering, gaps, skewness, and extreme values.
-
-::: {.example title = "Example 3.11: Recovery times after knee surgery"}
-
-Suppose an orthopedic clinic records the time (in days) for 20 patients to regain full range of motion after knee surgery. We can construct a stem-and-leaf plot as follows:
+A clinic records the number of days it took 20 patients to regain full range of motion after knee surgery. In order, the times are
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
 set.seed(2027)
 rehab_times <- round(rlnorm(20, meanlog = 2.5, sdlog = 0.3))
-
-rehab_times |> stem()
+cat(strwrap(paste(sort(rehab_times), collapse = ", "), 70), sep = "\n")
 ```
 
-:::
-
-In a hand-drawn stem-and-leaf plot, the *stems* would represent the tens of days (e.g., 1, 2, 3), and the *leaves* would represent the ones digit. Many statistical software packages split each stem into two rows, one for leaves 0–4 and another for leaves 5–9, to make patterns easier to see.
-
-From the plot, it is easy to see where most recovery times cluster and to identify unusually long recovery periods. Because the stems are ordered, the plot also highlights the overall shape of the distribution and any extreme values.
-
----
-
-::: {.example title = "Example 3.12:  Quiz scores in a class"}
-
-Suppose an instructor records the quiz scores (out of 100) for 80 students in an algebra course.
+Here is the stem-and-leaf plot. The stem is the tens digit and the leaf is the ones digit.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-set.seed(2031)
-quiz_scores <- round(rnorm(80, mean = 78, sd = 8))
-
-quiz_scores |> stem()
+stem_plot(rehab_times)
+cat("\nKey: 1 | 2 means 12 days")
 ```
 
-Here, the stems represent the *tens digit* of the score (5, 6, 7, 8, 9), and the leaves represent the *ones digit*. The stem-and-leaf plot shows that most scores fall in the 70s and 80s, with a few higher scores in the 90s and possibly some lower scores in the 50s.
+The first row holds the numbers below 10, so its stem is 0. Turn the page on its side and you have something like a histogram with a class width of 10.
+
+With only three rows, it is hard to see much. We can **split the stems**, giving each one two rows: the first for leaves 0 to 4 and the second for leaves 5 to 9.
+
+```{r}
+#| echo: false
+stem_plot(rehab_times, split = TRUE)
+cat("\nKey: 1 | 2 means 12 days")
+```
+
+(The first and last rows are empty because every stem was split into two, and nobody took 0 to 4 or 25 to 29 days.) Now we can see that the times are skewed to the right. Most patients recovered in 8 to 14 days, and a few took longer than 20.
 
 :::
 
-### When stem-and-leaf plots are most useful
+There are a few rules for making one correctly.
 
-Stem-and-leaf plots are ideal when:
+* Put the leaves in order, and line them up in columns so that longer rows really have more values.
+* Write a leaf for every observation. If 12 appears three times, write three 2s.
+* Keep any stems that have no leaves. An empty row shows a gap in the data.
+* Include a key. "4 | 7" could mean 47, 4.7, or 470.
 
-* The dataset is small enough to display individual values clearly,
-* You want both a *numerical listing* and a *graphical summary*,
-* Preserving the original data values is important.
+::: {.example title="Example 3.27: Quiz Scores in a Class"}
 
-For larger datasets, stem-and-leaf plots become cluttered, and histograms or dotplots are usually more effective. However, for exploratory analysis of modest-sized samples, stem-and-leaf plots provide a powerful blend of detail and visualization.
+These are the quiz scores (out of 100) for 80 students in an algebra course, with split stems.
 
+```{r}
+#| echo: false
+set.seed(2031)
+quiz_scores <- round(rnorm(80, mean = 78, sd = 8))
+stem_plot(quiz_scores, split = TRUE)
+cat("\nKey: 7 | 5 means a score of 75")
+```
+
+Most of the scores are in the 70s and 80s. The lowest score is 54 and the highest is 99. With 80 values, this is about as large as a stem-and-leaf plot should get.
+
+:::
+
+#### Decimals and large numbers
+
+The leaf is always a single digit. For the package weights 3.1, 3.4, and 4.2 pounds, the stems are 3 and 4, the leaves are 1, 4, and 2, and the key says "3 | 1 means 3.1 pounds."
+
+For large numbers, drop some of the digits first. House prices of \$234,500, \$251,900, and \$238,000 could be cut to the nearest ten thousand below: 23, 25, and 23. Then the stem is 2, the leaves are 3, 3, and 5, and the key says "2 | 3 means \$230,000 to \$239,999." We have lost some detail, but a leaf of "4,500" would make the plot useless.
+
+#### Back-to-back plots
+
+Two small groups can share the same stems, with the leaves for one group going to the left. This is called a **back-to-back** stem-and-leaf plot. Here are exam scores for two sections of the same course, with 15 students each.
+
+```
+  Section A |   | Section B
+            | 4 | 8
+            | 5 | 5 9
+        8 2 | 6 | 3 4 7
+  8 5 5 3 1 | 7 | 0 1 4 6 7 9
+  8 6 4 2 1 | 8 | 3 5
+      7 3 0 | 9 | 1
+
+  Key: 2 | 6 | 3 means 62 in Section A and 63 in Section B
+```
+
+The leaves on the left are read outward from the stem, so the lowest score in Section A is 62. Section A did better overall. All three scores below 60 are in Section B.
 
 ### Dotplots
 
-A **dotplot** is a simple graphical display for *quantitative data* in which each observation is represented by a dot placed above a number line. When multiple observations have the same value, the dots are stacked vertically. This stacking makes frequencies visible while still preserving the individual data points.
+A **dotplot** puts a dot above the number line for each observation. When a value occurs more than once, the dots are stacked. It works well for small data sets and is especially good for counts.
 
-Dotplots are especially useful for *small to moderate datasets*, where displaying every observation is feasible and desirable. Unlike histograms, which group values into bins, dotplots show the exact values observed. This makes it easy to identify *clusters*, *gaps*, and *outliers*, as well as to see the overall shape of the distribution.
+::: {.example title="Example 3.28: Yearly Clinic Visits"}
 
-Because dotplots work directly with individual values, they are flexible enough to handle both *discrete* variables (such as counts) and *continuous* variables (especially when the data are rounded). They are also quick to construct and intuitive to read, making them a popular choice for exploratory analysis and classroom demonstrations.
-
-::: {.example title = "Example 3.13:  Yearly clinic visits"}
-
-
-Continuing the dental theme, suppose researchers record the number of clinic visits per patient during a year for 25 orthodontic patients. The variable of interest—the number of visits—is a discrete quantitative variable.
+Researchers record the number of clinic visits in a year for 25 orthodontic patients.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
+#| label: fig-03_visits
+#| fig-cap: Number of clinic visits in a year for 25 patients. Each dot is one patient.
 set.seed(2028)
-library(ggplot2)
-library(dplyr)
-
 visits <- rpois(25, lambda = 3)
-visits_tbl <- tibble(visits = visits)
-
-ggplot(visits_tbl, aes(x = visits)) +
-  geom_dotplot(binwidth = 1, dotsize = 0.3) +
-  labs(
-    x = "Number of visits",
-    y = "Number of patients",
-    title = "Dotplot of yearly clinic visits"
-  ) +
-  theme_minimal()
+dot_plot(visits, "Number of visits", "Number of patients") +
+  scale_x_continuous(breaks = 0:13)
 ```
 
-The dotplot shows that most patients had between *one and three visits*, while a few had *no visits* or as many as *13 visits*. Because each dot represents a patient, the plot makes it easy to see both the concentration of values and the less common outcomes.
+In @fig-03_visits, 15 of the 25 patients had between one and three visits, and two had none. One patient had 13 visits, far more than anyone else. Is that a mistake, or a patient with serious problems? The graph can't tell us, but it tells us where to look.
+
 :::
 
+::: {.example title="Example 3.29: Daily Coffee Consumption"}
 
-
-::: {.example title = "Example 3.14:  Daily coffee consumption"}
-
-
-Suppose a workplace survey records the number of cups of coffee consumed per day by 30 employees.
+A workplace survey records the number of cups of coffee per day for 30 employees.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
+#| label: fig-03_coffee
+#| fig-cap: Cups of coffee per day for 30 employees.
 set.seed(2032)
-
 coffee <- rpois(30, lambda = 2)
-coffee_tbl <- tibble(cups = coffee)
-
-ggplot(coffee_tbl, aes(x = cups)) +
-  geom_dotplot(binwidth = 1, dotsize = 0.3) +
-  labs(
-    x = "Cups of coffee per day",
-    y = "Number of employees",
-    title = "Dotplot of daily coffee consumption"
-  ) +
-  theme_minimal()
+dot_plot(coffee, "Cups of coffee per day", "Number of employees") +
+  scale_x_continuous(breaks = 0:6)
 ```
 
-This dotplot reveals that most employees drink *one to three cups per day*, with a smaller number drinking *four or more cups* and a one employee drinking *none at all*. The stacked dots make it easy to compare frequencies while still seeing each individual’s value.
+Most employees (22 of the 30) drink one to three cups per day. Only one drinks none. Nobody said 5, though two people said 6.
 
 :::
 
-
-### When dotplots are most useful
-
-Dotplots are an excellent choice when:
-
-* The dataset is small enough to display individual observations clearly,
-* Exact values matter,
-* You want to quickly identify clusters, gaps, and outliers.
-
-As datasets grow larger, dotplots can become cluttered and difficult to read. In those cases, histograms provide a more effective summary. For small to moderate datasets, however, dotplots strike a valuable balance between numerical precision and visual insight.
-
+If the data are continuous and nearly every value is different, the dots won't stack, and you get a single row of dots. In that case, round the values a little first or use a histogram.
 
 ### Choosing the right display
 
-* **Histograms** reveal the overall shape of a distribution and are most useful for moderate to large samples. They sacrifice individual data values to provide a smooth picture of the distribution.
-* **Stem‑and‑leaf plots** preserve actual data values and work well for small to moderate samples. They quickly show the shape and allow you to recover the raw data.
-* **Dotplots** also preserve individual values and are easy to interpret for small datasets; they can handle discrete counts and continuous measurements.
+| | Histogram | Stem-and-leaf plot | Dotplot |
+| --- | --- | --- | --- |
+| Best for | Medium and large data sets | Small data sets (up to about 100) | Small data sets, especially counts |
+| Shows exact values? | No | Yes | Yes |
+| Depends on a choice of classes? | Yes, a lot | A little (whether to split stems) | No, unless values are rounded |
+| Easy by hand? | Not very | Yes | Yes |
+
+### Data over time
+
+When data are collected in time order, a **line graph** (also called a *time series plot*) shows how they change. Time goes on the horizontal axis, and the points are connected.
+
+::: {.example title="Example 3.30: Clinic Visits by Month"}
+
+A clinic counts its patient visits each month for three years. @fig-03_time shows the 36 counts as a histogram and as a line graph.
+
+```{r}
+#| echo: false
+#| label: fig-03_time
+#| fig-cap: Monthly visits to a (made-up) clinic over three years.
+#| fig-subcap:
+#|   - "Histogram"
+#|   - "Line graph"
+#| layout-ncol: 2
+#| fig-width: 4.4
+#| fig-height: 3.2
+set.seed(2381)
+clinic <- tibble(month = 1:36) |>
+  mutate(visits = round(500 + 4 * month + 70 * cos(2 * pi * (month - 1) / 12) +
+                          rnorm(36, 0, 12)))
+ggplot(clinic, aes(visits)) +
+  geom_histogram(binwidth = 50, boundary = 400, fill = blue, color = "white") +
+  labs(x = "Visits in a month", y = "Number of months")
+ggplot(clinic, aes(month, visits)) +
+  geom_line(color = blue) +
+  geom_point(color = blue, size = 1.3) +
+  scale_x_continuous(breaks = c(1, 13, 25, 36),
+                     labels = c("Jan\nYear 1", "Jan\nYear 2", "Jan\nYear 3", "Dec\nYear 3")) +
+  labs(x = NULL, y = "Visits")
+```
+
+The histogram isn't wrong, but it misses the story. The line graph shows two patterns. There is a **trend**: the clinic is getting busier each year. And there is a **seasonal** pattern: visits go up every winter and down every summer.
+
+:::
+
+The vertical axis of a line graph doesn't have to start at zero, because we are looking at the position and slope of the line and not at the length of a bar. That freedom can be abused. A narrow axis makes a tiny change look like a crash, and a very wide one can flatten a real change. Read the numbers on the axis before reacting to the shape. @fig-03_lineaxis shows a customer satisfaction score that fell from 84.6 to 83.9 over six months, drawn two ways.
+
+```{r}
+#| echo: false
+#| label: fig-03_lineaxis
+#| fig-cap: The same six monthly satisfaction scores (out of 100) on two different scales.
+#| fig-subcap:
+#|   - "Axis from 83.8 to 84.7"
+#|   - "Axis from 0 to 100"
+#| layout-ncol: 2
+#| fig-width: 4
+#| fig-height: 3
+sc <- tibble(m = fct_inorder(month.abb[1:6]), s = c(84.6, 84.5, 84.3, 84.3, 84.0, 83.9))
+pl <- ggplot(sc, aes(m, s, group = 1)) +
+  geom_line(color = blue) +
+  geom_point(color = blue, size = 2) +
+  labs(x = NULL, y = "Satisfaction score")
+pl + coord_cartesian(ylim = c(83.8, 84.7))
+pl + coord_cartesian(ylim = c(0, 100))
+```
+
+Neither one is wrong. The left panel makes a drop of 0.7 points look like a disaster, and the right panel makes it look like nothing happened. To choose a fair scale, you have to know something about the subject. If the score normally bounces around by 2 or 3 points from month to month, the right panel is closer to the truth. If it hasn't moved in ten years, the left panel is.
+
+Also check that the times are evenly spaced. If a graph has points for 1990, 2000, 2010, 2020, and 2021, and they are drawn the same distance apart, the last segment covers one year and the others cover ten. The slopes can't be compared. The same goes for missing months. Leave a gap in the line so that the reader knows something is missing.
+
+Don't connect points that have no order. A line drawn from "Texas" to "Ohio" to "Maine" suggests a path between them that doesn't exist.
+
+### Things to watch out for
+
+#### The starting point changes the picture
+
+Even with the same class width, moving the starting point can change a histogram, especially with few observations. @fig-03_start uses 25 of the delivery times with a class width of 8 in both panels.
+
+```{r}
+#| echo: false
+#| label: fig-03_start
+#| fig-cap: The same 25 delivery times with the same class width. Only the starting point is different.
+#| fig-subcap:
+#|   - "Classes start at 16"
+#|   - "Classes start at 12"
+#| layout-ncol: 2
+#| fig-width: 4
+#| fig-height: 3
+few <- tibble(time = delivery_time[1:25])
+h <- function(start) {
+  ggplot(few, aes(time)) +
+    geom_histogram(breaks = seq(start, start + 56, 8), closed = "left", fill = blue,
+                   color = "white") +
+    scale_x_continuous(breaks = seq(start, start + 56, 8)) +
+    scale_y_continuous(breaks = seq(0, 12, 2), limits = c(0, 12)) +
+    labs(x = "Delivery time (minutes)", y = "Number of packages")
+}
+h(16)
+h(12)
+```
+
+If a conclusion depends on where the classes start, it isn't much of a conclusion.
+
+#### One extreme value can squash everything else
+
+If 99 houses sell for \$200,000 to \$500,000 and one sells for \$9 million, a histogram with equal classes will put all 99 in the first bar or two. @fig-03_squash shows what this looks like. Make a second histogram without the extreme value, and say that you did. Don't just drop it quietly.
+
+```{r}
+#| echo: false
+#| label: fig-03_squash
+#| fig-cap: Prices of 100 houses (simulated), with and without the most expensive one.
+#| fig-subcap:
+#|   - "All 100 houses"
+#|   - "Without the $9 million house"
+#| layout-ncol: 2
+#| fig-width: 4.2
+#| fig-height: 3
+set.seed(2381)
+houses <- tibble(price = c(200 + 300 * rbeta(99, 2, 3), 9000))
+ggplot(houses, aes(price / 1000)) +
+  geom_histogram(binwidth = 0.5, boundary = 0, fill = orange, color = "white") +
+  labs(x = "Price (millions of dollars)", y = "Number of houses")
+ggplot(filter(houses, price < 1000), aes(price)) +
+  geom_histogram(binwidth = 25, boundary = 200, fill = blue, color = "white") +
+  labs(x = "Price (thousands of dollars)", y = "Number of houses")
+```
+
+#### Histograms of discrete data
+
+For counts with only a few values, use a class width of 1 with each bar centered on its whole number, or use a dotplot. With other widths, some classes may contain more whole numbers than others. @fig-03_discrete shows the coffee data from Example 3.29 with a class width of 0.6. There are gaps between nearly all of the bars, but they mean nothing, since nobody was going to answer 1.5 cups.
+
+```{r}
+#| echo: false
+#| label: fig-03_discrete
+#| fig-cap: Cups of coffee per day for 30 employees.
+#| fig-subcap:
+#|   - "Class width of 0.6"
+#|   - "Class width of 1, centered on whole numbers"
+#| layout-ncol: 2
+#| fig-width: 4
+#| fig-height: 3
+cf <- ggplot(tibble(cups = coffee), aes(cups)) +
+  scale_x_continuous(breaks = 0:6) +
+  scale_y_continuous(breaks = seq(0, 10, 2)) +
+  labs(x = "Cups of coffee per day", y = "Number of employees")
+cf + geom_histogram(breaks = seq(-0.3, 6.9, 0.6), fill = orange, color = "white")
+cf + geom_histogram(binwidth = 1, center = 0, fill = blue, color = "white")
+```
+
+#### Bar chart or histogram?
+
+If you could sensibly rearrange the bars, it is a bar chart. If the bars sit on a number line, it is a histogram. A graph with one bar for each of 20 students, showing each student's score, is a bar chart. A graph of how many students scored in the 70s, 80s, and 90s is a histogram.
 
 ### Working in JMP
 
-In JMP:
+* **Analyze → Distribution** makes a histogram. To change the classes, double-click the axis and change the increment, or choose the hand tool (the *grabber*) from the toolbar and drag on the bars.
 
-* To create a histogram or stem‑and‑leaf plot, use **Analyze → Distribution**. For stem‑and‑leaf plots, JMP automatically splits stems if needed and prints the “leaf unit.” The red triangle (▸) menu lets you toggle between histogram and stem‑and‑leaf views.
-* To build a dotplot, open **Graph Builder**, drag your quantitative variable to the X‑axis, and choose “Dot Plot” from the element palette.
+* JMP draws this histogram sideways, with the number line running up the page. To turn it, click the red triangle ► next to the variable's name and choose **Display Options → Horizontal Layout**.
+
+* For a stem-and-leaf plot, click the same red triangle and choose **Stem and Leaf**.
+
+* In **Graph Builder**, drag a quantitative variable to the **X** zone and click the histogram icon. To compare groups on the same scale, drag a categorical variable to the **Group Y** zone.
+
+* For a graph similar to a dotplot, use the points icon in Graph Builder. The **Jitter** setting controls how points with the same value are spread out.
+
+* For a line graph, put time in the **X** zone and the measurement in the **Y** zone, and click the line icon.
 
 ### Recap
 
-| **Keyword**                 | **Definition**                                                                                                                                                     |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Histogram**               | A graph of adjacent rectangles representing classes of a quantitative variable; the horizontal axis is numeric and the bars touch.     |
-| **Relative frequency histogram** | A histogram in which the height of each bar shows the relative frequency (proportion) in that class, so the sum of the bar heights equals 1.                  |
-| **Stem‑and‑leaf plot**       | A display that splits each data value into a stem (leading digits) and a leaf (trailing digit), preserving the original data.         ||
-| **Dotplot**                 | A plot that places a dot above each data value on a number line, with stacked dots representing repeated values.                           |
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Histogram** | A graph of a frequency distribution, with touching bars on a number line. |
+| **Bin** | Another name for a class in a histogram. |
+| **Relative frequency histogram** | A histogram whose bar heights are proportions or percentages; the heights add up to 1 (or 100%). |
+| **Density histogram** | A histogram in which the *area* of each bar is the proportion in the class; the total area is 1. |
+| **Symmetric** | The left and right sides of the distribution are roughly mirror images. |
+| **Skewed to the right / left** | The longer tail is on the right / left. |
+| **Unimodal / bimodal** | One peak / two peaks. |
+| **Outlier** | A value far away from the rest of the data. |
+| **Stem-and-leaf plot** | A display that splits each value into a stem (leading digits) and a leaf (last digit). |
+| **Dotplot** | A dot for each observation above a number line, with repeated values stacked. |
+| **Line graph** | Values plotted in time order and connected with lines. |
 
 ### Check your understanding
 
 ::: {.callout-note collapse="false" title="Problems"}
 
-1. Explain why a histogram is drawn with adjacent bars touching. How does this design reinforce the type of variable being plotted?
+1. Explain why the bars of a histogram touch. What does a gap between two bars tell you?
 
-2. For a set of 15 recovery times (in days) after a dental procedure, would you prefer a histogram, a stem‑and‑leaf plot, or a dotplot? Justify your choice.
+2. For a set of 15 recovery times (in days) after a dental procedure, would you prefer a histogram, a stem-and-leaf plot, or a dotplot? Justify your choice.
 
-3. In a stem‑and‑leaf plot, what do the stems and leaves represent? Why might you choose to split the stems into two rows for certain datasets?
+3. In a stem-and-leaf plot, what do the stems and leaves represent? Why might you split the stems into two rows?
+
+4. Describe the shape you would expect for each variable. Explain your reasoning.
+
+    a) The number of times each adult in a city has been arrested
+    b) The heights of a large group of adults, half men and half women
+    c) The age at death of people in a wealthy country
+
+5. The following stem-and-leaf plot shows the weights of 12 packages, where 3 | 4 means 3.4 pounds.
+
+    ```
+    2 | 5 8
+    3 | 0 1 4 4 7
+    4 | 2 3 6
+    5 |
+    6 | 1 9
+    ```
+
+    a) What is the heaviest package?
+    b) How many packages weigh less than 3.5 pounds?
+    c) Why is there a row for the stem 5?
+
+6. Two histograms show exam scores for a class of 30 and a class of 200. The tallest bar for the class of 200 has a height of 60. The tallest bar for the class of 30 has a height of 12. A student says the scores in the large class are more concentrated. Is that right?
+
+7. A company makes a histogram of its daily sales for the past year and concludes that sales are "stable." What might the histogram be hiding, and what graph would you make?
+
+8. A histogram has the classes 0 to under 10 (30 people), 10 to under 20 (50 people), and 20 to under 50 (60 people). Find the heights of the bars for a density histogram, in people per unit. Which class is the most crowded?
+
+9. The histogram of marathon finishing times for thousands of runners has small spikes just before 3 hours, 4 hours, and 5 hours. Why might that be? Would you see the spikes with a class width of 1 hour?
+
+10. Write a description of the clinic visits in @fig-03_visits. Mention the shape, center, spread, and anything unusual.
 
 :::
-
 
 ::: {.callout-tip collapse="true" title="Solutions"}
 
-1. **Why bars touch.** The bars in a histogram are adjacent because the underlying variable is continuous, and there are no gaps between the classes. Drawing the bars together emphasizes that each class covers an interval on the number line; a gap would incorrectly suggest a break between values.
+1. The horizontal axis is a number line, and each class begins where the previous one ends. A gap means that no observations fell in that interval.
 
-2. **Choosing a plot for 15 observations.** For a sample of 15 recovery times, a stem‑and‑leaf plot or dotplot would preserve the individual values and make it easy to see exact times. A histogram could also work, but with so few observations its appearance would depend heavily on the chosen bin width. Stem‑and‑leaf plots are especially useful here because they reveal the shape and extremes while retaining the data.
+2. A stem-and-leaf plot or a dotplot. Both show all 15 values. With so few observations, the look of a histogram would depend heavily on the choice of classes.
 
-3. **Interpreting stems and leaves.** In a stem‑and‑leaf plot, the stem contains the leading digits of each number and the leaf is the final digit. Splitting stems into two rows—one for leaves 0–4 and one for leaves 5–9—provides more detail and smooths out long runs of leaves, making the distribution easier to read.
+3. The leaf is the last digit and the stem is all of the digits before it. Splitting the stems gives more rows, which helps show the shape when most of the data fall on only a few stems.
 
+4. (a) Skewed to the right. Most people have never been arrested, and a small number have been arrested many times. (b) It would be wide and might be bimodal, because men and women have different average heights. The two groups overlap a lot, so the two peaks may blend into one. (c) Skewed to the left. Most people die at older ages, and a smaller number die young.
+
+5. (a) 6.9 pounds. (b) Six: 2.5, 2.8, 3.0, 3.1, 3.4, and 3.4. (c) To show that there is a gap. No packages weighed from 5.0 to 5.9 pounds.
+
+6. No. The class sizes are different, so the counts can't be compared directly. As percentages, the tallest bars are $60/200 = 30\%$ and $12/30 = 40\%$. The small class has the larger share in its tallest bar (assuming the class widths are the same).
+
+7. A histogram ignores the order of the data. Sales could have fallen steadily all year, or gone up and down with the seasons. Make a line graph of sales over time.
+
+8. The heights are $30/10 = 3$, $50/10 = 5$, and $60/30 = 2$ people per unit. The class from 10 to under 20 is the most crowded, even though the last class has more people.
+
+9. Many runners set a goal of finishing under a round number of hours and speed up (or hold on) to reach it. With a class width of 1 hour, each spike would be buried in a class with everyone else who finished in that hour, so you would not see them.
+
+10. One possible answer: "The number of visits is skewed to the right. A typical patient had about 3 visits in the year, and most had between 0 and 5. One patient had 13 visits, which is an outlier, since nobody else had more than 7."
 
 :::
-
-
-
-

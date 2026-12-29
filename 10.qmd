@@ -1,340 +1,471 @@
 # Hypothesis Testing: The Basics
 
+```{r}
+#| echo: false
+library(tidyverse)
+theme_set(theme_minimal() + theme(panel.spacing.x = unit(1.4, "lines")))
+
+blue <- "#2c7fb8"
+light <- "#a6cde3"
+orange <- "#d95f0e"
+```
+
 ## Null and Alternative Hypotheses {#sec-10_01}
 
 > "If you do not know how to ask the right question, you discover nothing." – W. E. Deming
 
-Any statistical test begins with a **claim about an unknown population parameter**. This claim, called a **hypothesis**, formalizes a question we want to answer using data. For example, we might ask whether a new marketing strategy increases sales, whether a process meets a quality standard, or whether two groups differ in some meaningful way. Hypothesis testing provides a structured framework for evaluating such questions using sample data.  
+In Chapter 9, we asked "What is the value of the parameter?" and answered with an interval. Often the question is different. Somebody makes a claim, and we want to know whether the data agree with it. Does the new medicine work faster than the old one? Do these packages really hold 500 grams? Can your friend really tell two brands of cola apart?
 
+A **hypothesis test** is a method for answering questions like these.
 
+### Testing a claim about cola
 
+::: {.example title="Example 10.1: Can your friend taste the difference?"}
 
+Your friend says that they can tell Cola A from Cola B by taste. You don't believe it, so you do an experiment. You pour 10 cups, and flip a coin for each one to decide which cola goes in it. Your friend tastes each cup and names the brand. They get 9 out of 10 right.
 
+Is that good evidence? There are two explanations.
 
-### The role of competing hypotheses
+* *Your friend can't tell the difference.* They were guessing, and they got lucky.
+* *Your friend really can tell the difference,* at least some of the time.
 
-Hypotheses always come in pairs:
+We can't test the second one directly, because "some of the time" could mean many things. But we know exactly what guessing looks like. The number of correct answers would be binomial, with $n=10$ and $p=0.5$ (@sec-binomial).
 
-* the **null hypothesis** ($H_0$), and
-* the **alternative hypothesis** ($H_a$).
+```{r}
+#| echo: false
+#| label: fig-10_cola
+#| fig-cap: Number of correct answers out of 10 for someone who is only guessing. The orange bars are 9 or more correct.
+#| fig-height: 3
+tibble(x = 0:10, p = dbinom(x, 10, 0.5)) |>
+  ggplot(aes(x, p, fill = x >= 9)) +
+  geom_col(width = 0.75, show.legend = FALSE) +
+  scale_fill_manual(values = c(blue, orange)) +
+  scale_x_continuous(breaks = 0:10) +
+  labs(x = "Number correct", y = "Probability") +
+  theme(panel.grid.minor = element_blank())
+```
 
-The **null hypothesis** represents a baseline or default position. It typically states that there is *no effect, no difference, or no change* in the population. In many applications, it reflects the current state of affairs or a claim that a process is operating as expected.
-
-The **alternative hypothesis** represents what we are trying to find evidence for. It asserts that there *is* an effect, difference, or change. In many contexts, it corresponds to a research goal or a practical concern.
-
-The logic of hypothesis testing is built around a key idea:
-
-> We begin by **assuming the null hypothesis is true**, and then use sample data to assess whether that assumption is plausible.
-
-If the observed data would be very unlikely under $H_0$, we reject it in favor of $H_a$. If not, we do not reject $H_0$. Because sampling is subject to randomness, our conclusions are always **probabilistic**, not certain.
-
-
-
-
-#### A helpful analogy
-
-A useful way to think about hypothesis testing is through the **legal analogy**:
-
-* The null hypothesis is like the presumption of **innocence**.
-* The alternative hypothesis is like **guilt**.
-* The data serve as the **evidence**.
-
-A jury does not prove innocence; it either finds enough evidence to convict or does not. Similarly, in statistics, we never “accept” $H_0$—we either **reject it** or **fail to reject it**. This distinction is important because even when we fail to reject $H_0$, it may still be false—we simply did not gather strong enough evidence.
-
-
-### Defining the hypotheses
-
-Constructing a hypothesis test begins with clearly identifying the parameter of interest and writing precise statements about it.
-
-#### Population parameter vs. sample statistic
-
-A **parameter** is a fixed but unknown number that describes a population, such as:
-
-* the population mean $\mu$,
-* the population proportion $p$,
-* or the difference between two means.
-
-A **statistic** is a value computed from a sample, such as $\bar{x}$ or $\hat{p}$, and is used to estimate the parameter.
-
-> **Hypotheses are always statements about parameters, not statistics.**
-
-
-
-#### The null hypothesis ($H_0$)
-
-The null hypothesis usually takes the form of an equality:
+The probability that a guesser gets 9 or more right is
 
 $$
-H_0: \text{parameter} = \text{specific value}.
+P(X\ge 9) = 0.0098 + 0.0010 \approx 0.011
 $$
 
-This value often represents “no effect” or a benchmark. For example:
+Only about 1 guesser in 100 would do this well. Either your friend was very lucky, or they weren't just guessing. Most people would decide that the friend can tell the difference.
 
-* $H_0: \mu = 0$ (no change),
-* $H_0: p = 0.5$ (no preference),
-* $H_0: \mu_1 - \mu_2 = 0$ (no difference between groups).
+:::
 
+That is a complete hypothesis test. Every test in the rest of the book follows the same reasoning:
 
+1. Suppose that nothing interesting is going on.
+2. Find out how unusual the data would be if that were true.
+3. If the data would be very unusual, stop believing it.
 
-#### The alternative hypothesis ($H_a$)
+### Two hypotheses
 
-The alternative hypothesis reflects the research question and can take one of three forms:
+A **hypothesis** is a claim about a population parameter. A test always has two of them.
 
-* **Two-sided:**
-  $$
-  H_a: \text{parameter} \neq \text{value}
-  $$
-  (any difference matters)
+The **null hypothesis**, written $H_0$ (read "H-naught"), is the claim that nothing is going on. There is no effect, no difference, or no change. We *assume that it is true* until the data convince us that it isn't.
 
-* **Right-tailed (greater than):**
-  $$
-  H_a: \text{parameter} > \text{value}
-  $$
+The **alternative hypothesis**, written $H_a$, is the claim that something *is* going on. It is usually what the researcher hopes to show.
 
-* **Left-tailed (less than):**
-  $$
-  H_a: \text{parameter} < \text{value}
-  $$
+For the cola test, $p$ is the probability that your friend names a cup correctly:
 
-The choice depends on the context and what kinds of departures from the null are meaningful.
+$$
+\begin{align*}
+H_0&: p = 0.5 \quad\text{(guessing)}\\
+H_a&: p > 0.5 \quad\text{(better than guessing)}
+\end{align*}
+$$
 
+If the data would be very unlikely under $H_0$, we **reject** $H_0$ in favor of $H_a$. If not, we **fail to reject** $H_0$. Those are the only two possible decisions.
 
+### A courtroom
 
-### Examples 
+A hypothesis test is a lot like a criminal trial.
 
-- Researchers develop a new cholesterol-lowering drug and want to know if it reduces LDL cholesterol more than the current standard.  Let $\mu$ be the mean reduction in LDL.  The hypotheses are
+* The defendant is presumed *innocent*. That is $H_0$.
+* The prosecutor claims that the defendant is *guilty*. That is $H_a$.
+* The evidence is the *data*.
 
-  $$
-  \begin{align*}
-    H_0&: \mu = 0 \quad\text{(no average reduction)}\\\quad H_a&: \mu > 0 \quad\text{(mean reduction is positive)}
-  \end{align*}
-  $$
+The jury starts by assuming that the defendant is innocent, and asks whether the evidence is hard to explain if that is true. The defendant doesn't have to prove anything. The burden is on the prosecutor.
 
-  Here the alternative is one-sided because the investigators care only about increases in reduction.  They will look for evidence that the mean change is greater than zero.
+Notice the verdicts: "guilty" and "*not guilty*." The jury never says "innocent." A verdict of not guilty means that there wasn't enough evidence to convict. Maybe the defendant is innocent, or maybe the prosecutor had a weak case.
 
-- A geneticist compares the average expression level of a gene in treated cells versus control cells.  Let $\mu_T$ and $\mu_C$ be the mean expression levels.  If the goal is simply to detect any difference, the hypotheses are
+It is the same with a test. When we fail to reject $H_0$, we have *not* shown that it is true. That is why we don't say that we "accept" it.
 
-  $$
-  \begin{align*}
-  H_0: \mu_T - \mu_C = 0 \\
-  H_a: \mu_T - \mu_C \neq 0
-  \end{align*}
-  $$
+::: {.example title="Example 10.2: Why we don't accept the null hypothesis"}
 
-  This is a two-sided alternative: the gene could be up-regulated or down-regulated, and both possibilities matter.
+Suppose we want to know whether the mean amount of sleep at a college is 7 hours. In @sec-09_03, 15 students had a mean of 7.01 hours. That agrees almost perfectly with $H_0: \mu=7$, so we certainly won't reject it.
 
-- A manufacturer packages coffee beans labelled “500 g.”  Customers suspect the packages may weigh less than advertised.  Let $\mu$ be the true mean weight.  The hypotheses become
+But have we shown that the mean *is* 7? The 95% confidence interval went from 6.4 to 7.6 hours. The data agree just as well with a mean of 6.9 or 7.1, and they are consistent with 6.5 and 7.5 too. There is no reason to single out 7.
 
-  $$
-  \begin{align*}
-  H_0&: \mu = 500 \\
-  H_a&: \mu < 500
-  \end{align*}
-  $$
+:::
 
-  Notice that $H_a$ is one-sided ($<$).  If sample data show strong evidence that the mean is lower than 500 g, the company may need to adjust its filling process.
+### Writing the hypotheses
 
-In each example we clearly separate the null (no change) from the alternative (change in a specified direction).  Remember that a test never **proves** the alternative; it only provides evidence against the null.  The next sections discuss the risks associated with rejecting or failing to reject $H_0$ and how we quantify that evidence.
+**Both hypotheses are about a parameter, and never about a statistic.** We write $H_0: \mu = 7$, and not $H_0: \bar x = 7$. We don't need a test to find out what $\bar x$ is. We can just calculate it.
 
+The null hypothesis says that the parameter is equal to some specific value. We need one specific value, because we have to work out what the data would look like if $H_0$ were true.
 
+$$
+H_0: \text{parameter} = \text{null value}
+$$
 
-#### Recap
+The null value comes from the question. It might be "no effect" ($\mu=0$), pure guessing ($p = 0.5$), what a label says ($\mu=500$), or how things used to be.
 
-| **Keyword/Concept**    | **Definition** |
-|-----------------------|---------------|
-| **Hypothesis** | A claim about a population parameter that can be tested using sample data. |
-| **Null hypothesis ($H_0$)** | A statement of no effect or no difference; the hypothesis assumed true as the starting point of a test. |
-| **Alternative hypothesis ($H_a$)** | The statement researchers hope to support; it suggests a parameter is different (greater, less, or not equal) from the null value. |
+The alternative hypothesis uses the *same value*, with one of three signs.
 
+| Alternative | Name | Use it when the question is |
+| --- | --- | --- |
+| $H_a: \text{parameter} > \text{null value}$ | Right-tailed | Is it *more*? Has it *increased*? |
+| $H_a: \text{parameter} < \text{null value}$ | Left-tailed | Is it *less*? Has it *decreased*? |
+| $H_a: \text{parameter} \ne \text{null value}$ | Two-tailed | Is it *different*? Has it *changed*? |
+
+::: {.example title="Example 10.3: Three studies"}
+
+*A new drug for cholesterol.* Researchers want to know whether the drug lowers LDL cholesterol. Let $\mu$ be the mean *reduction* for all patients who take it. If the drug does nothing, the mean reduction is 0.
+
+$$
+H_0: \mu = 0 \qquad\qquad H_a: \mu > 0
+$$
+
+*Gene expression.* A geneticist compares the expression of a gene in treated cells and control cells, with means $\mu_T$ and $\mu_C$. The treatment could turn the gene up or turn it down, and either would be interesting.
+
+$$
+H_0: \mu_T - \mu_C = 0 \qquad\qquad H_a: \mu_T - \mu_C \neq 0
+$$
+
+*Bags of coffee.* The label says 500 g, and customers think that they are being cheated. Let $\mu$ be the mean weight of all of the bags.
+
+$$
+H_0: \mu = 500 \qquad\qquad H_a: \mu < 500
+$$
+
+If the *company* did this test, it might use $\ne$. It loses customers if the bags are too light, and it loses money if they are too heavy.
+
+:::
+
+Some books write the null hypothesis for the coffee as $\mu \ge 500$. The calculations are the same, since we always use the value at the boundary. In this book we write $=$.
+
+### Things to watch out for
+
+#### Using the data to choose the hypotheses
+
+The hypotheses have to come from the question, *before* you look at the data. If you see that the sample mean is high and then decide to test whether the mean is high, you have used the same data twice. The test won't mean what it says.
+
+#### Putting the claim you want to show in $H_0$
+
+What you hope to show belongs in $H_a$. We can find strong evidence *against* $H_0$, but we can never find strong evidence *for* it. If a company wants to show that its product is as good as the leading brand, an ordinary test that fails to find a difference doesn't do the job. A very small study would almost always "succeed."
+
+#### Forgetting which direction is which
+
+"The drug lowers cholesterol" could be $\mu > 0$ if $\mu$ is the mean *reduction*, or $\mu < 0$ if $\mu$ is the mean *change*. Both are fine. Always say what the parameter is.
+
+#### A claim with "at least" or "at most"
+
+If a company says that its bulbs last *at least* 2,000 hours, the claim includes an equal sign, so it goes with $H_0$. The alternative is that they last less, $H_a: \mu < 2000$.
+
+### Recap
+
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Hypothesis** | A claim about a population parameter. |
+| **Hypothesis test** | A method for deciding whether data give strong evidence against a claim. |
+| **Null hypothesis ($H_0$)** | The claim of no effect or no difference. It is assumed to be true at the start. |
+| **Alternative hypothesis ($H_a$)** | The claim that there is an effect or a difference. It is usually what the researcher hopes to show. |
+| **Reject $H_0$** | Decide that the data give strong evidence against $H_0$. |
+| **Fail to reject $H_0$** | Decide that the evidence isn't strong enough. It doesn't mean that $H_0$ is true. |
 
 ### Check your understanding
 
-:::{.callout-note collapse=false title="Problems"}
+::: {.callout-note collapse="false" title="Problems"}
 
-1. A pharmaceutical company claims its new drug lowers systolic blood pressure by at least 5 mmHg compared with a placebo.  Express the null and alternative hypotheses in symbols.
-2. A botanist believes two fertilizer treatments yield the same average plant height.  What are $H_0$ and $H_a$ for testing this belief?  Is the alternative one-sided or two-sided?
-3. In your own words, explain why we never “accept” the null hypothesis in a statistical test.
+1. A pharmaceutical company claims that its new drug lowers systolic blood pressure by an average of *more than* 5 mmHg compared with a placebo. Write the null and alternative hypotheses in symbols for a study that tries to show this.
+
+2. A botanist wants to know whether two fertilizers give the same average plant height. What are $H_0$ and $H_a$? Is the alternative one-sided or two-sided?
+
+3. In your own words, explain why we never "accept" the null hypothesis in a statistical test.
+
+4. What is wrong with each of these pairs of hypotheses?
+
+    a) $H_0: \bar x = 50$ and $H_a: \bar x > 50$
+    b) $H_0: \mu = 50$ and $H_a: \mu > 55$
+    c) $H_0: \mu > 50$ and $H_a: \mu = 50$
+
+5. A candidate wants to know whether they have the support of a majority of voters. Write the hypotheses.
+
+6. For the cola experiment, find the probability that a guesser gets 8 or more right. Would 8 out of 10 convince you as much as 9 out of 10?
+
+7. In the cola experiment, why did we flip a coin to decide which cola went into each cup?
+
+8. A school says that its average class has 22 students. A parent thinks that the average is higher. The parent collects data and finds a sample mean of 21. Without doing any more calculations, what will the parent decide?
+
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
-1. Let $\mu_D$ be the mean reduction in systolic blood pressure (drug minus placebo).  The company’s claim is that the reduction is at least 5 mmHg, so we test
 
-   $$
-   H_0: \mu_D = 5 \quad \text{vs.} \quad H_a: \mu_D > 5.
-   $$
+1. Let $\mu_D$ be the mean difference in the reduction (drug minus placebo). The company wants to show that it is more than 5, so $H_0: \mu_D = 5$ and $H_a: \mu_D > 5$.
 
-   Here $H_a$ is one-sided because we care only about reductions *greater* than 5 mmHg.  If sample evidence shows the mean reduction exceeds 5 by more than can be attributed to chance, we will reject $H_0$.
+2. Let $\mu_1$ and $\mu_2$ be the mean heights. Then $H_0:\mu_1 - \mu_2 = 0$ and $H_a:\mu_1 - \mu_2 \neq 0$. The alternative is two-sided, because either fertilizer could be the better one.
 
-2. Let $\mu_1$ and $\mu_2$ be the mean heights under fertilizers 1 and 2.  The botanist’s belief is equality, so the null hypothesis is $H_0:\mu_1 - \mu_2 = 0$.  The alternative is that they differ: $H_a:\mu_1 - \mu_2 \neq 0$.  This is a two-sided alternative because we do not know which treatment might produce taller plants.
+3. Failing to reject $H_0$ only means that the data aren't strong evidence against it. Many other values of the parameter could be consistent with the same data. A small study may miss a real difference, so "no evidence of a difference" isn't "evidence of no difference."
 
-3. We do not accept $H_0$ because failing to reject it does not prove it is true.  A small sample might lack power to detect a real difference, so we can only say the data do not provide strong evidence against $H_0$.  Using the language “fail to reject” reminds us that all conclusions are tentative and based on limited information.
+4. (a) Hypotheses are about parameters. It should be $\mu$ and not $\bar x$. (b) Both have to use the same value. (c) They are backwards. The equal sign goes in $H_0$.
+
+5. Let $p$ be the proportion of all voters who support the candidate. $H_0: p = 0.5$ and $H_a: p > 0.5$.
+
+6. $P(X\ge 8) = 0.0439 + 0.0098 + 0.0010 \approx 0.055$. About 1 guesser in 18 would do at least this well, so it is weaker evidence than 9 out of 10.
+
+7. It makes the order random. If you had picked the order yourself, your friend might have guessed your pattern, and the probability of a correct guess might not be 0.5.
+
+8. The parent will fail to reject $H_0$. The alternative is $\mu > 22$, and a sample mean below 22 is no evidence at all for that.
+
 :::
 
 ## Type I and Type II Errors {#sec-10_02}
 
 > "I can prove anything by statistics except the truth." – George Canning
 
+Your friend got 9 out of 10, and you decided that they can taste the difference. You could be wrong. About 1 guesser in 100 does that well by luck, and your friend may be the one. A test gives us a good way to make decisions, but it can't promise that every decision is right.
 
-Whenever we base a decision on a sample, there is always a chance that randomness will lead us to the wrong conclusion. Hypothesis testing makes this idea explicit by recognizing that our decisions are not guaranteed to be correct. Instead, they are subject to uncertainty, and that uncertainty can lead to two different kinds of mistakes.
+### Two ways to be wrong
 
-### The two types of error
+Either $H_0$ is true or it isn't. Either we reject it or we don't. That makes four possibilities, and two of them are mistakes.
 
-When conducting a hypothesis test, there are two possible truths (whether $H_0$ is actually true or false) and two possible decisions (reject or fail to reject $H_0$). This creates two kinds of mistakes:
+| | $H_0$ is true | $H_0$ is false |
+| --- | :---: | :---: |
+| **Reject $H_0$** | **Type I error** | Correct |
+| **Fail to reject $H_0$** | Correct | **Type II error** |
 
+A **Type I error** is rejecting $H_0$ when it is true. It is a *false alarm*. We say that there is an effect when there isn't one. In a trial, it is convicting an innocent person.
 
-#### **Type I error (false positive)**
+A **Type II error** is failing to reject $H_0$ when it is false. It is a *miss*. There is an effect, and we didn't find it. In a trial, it is letting a guilty person go free.
 
-A **Type I error** occurs when we **reject the null hypothesis even though it is true**. In other words, we detect an effect that does not actually exist. This is often called a false positive because we conclude that there is an effect or difference when, in reality, nothing has changed. 
+We never know whether we have made one of these errors. If we knew the truth, we wouldn't need the test. What we *can* know is how often each one happens.
 
-For example, a company might conclude that a new marketing campaign increases sales when it actually has no impact, or a clinical trial might suggest that a drug is effective when it is not.
+::: {.example title="Example 10.4: What would the errors mean?"}
 
-The probability of making a Type I error is denoted by $\alpha$,
-called the **significance level**. This is a value we choose *before* conducting the test, commonly $\alpha = 0.05$ or $\alpha = 0.01$. It reflects how willing we are to risk making a false claim. If we set $\alpha = 0.05$, we are essentially saying that if the null hypothesis is true, we are willing to incorrectly reject it about 5% of the time in the long run.
+*A vaccine trial.* $H_0$ says that the vaccine doesn't work.
 
-#### **Type II error (false negative)**
+* Type I error: approving a vaccine that doesn't work. People think that they are protected, and they aren't.
+* Type II error: giving up on a vaccine that works.
 
+*Filling bags of coffee.* $H_0$ says that the machine is set correctly.
 
+* Type I error: stopping the line to fix a machine that is fine.
+* Type II error: shipping bags with the wrong weight.
 
+*Gene expression.* $H_0$ says that the treatment doesn't affect the gene.
 
-A **Type II error** occurs when we **fail to reject the null hypothesis even though it is false**. This is a false negative: we miss a real effect that is actually present.
+* Type I error: spending a year studying a gene that has nothing to do with the treatment.
+* Type II error: missing a gene that does.
 
-For instance, a business might conclude that a new pricing strategy has no impact on revenue when it actually increases profits, or a study might fail to detect that a treatment works. 
+:::
 
-The probability of making this kind of error is denoted by $\beta$. While $\alpha$ is something we control directly, $\beta$ depends on several factors, including the sample size, the variability in the data, and how large the true effect is.
+### The significance level
 
+The **significance level**, written $\alpha$, is the probability of a Type I error when $H_0$ is true. *We choose it.* The most common choice is $\alpha=0.05$. Other common choices are 0.01 and 0.10.
 
-### Power of a test
+If we use $\alpha=0.05$, then when $H_0$ is true, we will reject it by mistake about 5% of the time.
 
-Closely related to Type II error is the concept of **power**:
+This is the same $\alpha$ as in Chapter 9. A 95% confidence interval misses the parameter 5% of the time, and a test with $\alpha = 0.05$ gives a false alarm 5% of the time (when $H_0$ is true).
+
+### Power
+
+The probability of a Type II error is written $\beta$. We usually talk about its opposite. The **power** of a test is the probability that it rejects $H_0$ when $H_0$ is false:
+
 $$
-\text{Power} = 1 - \beta.
+\text{power} = 1-\beta
 $$
 
-Power is the probability that the test **correctly rejects $H_0$ when the alternative is true**. In other words, it measures how good the test is at detecting real effects.
+Power is the probability of finding an effect that is really there. We want it to be high. Many researchers aim for at least 80%.
 
-A **high-power test** is desirable because it is more likely to identify meaningful differences or changes when they exist.
+Unlike $\alpha$, we can't simply choose the power. It depends on *how false* $H_0$ is. If your friend is right 99% of the time, a short experiment will probably show it. If they are right 55% of the time, it probably won't.
 
+::: {.example title="Example 10.5: The power of the cola test"}
 
-### The trade-off between errors
+Suppose we decide to reject $H_0$ if your friend gets 9 or 10 right. For a guesser, that happens with a probability of 0.011, so $\alpha \approx 0.011$. That is a very strict test.
 
-A key idea in hypothesis testing is that there is a **trade-off** between Type I and Type II errors.
+Now suppose that your friend really does have some ability, and is right 80% of the time. The probability of getting 9 or 10 right is
 
-* Reducing $\alpha$ (being more cautious about false positives) makes it **harder to reject $H_0$**, which increases the chance of a Type II error.
-* Increasing $\alpha$ makes it **easier to reject $H_0$**, which reduces $\beta$ but increases the risk of false positives.
+$$
+P(X \ge 9) = \binom{10}{9}(0.8)^9(0.2) + (0.8)^{10} \approx 0.268 + 0.107 = 0.376
+$$
 
-> You cannot minimize both errors simultaneously without increasing the sample size.
+The power is only about 38%. There is a 62% chance that we will tell your friend that they haven't shown anything, even though their claim is true!
 
+With 20 cups, we could reject $H_0$ for 15 or more right. Then $\alpha \approx 0.021$, and the power is about 80%.
 
+:::
 
-### How to reduce errors
+### Seeing both errors at once
 
-While we cannot eliminate errors entirely, we can reduce them through good study design:
+::: {.example title="Example 10.6: A faster headache medicine"}
 
-* **Increase sample size ($n$):** Larger samples reduce variability and improve the ability to detect real effects (increase power).
-* **Use precise measurements:** Reducing noise in the data makes differences easier to detect.
-* **Choose a meaningful alternative hypothesis:** Clearly defining what effect matters improves test sensitivity.
-* **Control variability:** Better experimental control leads to more reliable conclusions.
+A headache medicine takes an average of 30 minutes to work. A company has a new version, and it plans to test $H_0:\mu = 30$ against $H_a: \mu < 30$ with 25 patients and $\alpha=0.05$. The standard deviation is about 8 minutes, so the standard error is $8/\sqrt{25}=1.6$.
 
+It turns out that the company will reject $H_0$ if the sample mean is less than about 27.3 minutes. (We will see how to do the calculation in the next section.)
 
+What if the new medicine really takes 26 minutes, on average?
 
-### The Legal Analogy
+```{r}
+#| echo: false
+#| label: fig-10_power
+#| fig-cap: Sampling distributions of the mean time if the null hypothesis is true (top) and if the true mean is 26 minutes (bottom). We reject the null hypothesis to the left of the dashed line.
+#| fig-height: 4.4
+lv <- c("If the mean is 30 (null hypothesis is true)", "If the mean is 26 (null hypothesis is false)")
+pw <- bind_rows(tibble(panel = lv[1], x = seq(20, 36, 0.02), y = dnorm(x, 30, 1.6)),
+                tibble(panel = lv[2], x = seq(20, 36, 0.02), y = dnorm(x, 26, 1.6))) |>
+  mutate(panel = factor(panel, levels = lv))
+cut <- 30 - 1.711 * 1.6
+tx <- tibble(panel = factor(lv[c(1, 2, 2)], levels = lv), x = c(25.6, 25.3, 30.3), y = c(0.05, 0.09, 0.07),
+             l = c("Type I error", "Power", "Type II error"))
+ggplot(pw, aes(x, y)) +
+  geom_area(data = filter(pw, x <= cut, panel == lv[1]), fill = orange) +
+  geom_area(data = filter(pw, x <= cut, panel == lv[2]), fill = light) +
+  geom_area(data = filter(pw, x >= cut, panel == lv[2]), fill = "gray70") +
+  geom_line(linewidth = 0.8) +
+  geom_vline(xintercept = cut, linetype = "dashed", color = "red") +
+  geom_text(data = tx, aes(label = l), size = 4) +
+  facet_wrap(~ panel, ncol = 1) +
+  scale_x_continuous(breaks = seq(20, 36, 2)) +
+  labs(x = "Sample mean (minutes)", y = NULL) +
+  theme(panel.grid = element_blank(), axis.text.y = element_blank(), axis.line.x = element_line())
+```
 
-As stated in @sec-10_01, you can think of hypothesis testing through a legal analogy:
+In the top graph of @fig-10_power, nothing has changed and the mean is still 30. The orange area is 0.05, the probability of a false alarm. In the bottom graph, the medicine works. The blue area is the power, about 0.78. The gray area is the probability of a Type II error, about 0.22.
 
-* The **null hypothesis** ($H_0$) corresponds to the assumption that the defendant is **innocent**.
-* The **alternative hypothesis** ($H_a$) corresponds to the claim that the defendant is **guilty**.
+:::
 
-A trial begins by assuming innocence, just as a hypothesis test begins by assuming $H_0$ is true. The goal is to examine the evidence (the data) and decide whether there is enough support to reject that assumption.
+Imagine moving the dashed line to the left. The orange area gets smaller, and the gray area gets larger. If we move it to the right, the opposite happens. For a fixed sample size, **making one error less likely makes the other one more likely**.
 
+### What makes a test more powerful?
 
-#### Type I error (false conviction)
+For the headache medicine, let's change one thing at a time. The first row is the plan as it stands.
 
-A **Type I error** occurs when we reject $H_0$ even though it is true. In the legal setting, this corresponds to:
+| Patients | True mean | $\alpha$ | Power |
+| :---: | :---: | :---: | :---: |
+| 25 | 26 | 0.05 | 78% |
+| **50** | 26 | 0.05 | 97% |
+| **10** | 26 | 0.05 | 43% |
+| 25 | **24** | 0.05 | 98% |
+| 25 | **28** | 0.05 | 33% |
+| 25 | 26 | **0.10** | 88% |
+| 25 | 26 | **0.01** | 51% |
 
-> **Convicting an innocent person.**
+* **A larger sample** gives more power. This is the only way to reduce both kinds of error at the same time.
+* **A larger effect** is easier to find. We don't control this one.
+* **A larger $\alpha$** gives more power, at the price of more false alarms.
+* **Less variability** gives more power. Careful measurement and good design, such as blocking and matched pairs (@sec-02_03), can do as much as adding subjects.
 
-This is considered a very serious error, which is why the legal system is designed to make convictions difficult without strong evidence. Similarly, in statistics, we control the probability of this error using the significance level $\alpha$.
+```{r}
+#| echo: false
+#| label: fig-10_powern
+#| fig-cap: Power of the headache study for different sample sizes and true means. The dashed line is 80%.
+#| fig-height: 3.4
+expand_grid(n = 4:100, m = c(24, 26, 28)) |>
+  mutate(p = map2_dbl(n, m, \(n, m) power.t.test(n, 30 - m, 8, sig.level = 0.05, type = "one.sample", alternative = "one.sided")$power),
+         m = fct_inorder(paste("True mean", m))) |>
+  ggplot(aes(n, p, color = m)) +
+  geom_hline(yintercept = 0.8, linetype = "dashed", color = "gray40") +
+  geom_line(linewidth = 1) +
+  scale_color_manual(values = c("#1b9e77", blue, orange)) +
+  scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
+  labs(x = "Number of patients", y = "Power", color = NULL) +
+  theme(panel.grid.minor = element_blank())
+```
 
-If $\alpha = 0.05$, we are allowing a 5% chance of rejecting the null hypothesis when it is actually true-in other words, a 5% chance of a “wrongful conviction” in the long run.
+In @fig-10_powern, an improvement of 6 minutes is easy to find. An improvement of 2 minutes is hard to find. It takes about 100 patients to get to 80% power. Researchers use graphs like this one to choose a sample size *before* they collect any data.
 
+### Which error is worse?
 
-#### Type II error (failing to convict the guilty)
+It depends on the situation, and that should guide our choice of $\alpha$.
 
-A **Type II error** occurs when we fail to reject $H_0$ even though it is false. In the legal analogy, this corresponds to:
+If a false alarm would be very costly, use a small $\alpha$, such as 0.01. In a criminal trial, we would rather let some guilty people go than convict an innocent one.
 
-> **Failing to convict a guilty person.**
+If a miss would be worse, a larger $\alpha$ may make sense. When a doctor screens for a dangerous disease, a false alarm means another test, and a miss could mean a death.
 
-Here, the evidence was not strong enough to overturn the presumption of innocence, even though the defendant was in fact guilty. This is also undesirable, but in many systems (both legal and statistical), it is considered less severe than convicting an innocent person.
+### Things to watch out for
 
+#### $\alpha$ isn't the probability that you are wrong
 
+It is the probability of rejecting $H_0$ *if it is true*. It doesn't tell us how many of our rejections are mistakes. That depends on how many of the hypotheses we test are really true. If a lab tests 100 ideas, and only 10 of them are right, then with $\alpha=0.05$ and 80% power it will find about 8 of the real effects, along with $0.05(90) = 4.5$ false alarms. More than a third of its "discoveries" would be wrong.
 
-#### Power (correct conviction)
+#### Failing to reject with low power
 
-The **power** of a test is the probability that we correctly reject $H_0$ when it is false. In the legal analogy, this is:
+If a study has 30% power and finds nothing, we have learned very little. It would probably have found nothing even if the effect were real. When you read that a study "found no effect," check the sample size.
 
-> **Correctly convicting a guilty person.**
+#### $\alpha$ and $\beta$ don't add up to 1
 
-A high-power test means that when the defendant is truly guilty (when the alternative is true), the evidence is likely to be strong enough to lead to conviction.
+They are calculated under different conditions. One supposes that $H_0$ is true, and the other supposes that it is false.
 
+#### An error isn't a blunder
 
-#### Putting it all together
+A Type I or Type II error can happen when everything was done perfectly. It is bad luck in the sampling. Errors that come from bad data or bad design are a separate problem, and $\alpha$ doesn't cover them.
 
-The legal analogy highlights the balance inherent in hypothesis testing:
+### Working in JMP
 
-* We start by **presuming innocence** ($H_0$ is true).
-* We require **strong evidence** to reject that presumption.
-* We try to **avoid convicting the innocent** (control Type I error).
-* At the same time, we want to **detect guilt when it exists** (achieve high power).
+* Choose **DOE → Sample Size Explorers → Power**, and then **Power for One Sample Mean**. Enter $\alpha$, the standard deviation, the difference that you want to find, and the sample size. JMP shows the power, and you can drag the lines to see what changes it.
 
-However, just like in the legal system, we cannot eliminate all errors. If we make it extremely difficult to convict (very small $\alpha$), we reduce wrongful convictions but increase the chance that guilty individuals go free (higher $\beta$). If we make conviction easier, we increase power but also risk more Type I errors.
+* Check whether the *Test Type* is one-sided or two-sided before you compare your answer with the ones in this section.
 
-This analogy emphasizes that hypothesis testing is fundamentally about **weighing evidence under uncertainty** and managing the risk of different types of mistakes.
+### Recap
 
-
-### Summary table
-
-| Truth about $H_0$ | Decision      | Result                      |
-| ----------------- | ------------- | --------------------------- |
-| $H_0$ true        | Reject        | Type I error ($\alpha$)     |
-| $H_0$ true        | Do not reject | Correct                     |
-| $H_0$ false       | Reject        | Correct (power = $1-\beta$) |
-| $H_0$ false       | Do not reject | Type II error ($\beta$)     |
-
-
-### Big picture
-
-Hypothesis testing is not about certainty-it is about *managing risk*. By choosing $\alpha$ and designing studies carefully, we control how often we make errors and how sensitive our tests are to real effects. Understanding Type I and Type II errors helps us interpret results responsibly and make better decisions based on data.
-
-
-### Examples and intuitive consequences
-
-- **Medical trial.**  Suppose we test a new vaccine.  A Type I error would mean approving an ineffective vaccine, potentially exposing people to harm without benefit.  A Type II error would mean dismissing a vaccine that actually works, delaying protection.
-- **Business quality control.**  In monitoring the mean fill weight of coffee packages, a Type I error might lead us to shut down a production line that is actually meeting specifications (costly downtime), whereas a Type II error might allow underfilled packages to reach customers (leading to complaints and regulatory problems).
-- **Biology experiment.**  When testing whether a gene is differentially expressed, a Type I error corresponds to claiming the gene is regulated when it is not (leading to wasted follow-up experiments), and a Type II error misses a truly regulated gene.
-
-
-#### Recap
-
-| **Keyword/Concept** | **Definition** |
-|--------------------|---------------|
-| **Type I error** | Rejecting the null hypothesis when it is actually true; a false positive.  Its probability is the significance level $\alpha$. |
-| **Type II error** | Failing to reject the null hypothesis when the alternative is true; a false negative.  Its probability is denoted $\beta$. |
-| **Significance level ($\alpha$)** | The probability of committing a Type I error.  It is chosen by the researcher before data are collected (common values are 0.05 or 0.01). |
-| **Power ($1-\beta$)** | The probability of correctly rejecting the null hypothesis when the alternative is true.  Power increases with sample size, effect size, and higher significance level. |
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Type I error** | Rejecting $H_0$ when it is true. A false alarm. |
+| **Type II error** | Failing to reject $H_0$ when it is false. A miss. |
+| **Significance level ($\alpha$)** | The probability of a Type I error when $H_0$ is true. We choose it before we collect the data. |
+| **$\beta$** | The probability of a Type II error. |
+| **Power** | The probability of rejecting $H_0$ when it is false, $1-\beta$. It goes up with the sample size, the size of the effect, and $\alpha$. |
 
 ### Check your understanding
 
-:::{.callout-note collapse=false title="Problems"}
+::: {.callout-note collapse="false" title="Problems"}
 
-1. In a courtroom analogy, a Type I error corresponds to convicting an innocent defendant, and a Type II error corresponds to letting a guilty defendant go free.  Explain why society might choose a very small $\alpha$ (e.g., 0.01) in this context.
-2. A quality control engineer tests whether the mean diameter of machine-produced screws equals 5 mm.  Describe what a Type I error and a Type II error mean in this setting.  Which error would be more serious for the company?
+1. In a courtroom, a Type I error is convicting an innocent person, and a Type II error is letting a guilty person go free. Explain why society might choose a very small $\alpha$ (such as 0.01) here.
+
+2. An engineer tests whether the mean diameter of the screws made by a machine is 5 mm. Describe a Type I error and a Type II error in this setting. Which would be more serious for the company?
+
+3. A smoke detector "tests" the null hypothesis that there is no fire. Describe the two types of error. Which one are smoke detectors designed to avoid?
+
+4. A test has a power of 0.85 when the true mean is 12.
+
+    a) What is the probability of a Type II error?
+    b) Would the power be higher or lower if the true mean were farther from the null value?
+
+5. A researcher rejects $H_0$. Which type of error could they have made? What if they fail to reject $H_0$?
+
+6. What happens to the power of a test if you
+
+    a) change $\alpha$ from 0.05 to 0.01?
+    b) double the sample size?
+    c) use a more precise measuring device?
+
+7. For the cola test with 10 cups, suppose we decide to reject $H_0$ for 8 or more correct. Find $\alpha$, and find the power if your friend is right 80% of the time. Compare them with the rule of 9 or more.
+
+8. A study of 12 patients finds "no significant difference" between two treatments, and a news report says that the treatments work equally well. What is the problem?
+
 :::
 
-
 ::: {.callout-tip collapse="true" title="Solutions"}
-1. In criminal justice we usually prefer to err on the side of not convicting an innocent person.  A Type I error (convicting the innocent) is considered worse than a Type II error (acquitting the guilty).  Choosing a very small $\alpha$ makes false convictions rare, though it increases the chance that some guilty people go free.
 
-2. A Type I error means concluding that the mean diameter differs from 5 mm when it actually equals 5 mm.  This might lead to unnecessary machine adjustments or wasted product.  A Type II error means concluding that the mean is 5 mm when it is not; defective screws may reach customers.  Depending on regulatory requirements, the latter error could be more costly, so the engineer may accept a slightly higher $\alpha$ to reduce $\beta$.
+1. Most people think that convicting an innocent person is much worse than letting a guilty one go. A very small $\alpha$ makes false convictions rare. The cost is that more guilty people will go free.
+
+2. A Type I error is concluding that the mean isn't 5 mm when it is. The company would adjust a machine that was fine. A Type II error is failing to notice that the mean isn't 5 mm. Bad screws would reach customers. The second is probably more serious, so the engineer might use a larger $\alpha$ or a larger sample.
+
+3. A Type I error is an alarm with no fire. A Type II error is a fire with no alarm. Detectors are designed to avoid the second one, which is why they sometimes go off when you make toast.
+
+4. (a) $1 - 0.85 = 0.15$. (b) Higher. A larger effect is easier to find.
+
+5. If they reject $H_0$, the only possible error is a Type I error. If they fail to reject it, the only possible error is a Type II error.
+
+6. (a) It goes down. (b) It goes up. (c) It goes up, because the data vary less.
+
+7. $\alpha = P(X \ge 8) \approx 0.055$ with $p=0.5$. The power is $P(X\ge 8)$ with $p=0.8$, about 0.678. Compared with the rule of 9 or more, the false alarm rate goes from 0.011 to 0.055, and the power goes from 0.376 to 0.678.
+
+8. With only 12 patients, the power is probably low. The study could easily miss a real difference. Failing to find a difference doesn't show that there isn't one.
 
 :::
 
@@ -342,223 +473,654 @@ Hypothesis testing is not about certainty-it is about *managing risk*. By choosi
 
 > "A common misconception is that an effect exists only if it is statistically significant and that it does not exist if it is not." – Jonas Ranstam
 
+In the cola test, we found the probability that a guesser would do as well as your friend did, or better. It was 0.011. That number is a p-value. In this section we do the same for a mean, and we look closely at what a p-value does and doesn't tell us.
 
-Once the hypotheses are set, we quantify the evidence against the null hypothesis using a **test statistic**.  The test statistic measures how far the sample data (in the form of sample statistics) are from the hypothesized value assuming $H_0$ is true (e.g., the difference between the sample mean and the hypothesized mean, standardized by variability). 
+### Test statistics
 
-From this statistic we compute a **p-value**, which is the probability of obtaining a result at least as extreme as the one observed given the null hypothesis is true.  The smaller the p-value, the stronger the evidence against $H_0$.
-
-### Interpreting the p-value
-
-Suppose we test $H_0:\mu=0$ versus $H_a:\mu>0$ and obtain a p-value of 0.03.  This p-value means that if the true mean were zero, there is a 3% chance of obtaining a sample mean as large (or larger) than what we observed.  Because such data are unlikely under $H_0$, we consider rejecting $H_0$.  Importantly, a p-value is *not* the probability that the null is true; it is conditional on $H_0$ being true.  Small p-values provide evidence against $H_0$, but they do not measure the size or importance of an effect.
-
-To make a decision, we compare the p-value to the **significance level** $\alpha$.  If the p-value is less than $\alpha$, we reject $H_0$; otherwise we fail to reject it.  Common significance levels are 0.05, 0.01, and 0.10.  The choice should reflect the consequences of Type I and Type II errors in the context of the problem.
-
-### Example: computing a p-value
-
-Imagine a pharmaceutical company claims its headache medication provides immediate relief.  Historically the mean time to relief is 30 minutes.  In a sample of 25 patients using the new formulation, the sample mean time is 26 minutes with a standard deviation of 8 minutes.  We want to test
+We need a way to measure how far the data are from what $H_0$ says. A **test statistic** does this. Most of them have the same form as a z-score:
 
 $$
-H_0:\mu = 30\quad\text{versus}\quad H_a:\mu < 30
+\text{test statistic} = \frac{\text{estimate} - \text{null value}}{\text{standard error}}
 $$
 
-at $\alpha=0.05$.  The null hypothesis asserts no improvement; the alternative suggests the new drug works faster.  A one-sample t-test provides the test statistic and p-value.  The JMP output below shows the results.
+It tells us how many standard errors our estimate is from the null value. For a mean, the null value is written $\mu_0$, and the test statistic is
 
-![](images/pvalue1.png)
+$$
+t = \frac{\bar x - \mu_0}{s/\sqrt n}
+$$
 
+If $H_0$ is true, and the conditions for a $t$ interval are met (@sec-09_03), this has a $t$ distribution with $n-1$ degrees of freedom. A value near 0 is just what we would expect if $H_0$ is true. A value like $-5$ would be very strange.
 
-The resulting p-value  will be compared to 0.05.  If it is less than 0.05, we conclude that the data provide significant evidence that the new drug shortens the time to relief.  Otherwise we fail to reject $H_0$.  For this example, the p-value is 0.0098. Thus we reject $H_0$ and conclude that there is enough evidence to conclude the mean time to relief is less than 30 minutes.
+### The p-value
 
-### Practical vs. statistical significance
+The **p-value** is the probability, *if $H_0$ is true*, of getting a test statistic at least as extreme as the one we got.
 
-Statistical significance tells us whether the data provide enough evidence to reject a null hypothesis.  **Practical significance**, sometimes called clinical or substantive significance, asks whether the size of the effect is large enough to matter in the real world.  
+"Extreme" means far from the null value in the direction of $H_a$. If $H_a$ has $<$, it is the area to the left of the test statistic. If $H_a$ has $>$, it is the area to the right. We will look at $\ne$ in the next section.
 
-A p-value alone cannot answer this second question.  In particular, large samples can produce very small p-values for effects that are trivial in practice, while small samples may yield non-significant p-values despite substantial differences.  To assess practical significance you need subject-matter expertise and, often, a pre-defined *smallest effect size of interest*. 
+**A small p-value is evidence against $H_0$.** It says that data like ours would be unusual if $H_0$ were true.
 
-For example, if an educational program needs to improve test scores by at least 5 points to justify its cost, a statistically significant 3-point increase would not be practically significant.  Similarly, in medicine a reduction of 2 mmHg in blood pressure might achieve a tiny p-value when measured in thousands of patients, but clinicians may deem it too small to change practice.
+To make a decision, we compare the p-value with $\alpha$.
 
-One way to gauge the magnitude and precision of an effect is to report  its **confidence interval**.  A confidence interval provides a range of plausible values for the population effect size.  Because it incorporates sampling variability, a CI tells us not only whether an effect exists but also how large it might be.  When the entire interval lies above (or below) the threshold for practical importance, we can be more confident that the effect is both statistically and practically meaningful.  If the interval straddles this threshold, the study’s estimate is imprecise: the true effect may or may not be large enough to matter.  In contrast, if the CI includes zero, the data are compatible with no effect at all, and we should not claim practical significance.
+* If the p-value is less than $\alpha$, we reject $H_0$. The result is called **statistically significant**.
+* Otherwise, we fail to reject $H_0$.
 
-To illustrate, consider two studies evaluating the same training program.  Both report a mean improvement of 9 points in test scores and both are statistically significant.  Study A has a 95% confidence interval from 3 to 15 points.  Since 3 points is below the 5-point threshold, we cannot rule out the possibility that the true effect is too small to be meaningful.  
+If we always follow this rule, then we will reject a true null hypothesis with a probability of $\alpha$.
 
-Study B has a 95% confidence interval from 7 to 11 points.  Because the entire interval exceeds 5 points, we conclude that the improvement is both statistically and practically significant.  
+::: {.example title="Example 10.7: Did the new medicine work faster?"}
 
-Confidence intervals focus attention on effect sizes and their uncertainty rather than just whether the p-value crosses a cutoff.
+The company tests its new headache medicine on 25 patients. The mean time to relief is 26 minutes, with a standard deviation of 8 minutes. The old version takes 30 minutes on average. Is the new one faster? Use $\alpha=0.05$.
 
-#### Recap
+*Hypotheses.* Let $\mu$ be the mean time for all patients who take the new version.
 
-| **Keyword/Concept** | **Definition** |
-|--------------------|---------------|
-| **Test statistic** | A numerical summary of the sample that measures how far the data deviate from what is expected under the null hypothesis. |
-| **p-value** | The probability, under the null hypothesis, of obtaining a test statistic as extreme or more extreme than the one observed. |
-| **Significance level ($\alpha$)** | A threshold chosen before the test that determines when to reject $H_0$.  If p-value < $\alpha$, we reject $H_0$.  Common levels are 0.05, 0.01, and 0.10. |
-| **Statistical vs. practical significance** | Statistical significance refers to small p-values; practical significance refers to whether the effect size is large enough to matter in context. |
+$$
+H_0:\mu = 30\qquad\qquad H_a:\mu < 30
+$$
+
+*Test statistic.*
+
+$$
+t = \frac{26-30}{8/\sqrt{25}} = \frac{-4}{1.6} = -2.5
+$$
+
+The sample mean is 2.5 standard errors below 30.
+
+*p-value.* We need the area to the left of $-2.5$ under the $t$ distribution with 24 degrees of freedom.
+
+```{r}
+#| echo: false
+#| label: fig-10_pval
+#| fig-cap: The p-value for the headache example is the area to the left of -2.5 under the t distribution with 24 degrees of freedom.
+#| fig-height: 2.9
+cv <- tibble(t = seq(-4, 4, 0.01), y = dt(t, 24))
+ggplot(cv, aes(t, y)) +
+  geom_area(data = filter(cv, t <= -2.5), fill = orange) +
+  geom_line(linewidth = 0.8) +
+  geom_vline(xintercept = -2.5, linetype = "dashed", color = "red") +
+  annotate("text", x = -3.2, y = 0.05, label = "0.0098", size = 4.4) +
+  scale_x_continuous(breaks = c(-4, -2.5, 0, 2, 4)) +
+  labs(x = "t", y = NULL) +
+  theme(panel.grid = element_blank(), axis.text.y = element_blank(), axis.line.x = element_line())
+```
+
+JMP does all of this for us.
+
+![](images/pvalue1.png){fig-alt="JMP Hypothesis Test on Mean applet with a t-score of -2.5 and a p-value of 0.0098."}
+
+*Decision.* The p-value is 0.0098, which is less than 0.05. We reject $H_0$. There is strong evidence that the mean time to relief with the new medicine is less than 30 minutes.
+
+:::
+
+What does the 0.0098 mean? *If the new medicine were no faster than the old one, only about 1% of samples of 25 patients would have a mean this low or lower.* It is possible that we got one of those samples. But it is easier to believe that the medicine is faster.
+
+### What a p-value isn't
+
+The p-value may be the most misunderstood number in statistics. Here are some statements that you will hear about the headache study. **All of them are wrong.**
+
+* *"There is a 1% chance that $H_0$ is true."* The p-value is calculated by *assuming* that $H_0$ is true. It can't also be the probability that it is true. This is the same mistake as confusing $P(A \mid B)$ with $P(B \mid A)$ (@sec-05_02).
+* *"There is a 99% chance that the medicine works."* This is the same mistake again.
+* *"There is a 1% chance that the results are due to chance."* This is also the same mistake in different words.
+* *"The p-value is tiny, so the medicine is a lot faster."* The p-value doesn't measure the size of an effect.
+
+If you had to choose between a remarkable claim and a 1-in-100 coincidence, you might still pick the coincidence. If a friend gets 9 out of 10 when naming *colas*, you will probably believe them. If they get 9 out of 10 when predicting *coin flips*, you will probably think that they were lucky. The p-value is 0.011 both times.
+
+### There is nothing magic about 0.05
+
+Suppose two studies have p-values of 0.049 and 0.051. With $\alpha=0.05$, the first is "significant" and the second isn't. But the evidence is almost exactly the same.
+
+A p-value is a scale and not a switch. As it gets smaller, the evidence against $H_0$ gets stronger. So don't just report "significant" or "not significant." Give the p-value, and let the reader see how strong the evidence is.
+
+### Statistical and practical significance
+
+"Significant" is an unfortunate word. In everyday English it means *important*. In statistics it only means that the result is hard to explain by chance.
+
+**Practical significance** is about whether the effect is large enough to care about. The p-value can't tell us that. We need to know something about the subject.
+
+::: {.example title="Example 10.8: A tiny effect and a big one"}
+
+*A study of 4,000 patients* finds that a new diet lowers systolic blood pressure by an average of 0.4 mmHg, with a standard deviation of 10. The test statistic for $H_0:\mu=0$ is
+
+$$
+t = \frac{0.4}{10/\sqrt{4000}} \approx 2.53
+$$
+
+and the one-tailed p-value is about 0.006. That is strong evidence that the diet does *something*. But a change of 0.4 mmHg is too small for any doctor to care about.
+
+*A study of 8 patients* finds that another diet lowers blood pressure by an average of 6 mmHg, with the same standard deviation. Now $t \approx 1.70$, and the p-value is about 0.067. This isn't significant at $\alpha = 0.05$. But a drop of 6 mmHg would be worth having, and it deserves a larger study.
+
+:::
+
+With a large enough sample, almost any difference will be statistically significant, no matter how small. With a small enough sample, almost nothing will be.
+
+The best protection is to report a **confidence interval** along with the test. It shows how large the effect might be.
+
+::: {.example title="Example 10.9: Two studies of a training program"}
+
+A training program has to raise test scores by at least 5 points to be worth its cost. Two studies both find an average improvement of 9 points, and both are statistically significant.
+
+```{r}
+#| echo: false
+#| label: fig-10_ab
+#| fig-cap: Confidence intervals (95%) from two studies of a training program. The dashed line is the improvement needed to pay for the program.
+#| fig-height: 2.2
+tibble(s = factor(c("Study A", "Study B"), levels = c("Study B", "Study A")), lo = c(3, 7), hi = c(15, 11)) |>
+  ggplot(aes(y = s)) +
+  geom_segment(aes(x = lo, xend = hi, yend = s), color = blue, linewidth = 2) +
+  geom_point(aes(x = 9), color = orange, size = 3) +
+  geom_vline(xintercept = 0) +
+  geom_vline(xintercept = 5, linetype = "dashed", color = "red") +
+  scale_x_continuous(breaks = c(0, 3, 5, 7, 9, 11, 15), limits = c(-1, 16)) +
+  labs(x = "Mean improvement (points)", y = NULL) +
+  theme(panel.grid.minor = element_blank())
+```
+
+In Study A, the interval is 3 to 15 points. We can be confident that the program helps, since 0 isn't in the interval. But the improvement could be as small as 3 points, which isn't enough.
+
+In Study B, the interval is 7 to 11 points. All of the plausible values are above 5. The improvement is both statistically and practically significant.
+
+:::
+
+### What do p-values look like when $H_0$ is true?
+
+We simulated 10,000 studies like the one of the headache medicine. In the left graph of @fig-10_unif, the medicine doesn't work. In the right graph, the true mean is 26 minutes.
+
+```{r}
+#| echo: false
+#| label: fig-10_unif
+#| fig-cap: P-values from 10,000 simulated studies with 25 patients when the null hypothesis is true (left) and when the true mean is 26 minutes (right). The orange bars are below 0.05.
+#| fig-height: 3.2
+#| fig-width: 7.5
+set.seed(1010)
+lv <- c("Null hypothesis is true", "True mean is 26")
+pv <- \(m) {
+  x <- matrix(rnorm(250000, m, 8), ncol = 25)
+  pt((rowMeans(x) - 30) / (apply(x, 1, sd) / 5), 24)
+}
+sim <- bind_rows(tibble(panel = lv[1], p = pv(30)), tibble(panel = lv[2], p = pv(26))) |>
+  mutate(panel = factor(panel, levels = lv))
+ggplot(sim, aes(p, fill = p < 0.05)) +
+  geom_histogram(breaks = seq(0, 1, 0.05), color = "white", linewidth = 0.2, show.legend = FALSE) +
+  scale_fill_manual(values = c(blue, orange)) +
+  facet_wrap(~ panel, scales = "free_y") +
+  labs(x = "P-value", y = "Number of studies") +
+  theme(panel.grid.minor = element_blank())
+```
+
+When $H_0$ is true, *every p-value is equally likely*. A p-value of 0.03 is as common as one of 0.83. About 5% of them are below 0.05, and those are the false alarms. When $H_0$ is false, small p-values are much more common.
+
+### Things to watch out for
+
+#### Testing many things
+
+If you test 20 true null hypotheses with $\alpha=0.05$, you should expect about one false alarm. The probability of *at least* one is $1 - 0.95^{20} \approx 0.64$ (if the tests are independent). So if a study looks at 20 different foods and finds that one of them is "linked" to cancer, don't change your diet yet. In @sec-11_03 we will see one way to deal with this.
+
+#### Peeking
+
+Suppose that you check your p-value after every 10 subjects, and you stop as soon as it is below 0.05. If you plan for up to 100 subjects, you will check 10 times. Each look is another chance for a false alarm. In a simulation, this raised the false alarm rate from 5% to about 20%. Choose the sample size first, and do the test once.
+
+#### Reporting only what worked
+
+Trying many analyses and reporting the one with a small p-value is called *p-hacking*. The reader sees one test and doesn't know about the other 19.
+
+#### "p = 0"
+
+Software sometimes shows a p-value as 0.0000 or <.0001. It isn't exactly 0. It is just too small to show. Write "p < 0.0001."
+
+#### A p-value can't fix bad data
+
+It only deals with random variation. If the study is biased, the p-value will be wrong too.
+
+### Working in JMP
+
+* If you have the mean, the standard deviation, and the sample size, use the *Hypothesis Test on Mean* calculator in the **Student** menu, as in the picture above. Choose *t-test*, choose the alternative, and fill in the boxes.
+
+* If you have the raw data, choose **Analyze → Distribution**. Click the red triangle next to the name of the variable, choose **Test Mean**, and enter the null value.
+
+* From raw data, JMP gives three p-values. *Prob > |t|* is for $H_a: \mu \ne \mu_0$, *Prob > t* is for $H_a: \mu > \mu_0$, and *Prob < t* is for $H_a:\mu < \mu_0$. Use the one that matches your alternative hypothesis.
+
+### Recap
+
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Test statistic** | A number that measures how far the data are from what $H_0$ says, usually in standard errors. |
+| **Test statistic for a mean** | $t = \dfrac{\bar x - \mu_0}{s/\sqrt n}$, with $df = n-1$ |
+| **p-value** | The probability, if $H_0$ is true, of a test statistic at least as extreme as the one we got. |
+| **Statistically significant** | Having a p-value less than $\alpha$. |
+| **Practical significance** | Whether an effect is large enough to be important in real life. |
 
 ### Check your understanding
 
-:::{.callout-note collapse="false" title="Problems"}
+::: {.callout-note collapse="false" title="Problems"}
 
-1. A study compares the mean yield of two corn varieties.  The p-value from a test is 0.08 at $\alpha=0.05$.  What conclusion would you draw?  Could the difference still be important in practice?
-2. Describe in words what a p-value of 0.001 means in the context of testing whether the average commute time is greater than 20 minutes.
+1. A study compares the mean yields of two varieties of corn. The p-value is 0.08, and $\alpha=0.05$. What do you conclude? Could the difference still be important in practice?
+
+2. A test of whether the average commute is more than 20 minutes gives a p-value of 0.001. Explain in words what this means.
+
 3. Explain why a p-value is not the probability that the null hypothesis is true.
+
+4. A sample of 36 has a mean of 52 and a standard deviation of 12. Find the test statistic for $H_0: \mu = 50$. How many standard errors is the sample mean from 50?
+
+5. Two researchers test the same hypotheses. One gets a p-value of 0.20, and the other gets 0.002. Which has stronger evidence against $H_0$? Can you tell which found a larger effect?
+
+6. A company tests 40 new ads against its old one, using $\alpha = 0.05$ for each. Two of them are significantly better. How impressed should the company be?
+
+7. A 95% confidence interval for the mean weight lost on a diet is 0.2 to 0.9 pounds after a year. Is the result statistically significant? Is it practically significant?
+
+8. A researcher has a p-value of 0.07 with 30 subjects. They add 10 more subjects, and it is now 0.04. They report "p = 0.04, n = 40." What is wrong with this?
+
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
-1. Because 0.08 > 0.05, we fail to reject the null hypothesis at the 5 % level.  The data do not provide strong evidence of a difference in mean yield.  However, the observed difference might still be practically important—for example, if one variety yields 10% more—but the study may lack power.  Researchers could collect more data or consider the cost/benefit of switching varieties.
 
-2. A p-value of 0.001 means that if the true mean commute time were 20 minutes (the null), we would see an average as large (or larger) as the one observed only about 0.1% of the time.  Such an extreme result is very unlikely under $H_0$, so we have strong evidence that the average commute exceeds 20 minutes.
+1. Since 0.08 is more than 0.05, we fail to reject $H_0$. The data don't give strong enough evidence of a difference in mean yield. The difference could still be important. The study may have had low power, and a confidence interval would show how large the difference might be.
 
-3. The p-value is computed assuming $H_0$ is true; it measures the compatibility of the data with that assumption.  It does not give the probability that $H_0$ itself is true because hypotheses are statements about fixed parameters, not random events.  
+2. If the true mean commute were 20 minutes, only about 0.1% of samples would have a mean as large as the one in this study, or larger. That is strong evidence that the mean is more than 20 minutes.
+
+3. The p-value is calculated by assuming that $H_0$ is true. It tells us how unusual the data are under that assumption. It says nothing about how likely the assumption was in the first place.
+
+4. $t = (52-50)/(12/\sqrt{36}) = 2/2 = 1$. The sample mean is 1 standard error above 50, which isn't unusual at all.
+
+5. The one with 0.002 has stronger evidence against $H_0$. We can't tell which effect is larger. The smaller p-value could come from a larger sample.
+
+6. Not very. If none of the ads were better, we would still expect about $40(0.05) = 2$ false alarms. The company should test those two again with new data.
+
+7. It is statistically significant, because 0 isn't in the interval. But losing less than a pound in a year probably isn't important to anyone.
+
+8. This is peeking. The researcher would have stopped if the first p-value had been small, so there were two chances for a false alarm. The true Type I error rate is higher than 0.05. The sample size should have been chosen in advance.
+
 :::
 
 ## One-Tailed and Two-Tailed Tests {#sec-10_04}
 
 > "As Confucius might have said, if the difference isn’t different enough to make a difference, what’s the difference?" – V. Chew
 
+The headache study had one question: is the new medicine *faster*? Only a low sample mean could be evidence for that. In other studies, a result in *either* direction would be interesting. The alternative hypothesis tells us which kind of test we have, and that changes how we find the p-value.
 
-When you write the alternative hypothesis you must decide whether it specifies a direction.  If $H_a$ asserts that a parameter is greater than or less than the null value, the test is **one-tailed** (or one-sided).  If $H_a$ simply asserts that the parameter is not equal to the null value, the test is **two-tailed** (or two-sided).  This decision affects both the p-value and the interpretation of results.
+### One tail or two
 
-### One-tailed tests
+In a **one-tailed test**, the alternative has a direction, $H_a: \mu > \mu_0$ or $H_a: \mu < \mu_0$. The p-value is the area in one tail.
 
-A one-tailed test asks whether a parameter is significantly higher *or* lower than the null value.  For example, a company might test whether a new marketing campaign *increases* average sales.  The hypotheses are $H_0:\mu=\mu_0$ versus $H_a:\mu>\mu_0$.  Only values of the test statistic in one direction count as evidence against $H_0$. 
+In a **two-tailed test**, the alternative is $H_a: \mu \ne \mu_0$. A test statistic far from 0 in either direction is evidence against $H_0$. So "at least as extreme" includes both tails. Since the $t$ distribution is symmetric, we find the area in one tail and double it.
 
-Because we focus on a single tail of the distribution, the p-value for a given statistic is half that of a two-tailed test for the same data.  However, one-tailed tests ignore large deviations in the opposite direction, so you should only use them when increases (or decreases) in the other direction are irrelevant or impossible.  You must decide this *before* looking at the data.
+::: {.example title="Example 10.10: Cartons of orange juice"}
 
-### Two-tailed tests
+A carton of orange juice is supposed to hold 250 mL. In a random sample of 40 cartons, the mean is 248.5 mL, and the standard deviation is 4 mL.
 
-A two-tailed test asks whether a parameter is *different* from the null value, regardless of direction.  For example, researchers might test whether a new fertilizer yields a different average plant height, without specifying whether it is higher or lower.  The hypotheses are $H_0:\mu=\mu_0$ versus $H_a:\mu\neq\mu_0$.  
+$$
+t = \frac{248.5-250}{4/\sqrt{40}} = \frac{-1.5}{0.6325} \approx -2.37
+$$
 
-Evidence on both sides of the sampling distribution counts against $H_0$.  Because the tails share the significance level, the p-value is roughly twice that of a one-tailed test for the same statistic.
+There are 39 degrees of freedom. The test statistic is the same whatever the alternative is, but the p-value isn't.
 
-### Example: comparing one- and two-tailed p-values
+```{r}
+#| echo: false
+#| label: fig-10_tails
+#| fig-cap: The p-value for t = -2.37 with 39 degrees of freedom and three different alternative hypotheses.
+#| fig-height: 3
+#| fig-width: 8.2
+lv <- c("Less than 250: 0.0114", "More than 250: 0.9886", "Not equal to 250: 0.0227")
+cv <- expand_grid(panel = factor(lv, levels = lv), t = seq(-4, 4, 0.01)) |> mutate(y = dt(t, 39))
+tt <- -2.3717
+ggplot(cv, aes(t, y)) +
+  geom_area(data = filter(cv, panel != lv[2], t <= tt), fill = orange) +
+  geom_area(data = filter(cv, panel == lv[2], t >= tt), fill = orange) +
+  geom_area(data = filter(cv, panel == lv[3], t >= -tt), fill = orange) +
+  geom_line(linewidth = 0.7) +
+  geom_vline(xintercept = tt, linetype = "dashed", color = "red") +
+  facet_wrap(~ panel) +
+  scale_x_continuous(breaks = c(-2.37, 0, 2.37)) +
+  labs(x = "t", y = NULL) +
+  theme(panel.grid = element_blank(), axis.text.y = element_blank(), axis.line.x = element_line())
+```
 
-Suppose a manufacturer packages orange juice with a nominal volume of 250 mL.  In a sample of 40 cartons, the mean volume is 248.5 mL with a standard deviation of 4 mL.  We test whether the mean volume is less than 250 mL (one-tailed) and whether it differs from 250 mL (two-tailed).
+*A customer* only cares whether the cartons are underfilled. The alternative is $H_a:\mu < 250$, and the p-value is 0.0114.
 
-![](images/pvalue3.png)
+*The factory* wants to know whether its machine is off in either direction. The alternative is $H_a: \mu \ne 250$, and the p-value is $2(0.0114) \approx 0.0227$.
 
+![](images/pvalue3.png){fig-alt="Two JMP Hypothesis Test on Mean applets for the orange juice data. The one-tailed p-value is 0.0114 and the two-tailed p-value is 0.0227."}
 
+With $\alpha=0.05$, both of them reject $H_0$. With $\alpha = 0.02$, the customer would reject it and the factory wouldn't.
 
-Because the sample mean is lower than 250 mL, the one-tailed p-value is smaller than the two-tailed p-value.  If the sample mean had been above 250 mL, the one-tailed p-value would be large (close to 1) because the deviation in the “wrong” direction provides no evidence for $H_a$.  Always choose the alternative before analyzing data; otherwise you risk biasing your results.
+:::
 
-### Choosing between one- and two-tailed tests
+Look at the middle graph in @fig-10_tails. If someone had tested whether the cartons are *overfilled*, the p-value would be almost 1. The sample mean is below 250, so it is no evidence at all that the true mean is above it.
 
-* Use a **two-tailed test** when you care about differences in either direction or when you want a more conservative test (it requires more evidence to reject $H_0$).  Many scientific studies default to two-tailed alternatives to avoid the risk of missing an effect in the unexpected direction.
-* Use a **one-tailed test** only when values in the opposite direction are irrelevant, impossible, or would not change your conclusion.  For instance, if a regulatory standard specifies that a contaminant must not exceed 50 ppm, you may test $H_0:\mu=50$ versus $H_a:\mu>50$.
+So be careful with the shortcut "a one-tailed p-value is half of the two-tailed one." It is true only if the data fall on the side that $H_a$ predicted. If they fall on the other side, the one-tailed p-value is 1 minus that half.
 
-#### Recap
+### How to choose
 
-| **Keyword/Concept** | **Definition** |
-|--------------------|---------------|
-| **One-tailed test** | A hypothesis test with a directional alternative (greater than or less than).  Evidence is evaluated in one tail of the sampling distribution. |
-| **Two-tailed test** | A test with a non-directional alternative (not equal).  Evidence in both tails counts against the null hypothesis.  The p-value is roughly twice the one-tailed p-value for the same statistic. |
-| **Directional vs. non-directional** | Directional alternatives specify “greater than” or “less than”; non-directional alternatives specify “not equal.”  Choosing the direction must occur before seeing the data. |
+**Use a two-tailed test unless you have a good reason not to.** It is the usual choice in most fields. If you aren't sure which one to use, use this one.
+
+Use a one-tailed test only if a result in the other direction would be treated *exactly the same* as no effect at all. For example, a contaminant isn't allowed to be above 50 parts per million. An inspector tests $H_0: \mu=50$ against $H_a:\mu>50$. If the level is far below 50, the inspector does the same thing as if it were exactly 50, which is nothing.
+
+A drug company may *hope* that its drug lowers cholesterol. But if the drug *raised* cholesterol, everyone would want to know. That is a good argument for two tails, even when the researchers have a direction in mind.
+
+::: {.example title="Example 10.11: The temptation"}
+
+A researcher measures the noise from a machine 20 times. The null value is 90 decibels, and the plan is a two-tailed test. The mean is 91.2, and the standard deviation is 3.
+
+$$
+t = \frac{91.2-90}{3/\sqrt{20}} \approx 1.79
+$$
+
+The two-tailed p-value is 0.090. That isn't significant at 0.05. Then the researcher notices that a one-tailed test would give 0.045, and thinks, "Well, I really only care whether it is too loud."
+
+This is cheating. If the mean had been 88.8, the researcher would have done the same thing in the other direction. A person who always picks the tail after seeing the data is using *both* tails, with 0.05 in each. The real probability of a false alarm is 0.10.
+
+:::
+
+The choice of one or two tails has to be made before you see the data. If you read a one-tailed test and there isn't a clear reason for it, double the p-value and see whether you still believe the conclusion.
+
+### Tests and confidence intervals
+
+There is a close connection between two-tailed tests and confidence intervals. *A two-tailed test with $\alpha=0.05$ rejects $H_0: \mu = \mu_0$ exactly when $\mu_0$ is outside of the 95% confidence interval.*
+
+This makes sense. The confidence interval is the list of plausible values. If the null value isn't on the list, we reject it.
+
+::: {.example title="Example 10.12: Orange juice again"}
+
+For the 40 cartons, the critical value is $t_{0.025} = 2.023$. The 95% confidence interval for the mean is
+
+$$
+248.5 \pm 2.023(0.6325) \approx 248.5 \pm 1.28
+$$
+
+or 247.2 to 249.8 mL. The value 250 isn't in the interval, so a two-tailed test with $\alpha=0.05$ rejects $H_0:\mu=250$. This agrees with the p-value of 0.0227.
+
+The interval also answers a question that the test doesn't. The cartons are short by somewhere between 0.2 and 2.8 mL. That is about 1% at most, so nobody is likely to notice.
+
+:::
+
+In general, a two-tailed test with significance level $\alpha$ goes with a $(1-\alpha)100\%$ confidence interval. The match isn't the same for a one-tailed test. A one-tailed test with $\alpha=0.05$ goes with a *90%* interval, which has 5% in each tail. For proportions, the match is close but not perfect, because the test and the interval use slightly different standard errors. We will see this in Chapter 11.
+
+### Things to watch out for
+
+#### Doubling the wrong thing
+
+Double the *p-value* for a two-tailed test. Don't double the test statistic, and don't double $\alpha$.
+
+#### Doubling the software's answer
+
+If JMP says *Prob > |t|*, it has already used both tails. Don't double it again.
+
+#### A two-tailed test can still point in a direction
+
+If a two-tailed test rejects $H_0$, you may say which direction the data went. For the orange juice, it is fine to conclude that the mean is less than 250 mL.
+
+#### Not every test has two tails to choose from
+
+Some test statistics can't be negative. For the chi-square tests in Chapter 11 and the F test in Chapter 13, only large values count as evidence against $H_0$, so those tests always use the right tail.
+
+### Working in JMP
+
+* In the *Hypothesis Test on Mean* calculator, the alternative is on the left side of the window. Check it every time.
+
+* From raw data, **Test Mean** in the *Distribution* report gives all three p-values. Two of the three are wrong for your problem, so decide which one you need *before* you look.
+
+* For the confidence interval, use the *CI for Mean from Summary Statistics* calculator in the **Student** menu, or read it from the *Summary Statistics* table.
+
+### Recap
+
+| **Keyword** | **Definition** |
+| --- | --- |
+| **One-tailed test** | A test with $H_a$ containing $>$ or $<$. The p-value is the area in one tail. |
+| **Two-tailed test** | A test with $H_a$ containing $\ne$. The p-value is the area in both tails. |
+| **Test and interval** | A two-tailed test at level $\alpha$ rejects $H_0$ when the null value is outside of the $(1-\alpha)100\%$ confidence interval. |
 
 ### Check your understanding
 
-:::{.callout-note collapse="false" title="Problems"}
+::: {.callout-note collapse="false" title="Problems"}
 
-1. A dietician wants to know if a new dietary program changes average blood glucose levels compared to the current standard.  Write the null and alternative hypotheses and state whether the test should be one- or two-tailed.
-2. A safety inspector measures the decibel level of a machine that is regulated not to exceed 90 dB.  Should the test of $H_0:\mu=90$ be one- or two-tailed?  Explain why.
-3. If a one-tailed t-test yields a p-value of 0.04, what would be the p-value of the corresponding two-tailed test (approximately) for the same data?  Why is it different?
+1. A dietitian wants to know whether a new diet *changes* average blood glucose compared with the current standard, $\mu_0$. Write the hypotheses, and say whether the test is one-tailed or two-tailed.
+
+2. A machine isn't allowed to be louder than 90 dB. Should an inspector's test of $H_0:\mu=90$ be one-tailed or two-tailed? Explain.
+
+3. A one-tailed test gives a p-value of 0.04. What would the p-value be for a two-tailed test with the same data? Why is it different?
+
+4. A test statistic is $t=1.5$, and the area to its right is 0.07. Find the p-value for each alternative.
+
+    a) $H_a:\mu > \mu_0$
+    b) $H_a:\mu < \mu_0$
+    c) $H_a:\mu \ne \mu_0$
+
+5. A 95% confidence interval for a mean is (12.4, 15.8). With $\alpha=0.05$ and a two-tailed test, would you reject
+
+    a) $H_0:\mu = 12$?
+    b) $H_0:\mu = 15$?
+    c) $H_0:\mu = 16$?
+
+6. For the interval in Problem 5, a friend wants to test $H_0: \mu=12$ with $\alpha = 0.01$. Can you tell what the decision would be?
+
+7. A teacher tries a new method and tests whether scores went *up*. In fact, they went down by a lot. The one-tailed p-value is 0.98. What should the teacher conclude? What does this say about the choice of test?
+
+8. A two-tailed test has a p-value of 0.03. Which is right: "the mean is different from 100," or "the mean is greater than 100"? The sample mean is 104.
+
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
-1. Let $\mu$ be the mean blood glucose level under the new program.  To detect any change (increase or decrease) the hypotheses are $H_0:\mu = \mu_0$ versus $H_a:\mu \neq \mu_0$.  This is a two-tailed test because both higher and lower glucose levels matter.  If the dietician is only concerned about decreases (for example, reducing high glucose levels), a one-tailed test could be used, but the decision must be made before looking at the data.
 
-2. Because the regulation is about exceeding a maximum, the relevant test is $H_0:\mu = 90$ versus $H_a:\mu > 90$.  This is a one-tailed alternative: we care only about the machine being too loud.  If the measured average is below 90 dB, we will not shut down the machine even if it is lower than 90 by a large margin.
+1. $H_0:\mu = \mu_0$ and $H_a:\mu \neq \mu_0$. The test is two-tailed, because a change in either direction would be of interest.
 
-3. For symmetric distributions, the two-tailed p-value is approximately twice the one-tailed p-value.  If the one-tailed p-value is 0.04, then the two-tailed p-value is about 0.08.  The two-tailed test divides the total significance level between the two tails, making it harder to reject $H_0$ for a given statistic.
+2. One-tailed, with $H_a:\mu > 90$. The inspector only takes action if the machine is too loud. A machine that is much quieter than 90 dB is treated the same as one that is exactly at the limit.
+
+3. About 0.08. A two-tailed test counts results that are as extreme in the other direction too, so the area is doubled. (We are assuming that the data went in the direction of the one-tailed alternative. They must have, since the p-value is small.)
+
+4. (a) 0.07. (b) $1 - 0.07 = 0.93$. (c) $2(0.07) = 0.14$.
+
+5. (a) Yes. 12 is outside of the interval. (b) No. 15 is inside. (c) Yes. 16 is outside.
+
+6. Not from this interval. A test with $\alpha=0.01$ goes with a 99% confidence interval, which is wider. It might include 12.
+
+7. The teacher fails to reject $H_0$. There is no evidence that scores went up. But the test has no way of saying that scores went *down*, which is surely something that the teacher would want to know. A two-tailed test would have been a better choice.
+
+8. Both are fine. The test shows that the mean is different from 100, and the sample shows which direction it went.
+
 :::
 
 ## The Steps of Hypothesis Testing {#sec-10_05}
 
 > "My philosophy is basically this, and this is something that I live by, and I always have, and I always will: Don't ever, for any reason, do anything, to anyone, for any reason, ever, no matter what, no matter where, or who, or who you are with, or where you are going, or where you've been, ever, for any reason whatsoever." – Michael Scott
 
+We now have all of the pieces. In this section we put them in order and work through some complete examples. The tests in later chapters use different test statistics, but the steps are always the same.
 
-Conducting a hypothesis test involves a systematic sequence of decisions.  There are four main steps: state the hypotheses, formulate an analysis plan, analyze the data, and interpret the results.  Here we break down those steps and illustrate them in practice.
+### The four steps
 
-### Step 1: State the hypotheses
+**Step 1: State the hypotheses.** Say what the parameter is, in words. Write $H_0$ and $H_a$, and decide whether the test is one-tailed or two-tailed.
 
-Identify the population parameter of interest and formulate the null and alternative hypotheses.  Specify whether the alternative is one-sided or two-sided.  The hypotheses should reflect the research question.
+**Step 2: Make a plan.** Choose $\alpha$. Choose the test, and check its conditions. For a mean, we need a random sample, independent observations, and either a normal population or a large sample.
 
-### Step 2: Formulate the analysis plan
+**Step 3: Analyze the data.** Find the test statistic and the p-value.
 
-Choose the significance level $\alpha$ (the probability of a Type I error) and select an appropriate test statistic.  The statistic depends on the type of data and the assumptions you can make.  Also decide whether your test will be one-tailed or two-tailed and check conditions (such as normality or independence).
+**Step 4: Conclude.** Compare the p-value with $\alpha$, and make a decision. Then say what it means *in the context of the problem*, and give a confidence interval if you can.
 
-### Step 3: Analyze the data
+Steps 1 and 2 should be done before you see the data. In practice, you can't check for outliers until you have the data, but the hypotheses and $\alpha$ shouldn't change.
 
-Compute the test statistic from your sample and determine the p-value.  Modern software (including JMP, R, or Excel) readily calculates p-values.  Underlying calculations often involve standardizing the statistic by the standard error and referring to a distribution (t, normal, chi-square, etc.).
+::: {.example title="Example 10.13: Waiting in the emergency room"}
 
-### Step 4: Interpret the results in context
+A hospital says that the average wait in its emergency room is 30 minutes. A patient group thinks that it is longer. They take a random sample of 40 patients and find a mean wait of 35 minutes, with a standard deviation of 12 minutes.
 
-Compare the p-value to the chosen significance level.  If $p < \alpha$, reject the null hypothesis; otherwise fail to reject it.  Then translate this conclusion back to the practical context of the problem.  Remember to discuss both statistical and practical significance and consider potential errors.  Summarize what the result means for stakeholders.
-
-### Example: testing patient wait times
-
-Suppose administrators of a hospital claim that the average wait time in the emergency department is 30 minutes.  A patient advocacy group believes the true mean is longer.  They collect a random sample of 40 patients and find an average wait time of 35 minutes with a standard deviation of 12 minutes.  We will test
+*Step 1.* Let $\mu$ be the mean wait for all patients.
 
 $$
-H_0:\mu = 30 \quad\text{versus}\quad H_a:\mu > 30
+H_0:\mu = 30 \qquad\qquad H_a:\mu > 30
 $$
 
-at $\alpha=0.05$.  Here’s how we carry out the test in JMP:
+*Step 2.* We use $\alpha=0.05$ and a $t$ test for a mean. The patients are a random sample. Waiting times are usually skewed to the right, but $n=40$ is large enough unless there are extreme outliers.
 
-![](images/pvalue2.png)
+*Step 3.* The test statistic is
 
+$$
+t = \frac{35-30}{12/\sqrt{40}} = \frac{5}{1.897} \approx 2.64
+$$
 
+With 39 degrees of freedom, the area to the right of 2.64 is 0.006. Here is the result from JMP.
 
-The t-test computes a test statistic of approximately 2.6352 and a p-value of approximately 0.006.  Because the p-value is less than 0.05, we reject $H_0$ and conclude that the average wait time is significantly longer than 30 minutes.  From a practical standpoint, a five-minute difference (35 minutes instead of 30) may be important if it reflects overcrowding and patient frustration. We construct a 95% confidence interval as:
+![](images/pvalue2.png){fig-alt="JMP Hypothesis Test on Mean applet for the wait times. The t-score is 2.6352 and the p-value is 0.006."}
 
-![](images/ci1.png)
+*Step 4.* The p-value is less than 0.05, so we reject $H_0$. There is strong evidence that the mean wait is longer than 30 minutes. How much longer? JMP gives us a 95% confidence interval.
 
-Not only do we see that there is enough evidence to conclude the mean wait time is greater than 30 minutes, we can also be 95% confident that the true mean wait time is in the interval $(31.16, 38.83)$. Thus, we do not have enough evidence to say the mean wait time is greater than 35 minutes. 
+![](images/ci1.png){fig-alt="JMP confidence interval applet for the wait times. The interval is 31.1622 to 38.8378."}
 
+We are 95% confident that the mean wait is between 31.2 and 38.8 minutes. It may be only a minute or so longer than the hospital says, or it may be almost 9 minutes longer.
 
-### Putting it all together
+:::
 
-When you conduct hypothesis tests in practice, follow this template:
+::: {.example title="Example 10.14: Not enough evidence"}
 
-1. **State the hypotheses** in terms of the population parameter and decide if the alternative is one- or two-sided.
-2. **Choose the significance level** $\alpha$ and the appropriate test statistic, verifying assumptions.
-3. **Compute the test statistic and p-value** using software or formulas.
-4. **Draw a conclusion**: compare the p-value to $\alpha$, decide whether to reject $H_0$, and interpret the result in context.
+Customers think that bags of coffee labeled 500 g are too light. They weigh a random sample of 16 bags. The mean is 498.6 g, and the standard deviation is 4 g. A normal quantile plot of the weights looks fine.
 
-This structured approach ensures that your analysis is transparent and reproducible. 
+*Step 1.* Let $\mu$ be the mean weight of all of the bags. $H_0:\mu=500$ and $H_a:\mu<500$.
 
-#### Recap
+*Step 2.* We use $\alpha=0.05$ and a $t$ test. The sample is small, but the weights look roughly normal.
 
-| **Keyword/Concept** | **Definition** |
-|--------------------|---------------|
-| **Hypothesis test steps** | The sequence of state hypotheses, choose significance level and test statistic, analyze the data (compute test statistic and p-value), and interpret results. |
+*Step 3.*
 
+$$
+t = \frac{498.6-500}{4/\sqrt{16}} = \frac{-1.4}{1} = -1.4
+$$
+
+With 15 degrees of freedom, the area to the left of $-1.4$ is 0.091.
+
+*Step 4.* The p-value is more than 0.05, so we fail to reject $H_0$. These data don't give strong enough evidence that the bags are too light.
+
+:::
+
+It would be wrong to say that the customers have been shown to be mistaken. The 95% confidence interval for the mean is 496.5 to 500.7 g. The bags might be fine, or they might be 3 g short. If the customers still care, they should weigh more bags.
+
+::: {.example title="Example 10.15: One number changes the answer"}
+
+```{r}
+#| echo: false
+mpg <- c(21.4, 22.0, 22.3, 22.5, 22.7, 22.8, 23.0, 23.1, 23.3, 23.6, 23.9, 24.4)
+mpg_bad <- replace(mpg, 12, 34.4)
+```
+
+A car is advertised to get 24 miles per gallon. A magazine thinks that the true mean is lower, and tests 12 of the cars. The hypotheses are $H_0:\mu=24$ and $H_a:\mu<24$, with $\alpha=0.05$.
+
+The first analysis gives a mean of 23.75 and a standard deviation of 3.42. The test statistic is $-0.25$, and the p-value is 0.40. There is no evidence against the advertisement.
+
+Then somebody makes a graph.
+
+```{r}
+#| echo: false
+#| label: fig-10_mpg
+#| fig-cap: Miles per gallon for 12 cars, as first entered and after correcting a typing error. The dashed line is the advertised 24.
+#| fig-height: 2.5
+lv <- c("Corrected", "As entered")
+bind_rows(tibble(g = lv[2], x = mpg_bad), tibble(g = lv[1], x = mpg)) |>
+  mutate(g = factor(g, levels = lv)) |>
+  ggplot(aes(x, g)) +
+  geom_vline(xintercept = 24, linetype = "dashed", color = "red") +
+  geom_point(color = blue, size = 2.6, alpha = 0.7) +
+  scale_x_continuous(breaks = seq(20, 36, 2)) +
+  labs(x = "Miles per gallon", y = NULL) +
+  theme(panel.grid.minor = element_blank())
+```
+
+One value is 34.4. The magazine checks its notes, and it was really 24.4. With the correction, the mean is 22.92 and the standard deviation is only 0.83. Now $t = -4.52$, and the p-value is 0.0004. There is very strong evidence that the true mean is less than 24.
+
+:::
+
+The outlier in @fig-10_mpg did two things. It pulled the mean up toward 24, and it made the standard deviation four times as large. Both of them hid the effect. Outliers can create a significant result, and they can also hide one. **Always graph the data before you test.**
+
+### Writing the conclusion
+
+A good conclusion has the decision, the context, and the evidence. It doesn't claim more than the test shows. For the emergency room:
+
+*Good:* There is strong evidence that the mean wait in this emergency room is longer than 30 minutes ($t = 2.64$, $df = 39$, $p = 0.006$). We are 95% confident that the mean is between 31.2 and 38.8 minutes.
+
+Here are some that aren't as good.
+
+| Conclusion | What is wrong |
+| --- | --- |
+| "Reject $H_0$." | There is no context. Reject *what*? |
+| "This proves that the mean wait is more than 30 minutes." | A test never proves anything. It could be a Type I error. |
+| "Patients wait more than 30 minutes." | It is the *mean* that is more than 30. Many patients wait less. |
+| "The result was significant." | How large was the effect? What was the p-value? |
+
+And when we fail to reject, as with the coffee:
+
+| Conclusion | What is wrong |
+| --- | --- |
+| "We accept $H_0$." | Failing to reject isn't the same as accepting. |
+| "The mean weight is 500 g." | We don't know that. The interval includes many other values. |
+| "The bags are not too light." | They might be. We didn't find strong *evidence* that they are. |
+
+### Things to watch out for
+
+#### Skipping Step 2
+
+The software will give you a p-value for any data, even if the test makes no sense. It doesn't know whether the sample was random or whether the observations are independent.
+
+#### Testing when you have the whole population
+
+If you have data for every student in a school, you don't need a test to compare the average with last year's. You can just look. A test is for deciding whether a *sample* tells you something about a larger population.
+
+#### Testing a hypothesis that nobody believes
+
+Is the mean weight of a bag *exactly* 500.000 g? Surely not. With enough bags, we would reject $H_0$ for certain. It is often more useful to ask *how far* it is from 500, and that is a question for a confidence interval.
+
+#### Changing the plan
+
+If you change the hypotheses, $\alpha$, or the test because you didn't like the result, the p-value no longer means what it says.
+
+### Working in JMP
+
+* *Raw data:* Choose **Analyze → Distribution** and look at the histogram, the box plot, and the normal quantile plot. Then choose **Test Mean** from the red triangle menu. The same report has the confidence interval.
+
+* *Summary statistics:* Use the *Hypothesis Test on Mean* and *CI for Mean from Summary Statistics* calculators in the **Student** menu, as in the pictures above.
+
+* The *Reveal Decision* box in the calculator tells you whether to reject $H_0$. Make the decision yourself first, and use the box to check.
+
+### Recap
+
+| **Step** | **What to do** |
+| --- | --- |
+| **1. State the hypotheses** | Define the parameter, write $H_0$ and $H_a$, and choose one or two tails. |
+| **2. Make a plan** | Choose $\alpha$ and the test, and check the conditions. |
+| **3. Analyze the data** | Graph the data. Find the test statistic and the p-value. |
+| **4. Conclude** | Compare the p-value with $\alpha$, and explain the result in context, with a confidence interval if possible. |
 
 ### Check your understanding
 
-:::{.callout-note collapse="false" title="Problems"}
+::: {.callout-note collapse="false" title="Problems"}
 
-1. Outline the four steps of hypothesis testing in your own words and explain why each step is important.
-2. A company advertises that the average life of its lightbulbs is 2,000 hours.  You take a sample of 50 bulbs and find a mean life of 1930 hours with a standard deviation of 250 hours.  At $\alpha=0.05$, test whether the mean life is less than advertised.  Write out the steps and provide the conclusion.
-3. In Step 2 you must choose the significance level.  What factors should you consider when deciding between $\alpha=0.05$ and $\alpha=0.01$?
+1. Outline the four steps of hypothesis testing in your own words, and explain why each step is needed.
+
+2. A company advertises that its light bulbs last an average of 2,000 hours. In a random sample of 50 bulbs, the mean life is 1,930 hours, with a standard deviation of 250 hours. With $\alpha=0.05$, test whether the mean life is less than advertised. Write out all of the steps.
+
+3. What should you think about when you choose between $\alpha=0.05$ and $\alpha=0.01$?
+
+4. In @sec-09_03, 15 students slept a mean of 7.01 hours, with a standard deviation of 1.03 hours. Test whether the mean for all students is different from 8 hours. Use $\alpha=0.05$. (With 14 degrees of freedom, the area to the left of $-3.72$ is 0.0011.)
+
+5. Rewrite each conclusion so that it is correct.
+
+    a) "Since $p=0.32$, we have proved that the new fertilizer has no effect."
+    b) "Since $p = 0.01$, there is a 99% chance that the new fertilizer works."
+
+6. For the light bulbs in Problem 2, would the decision change if the test were two-tailed? What does the 95% confidence interval, 1,859 to 2,001 hours, tell you?
+
+7. A researcher takes a sample of 25, finds $p=0.60$, and concludes that the two methods of teaching reading are equally good. A second researcher finds a 95% confidence interval of $-12$ to 8 points for the difference with the same data. What does the interval show that the first conclusion misses?
+
+8. A manager has the sales figures for all 12 months of last year and all 12 months of this year. This year's total is higher. The manager asks you to test whether sales went up. What do you say?
 
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
-1. **Step 1:** State $H_0$ and $H_a$ clearly in terms of the population parameter.  This ensures the test addresses the research question.  **Step 2:** Choose $\alpha$ and the test statistic appropriate for your data, and verify assumptions.  This controls the probability of Type I errors and ensures validity.  **Step 3:** Compute the statistic and p-value using your sample.  This translates data into evidence.  **Step 4:** Compare the p-value to $\alpha$ and interpret the result in context, considering both statistical and practical significance.  Communicating the conclusion completes the analysis.
 
-2. Let $\mu$ be the mean life of the bulbs.  **Step 1:** $H_0:\mu = 2000$ versus $H_a:\mu < 2000$ (one-tailed).  **Step 2:** Choose $\alpha=0.05$ and a one-sample t-test (population sd unknown).  **Step 3:** Compute the test statistic and p-value:
+1. *Step 1* states the hypotheses, so that the test answers the right question. *Step 2* chooses $\alpha$ and a test and checks its conditions. This controls the Type I error rate and makes sure that the p-value can be trusted. *Step 3* finds the test statistic and p-value, which measure the evidence. *Step 4* turns the numbers into a decision and explains it in context.
 
-   ```{r}
-   #| echo: false
-   set.seed(2025)
-   n <- 50
-   sample_mean <- 1930
-   sample_sd <- 250
-   mu0 <- 2000
-   x <- rnorm(n, mean = sample_mean, sd = sample_sd)
-   result <- t.test(x, mu = mu0, alternative = "less")
-   result$statistic
-   result$p.value
-   ```
-   Suppose the p-value is around 0.03 (the actual value depends on random simulation).  **Step 4:** Since p < 0.05, we reject $H_0$ and conclude that the average bulb life is significantly less than 2 000 hours.  The company may need to revise its claim or improve manufacturing.
+2. *Step 1.* Let $\mu$ be the mean life of all of the bulbs. $H_0:\mu = 2000$ and $H_a:\mu < 2000$. *Step 2.* We use $\alpha=0.05$ and a $t$ test. The sample is random, and $n=50$ is large. *Step 3.* The test statistic is $t = (1930-2000)/(250/\sqrt{50}) = -70/35.36 \approx -1.98$. With 49 degrees of freedom, the p-value is 0.027. *Step 4.* Since $0.027 < 0.05$, we reject $H_0$. There is good evidence that the mean life of the bulbs is less than the advertised 2,000 hours.
 
-3. The choice of $\alpha$ reflects how serious a Type I error would be.  A smaller $\alpha$ (e.g., 0.01) reduces the chance of falsely claiming a discovery but increases the chance of missing a real effect (Type II error).  Consider the consequences: in a medical trial for a life-saving drug, you may tolerate a higher $\alpha$ to avoid missing an effective treatment; in a court case, you might choose a very small $\alpha$ to minimize false convictions.  Practical and ethical considerations should guide the decision.
+3. Think about which error would be worse. If a false alarm would be very costly, use 0.01. If missing a real effect would be worse, use 0.05 or even 0.10. A smaller $\alpha$ also means less power, unless the sample is larger.
+
+4. *Step 1.* Let $\mu$ be the mean for all students at the college. $H_0:\mu=8$ and $H_a:\mu\ne8$. *Step 2.* We use $\alpha=0.05$ and a $t$ test. The sample is random, and the normal quantile plot was close to a line. *Step 3.* $t = (7.01-8)/(1.03/\sqrt{15}) \approx -3.72$. The p-value is $2(0.0011) \approx 0.002$. *Step 4.* We reject $H_0$. There is strong evidence that the mean isn't 8 hours. The 95% confidence interval was 6.4 to 7.6 hours, so students sleep less than 8 hours on average.
+
+5. (a) "Since $p=0.32$, we don't have good evidence that the new fertilizer has an effect." (b) "If the new fertilizer had no effect, we would see results like these only 1% of the time. This is strong evidence that it has an effect."
+
+6. Yes. The two-tailed p-value is $2(0.0267) \approx 0.053$, which is just above 0.05, so we would fail to reject $H_0$. This agrees with the interval, which barely includes 2,000. The evidence is the same in both cases. It is moderate, and it is close to the line.
+
+7. The interval shows that the difference could be as large as 12 points in one direction or 8 in the other. The study was too small to say that the methods are equally good. It could easily have missed an important difference.
+
+8. If the question is whether *last year's sales* were lower than *this year's*, no test is needed. The manager has all of the data, and the answer is yes. (A test might make sense if the manager wants to know whether the change is more than the usual ups and downs from year to year, but two years of data can't say much about that.)
+
 :::

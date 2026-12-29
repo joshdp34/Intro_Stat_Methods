@@ -1,852 +1,1301 @@
 # Discrete Probability Distributions
 
+```{r}
+#| echo: false
+library(tidyverse)
+theme_set(theme_minimal() + theme(panel.spacing.x = unit(1.4, "lines")))
+
+blue <- "#2c7fb8"
+orange <- "#d95f0e"
+```
+
 ## Random Variables {#sec-06_01}
 
 > "There are some statistics that I'd like to share with you now, and they are numbers." - Perd Hapley (*Parks and Recreation*)
 
-
-With proper methods of gathering data, the values that a variable takes should arise from some **random phenomenon**. Even if the process is carefully controlled, chance still plays a role: different samples, repeated experiments, or repeated measurements rarely produce exactly the same result. Statistics exists precisely because of this randomness.
-
-At first glance, the outcomes of random phenomena may seem naturally numerical. But this raises an interesting question:
-
-*Are outcomes themselves really numbers?*
-
-In reality, numbers are often just **abstractions**—labels we assign to describe and measure aspects of the world.
-
-Consider **weight**. Weight is a physical force resulting from the interaction between mass and gravity. The force itself is not inherently a number; it is a physical property. We assign numbers—such as pounds or kilograms—to represent this property so that we can compare, analyze, and communicate it.
-
-The same idea appears in many settings. Numerical values do not exist independently of measurement; rather, they are tools we use to represent outcomes.
-
+In the last chapter, events were described in words: "the student likes coffee," "the test is positive." But most of the questions we ask in statistics are about numbers. How *many* patients had a side effect? How *much* did the customer spend? In this chapter we put numbers and probability together.
 
 ### Turning outcomes into numbers
 
-Think about rolling a six-sided die. Physically, the outcome is not really the number 1 or 6—it is a particular face landing upward.
+Flip a coin three times. There are eight possible outcomes:
+
+$$
+S=\{HHH, HHT, HTH, HTT, THH, THT, TTH, TTT\}
+$$
+
+Suppose that all we care about is the number of heads. Then we can replace each outcome with a number. HHH becomes 3, HHT becomes 2, TTT becomes 0, and so on. This rule is an example of a random variable.
+
+A **random variable** is a rule that assigns a number to each outcome of a random experiment. (In mathematical terms, it is a function from the sample space to the real numbers.)
+
+```{r}
+#| echo: false
+#| label: fig-06_map
+#| fig-cap: The random variable "number of heads" sends each of the eight outcomes to a number.
+#| fig-height: 3.8
+mp <- tibble(o = c("HHH", "HHT", "HTH", "THH", "HTT", "THT", "TTH", "TTT"),
+             y = 8:1, x = c(3, 2, 2, 2, 1, 1, 1, 0)) |>
+  mutate(yv = 1.5 + 2 * x)
+ggplot(mp) +
+  geom_segment(aes(0.12, y, xend = 0.9, yend = yv, color = factor(x)),
+               arrow = arrow(length = unit(0.08, "inches"), type = "closed")) +
+  geom_text(aes(0, y, label = o), size = 4.5) +
+  geom_label(data = distinct(mp, x, yv), aes(1, yv, label = x, fill = factor(x)),
+             color = "white", size = 5.5) +
+  annotate("text", x = c(0, 1), y = 9, label = c("Outcome", "Number of heads"), size = 4.2) +
+  scale_color_manual(values = c("gray50", blue, "#7570b3", orange)) +
+  scale_fill_manual(values = c("gray50", blue, "#7570b3", orange)) +
+  scale_x_continuous(limits = c(-0.2, 1.25)) +
+  scale_y_continuous(limits = c(0.7, 9.2)) +
+  theme_void() +
+  theme(legend.position = "none")
+```
+
+@fig-06_map shows two things about random variables. Every outcome gets exactly one number. But several outcomes can get the *same* number: HHT, HTH, and THH all become 2.
+
+The same experiment can have many random variables. For three flips, we could also use the number of tails, or the length of the longest run of heads, or the amount you win if you are paid \$5 for each head. Which one we use depends on what we want to know.
+
+Even a die works this way. What really happens is that a cube comes to rest with one of its faces up.
 
 ::: {style="text-align: center;"}
 ![](images/sidesofdie.jpg){width="4in"}
 :::
 
-By convention, we assign the labels
+The numbers 1 to 6 are labels that somebody chose to put on the faces. They are so familiar that we forget there is a rule at all. The same is true of measurements. The force that you feel when you lift a backpack isn't a number, but we use a rule (the pounds on a scale) to turn it into one.
+
+### Notation
+
+We use a capital letter, such as $X$, for the random variable itself. We use the matching lowercase letter, $x$, for a particular value that it might take. So
 
 $$
-\{1,2,3,4,5,6\}
+P(X = x)
 $$
 
-to these outcomes. We have created a *rule* that maps each physical outcome to a number.
+is read "the probability that the random variable $X$ is equal to the value $x$." For three flips, $P(X=2)$ is the probability of getting exactly two heads. Three of the eight outcomes have two heads, so $P(X=2) = 3/8$.
 
-Mathematically, this rule is a *function* whose:
+### Before and after
 
-* **domain** is the sample space (all possible outcomes of the experiment), and
-* **range** is a subset of the real numbers.
+Before the experiment, we don't know what value $X$ will have. We only know what the possible values are, and maybe how likely each one is. After the experiment, we have one number. It is called the **observed value** (or a *realization*) of the random variable.
 
-This function is called a **random variable**.
+::: {.example title="Example 6.1: Side effects"}
 
-
-### A conceptual view of random variables
-
-Another way to think about it is this:
-
-When we talk about chance, we need a language that converts unpredictable events into something we can analyze mathematically. A random variable provides that language. It takes the messy details of “what happened” and translates them into a numerical value.
-
-Importantly, the random variable is *not the outcome itself*; it is the rule that assigns numbers to outcomes.
-
-For example, the outcome of tossing three coins might be (HHT), (TTT), or (HTH). A random variable could assign a number to each outcome, such as the number of heads observed.
-
-Thus multiple different outcomes can produce the same numerical value.
-
-
-### Types of random variables
-
-Random variables come in two broad types:
-
-* A **discrete random variable** has a countable set of possible values. These often arise from counting: number of successes, number of arrivals, number of defects, and so on.
-* A **continuous random variable** can take any value within an interval, such as height, temperature, or blood pressure. Continuous variables will be studied in more detail later; for now, our focus is primarily on discrete random variables.
-
-
-### Random variables describe processes, not data
-
-A key idea is that a random variable describes the *process that could generate data*, not the data themselves. Before an experiment is conducted, the value of the random variable is unknown and may take many possible values.
-
-Once the experiment occurs, we observe a *realization* (or observed value) of that random variable.
-
-
-### Examples
-
-:::{.example title="Example 6.1: Example from Medicine"}
-
-Suppose a clinic screens 20 patients for a rare side effect of a new drug. Let
+A clinic will give a new drug to 20 patients and watch for a certain side effect. Let
 
 $$
-X = \text{number of patients who experience the side effect}.
+X = \text{number of patients who have the side effect}
 $$
 
-Before screening begins, $X$ could be any value from 0 to 20. Each possible value corresponds to many different combinations of patient outcomes. After the screening is complete, we observe one specific value (say $x=3$). This observed value is one realization of the random variable.[^1]
+Before the drug is given, $X$ could be any whole number from 0 to 20. Afterward, we have one observed value, say $x=3$.
 
-[^1]: Note that we use a uppercase letter to denote the random variable itself. We use a lowercase letter when denoting a realization of that random variable. 
-
-Another clinic running the same experiment might observe a different value because the process contains randomness.
+Another clinic could run exactly the same study and observe $x = 1$ or $x=5$. The random variable is the same for both, but the observed values are different, because the process is random.
 
 :::
 
+::: {.example title="Example 6.2: Resistant plants"}
 
-:::{.example title="Example 6.2: Example from Biology"}
-
-In a genetics lab, 10 plants are grown from seeds, each of which may carry a mutation that confers resistance to a fungus. Let
+A lab grows 10 plants from seeds. Each seed may carry a mutation that protects it from a fungus. Let
 
 $$
-Y = \text{number of resistant plants}.
+Y=\text{number of resistant plants}
 $$
 
-The possible values of $Y$ are 0 through 10. Even without running the experiment repeatedly, probability allows us to model how likely each value is, based on the underlying mutation rate.
+The possible values of $Y$ are 0, 1, 2, …, 10. If we know how common the mutation is, we can work out how likely each of these is without growing a single plant. We will do this in @sec-binomial.
 
 :::
 
-### Why random variables matter
+This is the difference between a random variable and data. The random variable describes the *process*. The data are what the process gave us this time.
 
-In both examples, the random variable converts a complex outcome—many individual successes or failures—into a *single numerical summary*. That number changes from trial to trial, but its behavior follows predictable probabilistic rules.
+### Discrete and continuous random variables
 
-This abstraction is powerful. By representing outcomes numerically, we can:
+There are two main types of random variables. They match the two types of quantitative variables in @sec-01_03.
 
-* describe variability mathematically,
-* calculate probabilities,
-* build models of uncertainty, and
-* make predictions about future observations.
+* A **discrete** random variable has possible values that we can list. Usually it is a count: the number of children in a family, or the number of typos on a page.
+* A **continuous** random variable can take any value in an interval. Usually it is a measurement: height, temperature, or the time until a light bulb burns out.
 
-In short, random variables are the bridge between real-world randomness and the mathematics of probability. They allow us to move from observing chance events to analyzing and understanding them quantitatively.
+The list for a discrete random variable doesn't have to end. Suppose you flip a coin until you get heads, and $X$ is the number of flips. Then $X$ could be 1, 2, 3, or any other whole number. There is no largest value, but we can still list them in order.
 
+The values don't have to be whole numbers, either. A shoe size can be 8, 8.5, or 9, but not 8.27. That is discrete.
+
+::: {.example title="Example 6.3: Discrete or continuous?"}
+
+| Random variable | Type | Reason |
+| --- | --- | --- |
+| Number of emails you get tomorrow | Discrete | It is a count: 0, 1, 2, … |
+| Time until the next email arrives | Continuous | It could be any positive amount of time |
+| Number of heads in 10 flips, divided by 10 | Discrete | The only values are 0, 0.1, 0.2, …, 1 |
+| Exact weight of a bag of apples | Continuous | It could be any value in an interval |
+| Number of apples in the bag | Discrete | It is a count |
+
+:::
+
+Some cases are not so clear. Money can only change by one cent at a time, so a person's income is discrete, strictly speaking. But there are so many possible values, and they are so close together, that everyone treats it as continuous. Age is the reverse. It is really continuous, but we usually record it in whole years. When you aren't sure, think about which way of treating the variable would be more useful.
+
+In this chapter we only look at discrete random variables. Continuous ones are the topic of the next chapter.
+
+### Things to watch out for
+
+#### Not every number is a random variable we can use
+
+A ZIP code is made of digits, but it is only a label. We could follow the rule "outcome → ZIP code," but adding or averaging the results wouldn't mean anything. If a variable is categorical, giving the categories numbers doesn't change that.
+
+There is one case in which it is very useful, though. If there are only two categories, we can assign 1 to one of them and 0 to the other. This is called an *indicator* variable. If $X = 1$ for each patient with a side effect and $X=0$ for each patient without, then the sum of all the $X$'s is the number of patients with the side effect.
+
+#### Forgetting that 0 is a possible value
+
+When you list the values of a count, ask whether it can be 0. If a clinic screens 20 patients, the possible values are 0 to 20. That is 21 values, not 20.
+
+#### Possible doesn't mean likely
+
+The list of possible values says nothing about how likely they are. It is possible for all 20 patients to have a rare side effect. It is just extremely unlikely. In the next section we attach the probabilities.
+
+#### Mixing up $X$ and $x$
+
+A sentence like $P(X = 3) = 0.2$ makes sense, because $X$ could be 3 or something else. After we have seen the data, $x = 3$ is just a fact, and there is nothing random about it.
 
 ### Working in JMP
 
-In JMP you can work with discrete random variables by creating a column that represents the outcome of a chance process.  For example:
+You can have JMP carry out a random process many times.
 
-1. **Simulate a random count.**  To explore the distribution of a count like $X$ or $Y$, use **Rows → Add Rows** to create a data table with a desired number of simulated trials (say 1000).  Add a new column, choose **Column → Formula**, and use a random function such as `Random Binomial(n, p)` to generate counts of successes (e.g., the number of side effects among 20 patients with probability $p$ of a side effect per patient).  Each row in this column is one realization of your discrete random variable.
-2. **Explore the distribution.**  Use **Analyze → Distribution** to see how often each value occurs.  The histogram and summary tables show the possible values and their relative frequencies.  This empirical distribution will get closer to the true probability distribution as you increase the number of simulated trials.
+* Make a new data table. Choose **Rows → Add Rows** and enter 1000.
+
+* Right-click the column heading, choose **Formula**, and enter `Random Binomial(20, 0.1)`. Each row is now one observed value of the number of patients, out of 20, who have a side effect that affects 10% of people.
+
+* Choose **Analyze → Distribution** to see how often each value came up.
+
+We will find out where these numbers come from in @sec-binomial.
 
 ### Recap
 
 | **Keyword** | **Definition** |
-|-------------|---------------|
-| **random variable** | A function that assigns a numeric value to each outcome of a random experiment. |
-
+| --- | --- |
+| **Random variable** | A rule that assigns a number to each outcome of a random experiment. |
+| **Observed value (realization)** | The value that the random variable has after the experiment is carried out. |
+| **Discrete random variable** | A random variable with possible values that can be listed. |
+| **Continuous random variable** | A random variable that can take any value in an interval. |
+| **Indicator variable** | A random variable that is 1 if something occurs and 0 if it doesn't. |
 
 ### Check your understanding
 
-:::{.callout-note collapse=false title="Problems"}
+::: {.callout-note collapse="false" title="Problems"}
 
-1. Describe in your own words the difference between a random variable and the observed data.  
-2. Give an example of a discrete random variable in a medical context and list its possible values.  
-3. Is “blood type” (A, B, AB, O) a discrete random variable?  Explain why or why not.  
+1. Describe in your own words the difference between a random variable and the observed data.
+
+2. Give an example of a discrete random variable in a medical setting, and list its possible values.
+
+3. Is blood type (A, B, AB, O) a discrete random variable? Explain why or why not.
+
+4. For each one, say whether the random variable is discrete or continuous.
+
+    a) The number of cars that go through an intersection in an hour
+    b) The speed of the next car
+    c) The number of lottery tickets you buy until you win something
+    d) The amount of rain tomorrow
+
+5. A coin is flipped three times. Let $Y$ be the number of heads minus the number of tails. Find the value of $Y$ for each of the eight outcomes. What are the possible values of $Y$?
+
+6. Two dice are rolled. Let $M$ be the larger of the two numbers (or the number itself, if they are the same). What are the possible values of $M$? How many of the 36 outcomes give $M = 2$?
+
+7. A store records the day of the week for each sale as 1 for Sunday through 7 for Saturday. A manager finds that the average is 4.6. What is the problem?
+
+8. A quiz has 10 questions worth 2 points each, with no partial credit. Let $X$ be the total score. List the possible values of $X$. How many are there?
+
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
 
-1. The **random variable** is a rule that maps every possible outcome of a random experiment to a number.  The *observed data* are the actual values of that mapping in one experiment.  Before you flip 10 coins, the random variable “number of heads” could be 0–10; after you flip, you observe a single number, such as 4.
-2. Let $X$ be the number of patients out of 15 who respond favorably to a new therapy.  The possible values of $X$ are 0,1,2,…,15—one number for each possible count of responders.
-3. Blood type is **categorical** rather than numeric.  To analyze it as a random variable you would typically convert it to a binary indicator (e.g., 1 if type A, 0 otherwise).  The categories A, B, AB and O do not have a numerical order, so blood type on its own is not a discrete random variable in the sense used here.
+1. The random variable is the rule that gives a number for every possible outcome. The observed data are the values that we got when the experiment was carried out. Before you flip 10 coins, the number of heads could be anything from 0 to 10. After you flip them, you have a single number, such as 4.
+
+2. One example: let $X$ be the number of patients out of 15 who respond to a new therapy. The possible values are 0, 1, 2, …, 15.
+
+3. No. Its values are categories, not numbers. We could make a random variable out of it, such as $X = 1$ if a person has type A and $X=0$ if not.
+
+4. (a) Discrete. (b) Continuous. (c) Discrete, even though there is no largest value. (d) Continuous.
+
+5. HHH gives 3. HHT, HTH, and THH give $2 - 1 = 1$. HTT, THT, and TTH give $1 - 2 = -1$. TTT gives $-3$. The possible values are $-3$, $-1$, $1$, and $3$. (A random variable can be negative.)
+
+6. The possible values are 1, 2, 3, 4, 5, and 6. There are three outcomes with $M=2$: (1, 2), (2, 1), and (2, 2).
+
+7. Day of the week is categorical, and the numbers are only labels. There is no day 4.6. If the store had started the week on Monday, the average would have been different.
+
+8. The possible values are 0, 2, 4, 6, 8, 10, 12, 14, 16, 18, and 20. There are 11 of them.
+
 :::
 
 ## Probability Distributions and Their Properties {#sec-06_02}
 
-> "Iacta alea est. (The die is cast.)" - Julius Ceasar
+> "Iacta alea est. (The die is cast.)" - Julius Caesar
 
+Once we know the possible values of a random variable, the next question is how likely each one is. The **probability distribution** of a discrete random variable gives every possible value along with its probability. It can be a table, a graph, or a formula. (You may also see it called a **probability mass function**, or pmf.)
 
+::: {.example title="Example 6.4: Heads in three flips"}
 
-Once we have defined a discrete random variable, the next step is to describe how likely each of its possible values is.  A **probability distribution** (also called a **probability mass function**) assigns a probability $P(X=x)$ to every value $x$ in the support of the random variable $X$.  A valid probability distribution must satisfy two simple but fundamental conditions:
-
-1. *Non‑negativity:* For every possible value $x$, the probability satisfies $0 \le P(X=x) \le 1$.  Probabilities can’t be negative or exceed one.
-2. *Sum to one:* The probabilities of all possible outcomes add up to one:
-$$
-\sum_{x} P(X=x) = 1\,.
-$$
-This reflects the fact that something in the sample space must occur on each trial.
-
-A probability distribution summarizes the long‑run behavior of a random variable.  It tells you how often each value would appear if you repeated the experiment many times.  Let’s look at an example.
-
-
-:::{.example title="Example 6.3: number of mutated alleles"}
-
-Suppose biologists examine individual plants and record the number of copies of a recessive allele they carry.  The random variable $X$ takes the values 0, 1, 2 or 3 with the following probabilities:
+Let $X$ be the number of heads in three flips of a fair coin. The eight outcomes in @fig-06_map are equally likely, so we can count.
 
 | $x$ | 0 | 1 | 2 | 3 |
-|-----|---|---|---|---|
+| --- | :---: | :---: | :---: | :---: |
+| **Outcomes** | TTT | HTT, THT, TTH | HHT, HTH, THH | HHH |
+| $P(X=x)$ | 1/8 | 3/8 | 3/8 | 1/8 |
+
+This is the probability distribution of $X$. The eight *outcomes* are equally likely, but the four *values* of $X$ are not.
+
+:::
+
+### Rules for a probability distribution
+
+The rules from @sec-05_01 have to hold here as well.
+
+1. Every probability is between 0 and 1.
+2. The probabilities of all of the possible values add up to 1:
+
+$$
+\sum_{x} P(X=x) = 1
+$$
+
+The symbol $\sum_x$ means "add this up for every possible value of $x$."
+
+::: {.example title="Example 6.5: Flowers on a stem"}
+
+A biologist studies a kind of plant whose stems have at most 3 flowers. Let $X$ be the number of flowers on a randomly chosen stem. The distribution is
+
+| $x$ | 0 | 1 | 2 | 3 |
+| --- | :---: | :---: | :---: | :---: |
 | $P(X=x)$ | 0.50 | 0.30 | 0.15 | 0.05 |
 
-Every probability is between 0 and 1, and the probabilities sum to 
-$$
-0.50+0.30+0.15+0.05=1
-$$
-Thus this table is a valid probability distribution.  If you grew a very large number of plants from the same genetic cross, about 50% would carry no copies of the allele, 30% would have one copy, 15% two copies, and 5% three copies. 
+Every probability is between 0 and 1, and $0.50+0.30+0.15+0.05=1$, so this is a valid distribution. If we looked at a very large number of stems, about 50% would have no flowers, 30% would have one, 15% would have two, and 5% would have three.
 
-
-
-
-Commonly, the probability distribution of a discrete random variable is displayed with a bar chart. As long as the bar chart displays all possible values of the random variable, and the probability of each value, then it displays the probability distribution.
-
-Below is a bar chart for the probability distribution in the table above.
+We usually graph a distribution with a bar for each possible value. The height is the probability.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-library(tidyverse)
-allele_dist <- tibble(
-  copies = c(0, 1, 2, 3),
-  prob   = c(0.50, 0.30, 0.15, 0.05)
-)
-ggplot(allele_dist, aes(x = factor(copies), y = prob)) +
-  geom_col(fill = "#2c7fb8") +
-  labs(x = "Number of allele copies $X$", y = "Probability",
-       title = "Probability distribution of X") +
-  theme_minimal()
+#| label: fig-06_flowers
+#| fig-cap: Probability distribution of the number of flowers on a stem.
+#| fig-height: 3
+tibble(x = 0:3, p = c(0.50, 0.30, 0.15, 0.05)) |>
+  ggplot(aes(x, p)) +
+  geom_col(fill = blue, width = 0.7) +
+  geom_text(aes(label = scales::number(p, 0.01)), vjust = -0.4, size = 3.8) +
+  scale_y_continuous(limits = c(0, 0.56)) +
+  labs(x = "Number of flowers", y = "Probability")
 ```
 
 :::
 
-:::{.example title="Example 6.4: Medical testing"}
+@fig-06_flowers looks a lot like the graphs of data in @sec-03_02, and we describe it in the same way. This distribution is skewed to the right, with a peak at 0. But a graph of *data* shows what happened in a sample. This graph shows what we expect in the *population*.
 
-In medical testing you often have a random variable that counts the number of positive results in a sample.  For instance, if you screen 5 animals for a virus and each has a small probability of being infected, the distribution of $Y$ = “number of infected animals” might look something like this:
+::: {.example title="Example 6.6: Finding a missing probability"}
 
-| $y$ | 0 | 1 | 2 | 3 | 4 | 5 |
-|-----|---|---|---|---|---|---|
-| $P(Y=y)$ | 0.70 | 0.21 | 0.07 | 0.015 | 0.004 | 0.001 |
+A vet records the number of pets in the homes of the clinic's clients. (Some come in only for advice, so 0 is possible.)
 
-Again, each probability is between 0 and 1 and the sum is 1.  The table is more detailed because there are more possible counts, but the principles are the same.
+| $x$ | 0 | 1 | 2 | 3 | 4 |
+| --- | :---: | :---: | :---: | :---: | :---: |
+| $P(X=x)$ | 0.35 | 0.30 | 0.20 | ? | 0.05 |
+
+What is $P(X=3)$? The probabilities have to add up to 1, so
+
+$$
+P(X = 3) = 1 - (0.35 + 0.30 + 0.20 + 0.05) = 1 - 0.90 = 0.10
+$$
 
 :::
 
-### Validity checks
+### Where do the probabilities come from?
 
-Sometimes you will be given a proposed distribution and asked whether it is valid.  To check validity:
+There are three main ways to get a probability distribution.
 
-1. Make sure all probabilities are non‑negative and at most 1.
-2. Add them up.  If they sum to 1 (allowing for small rounding error) the distribution is valid; otherwise it is not.
+* **From the experiment itself.** For coins, dice, and cards, we can list or count the outcomes.
+* **From data.** If we record the number of flowers on 10,000 stems, the relative frequencies are good estimates of the probabilities, because of the Law of Large Numbers.
+* **From a model.** Sometimes we can describe the process with a few assumptions, and a formula gives us the probabilities. The binomial distribution in @sec-binomial is a model of this kind.
 
-If a distribution is not valid, you cannot use it until it is corrected or rescaled.
+::: {.example title="Example 6.7: The sum of two dice"}
 
-### Working in JMP 
+In @fig-05_twodice we saw the 36 outcomes for two dice. Let $X$ be the sum. Counting the squares for each sum gives
 
-To examine a discrete probability distribution in JMP:
+| $x$ | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| $P(X=x)$ | 1/36 | 2/36 | 3/36 | 4/36 | 5/36 | 6/36 | 5/36 | 4/36 | 3/36 | 2/36 | 1/36 |
 
-1. **Enter the values and probabilities.**  Create a new data table with one column for the possible values and another for the corresponding probabilities.  Be careful that your probabilities add to 1.
-2. **Visualise the distribution.**  Use **Graph → Graph Builder**.  Drag the value column to the X‑axis and the probability column to the Y‑axis.  Choose *Bar* as the graph type.  The resulting bar chart is your probability mass function.  You can also label the bars with the probabilities by clicking the red triangle ▸ and selecting **Label**.
-3. **Check the sum.**  You can add a column formula using **Column → New Column** and formula `sum(:Probability)` to verify that the probabilities sum to one.  JMP will report the sum in a single cell.
+What if we roll the dice and keep track of the sums? @fig-06_sim compares simulated rolls with this distribution.
+
+```{r}
+#| echo: false
+#| label: fig-06_sim
+#| fig-cap: Simulated sums of two dice (bars) and the probability distribution (orange points).
+#| fig-height: 3.2
+#| fig-width: 7.5
+set.seed(612)
+map_dfr(c(50, 5000), \(n) {
+  tibble(s = sample(1:6, n, TRUE) + sample(1:6, n, TRUE)) |>
+    count(s) |>
+    complete(s = 2:12, fill = list(n = 0)) |>
+    mutate(p = n / sum(n), panel = paste(format(sum(n), big.mark = ","), "rolls"))
+}) |>
+  mutate(panel = fct_inorder(panel), model = (6 - abs(s - 7)) / 36) |>
+  ggplot(aes(s)) +
+  geom_col(aes(y = p), fill = "#a6cde3", width = 0.8) +
+  geom_point(aes(y = model), color = orange, size = 2) +
+  facet_wrap(~ panel) +
+  scale_x_continuous(breaks = 2:12) +
+  labs(x = "Sum of two dice", y = "Proportion") +
+  theme(panel.grid.minor.x = element_blank())
+```
+
+With 50 rolls, the bars are only roughly like the model. With 5,000 rolls, they nearly match it. The points didn't change. They describe the process, and the bars describe the data.
+
+:::
+
+### Probabilities of more than one value
+
+To find the probability that $X$ is in some group of values, add the probabilities of the values in the group. We can do this because $X$ can only have one value at a time, so the events are mutually exclusive.
+
+For the pets, the probability of having 1 or 2 is
+
+$$
+P(1 \le X \le 2) = P(X=1) + P(X=2) = 0.30 + 0.20 = 0.50
+$$
+
+Watch the words. For a discrete random variable, it makes a big difference whether the endpoint is included.
+
+| Words | Symbols | Values (for the pets) | Probability |
+| --- | --- | --- | :---: |
+| more than 2 | $X > 2$ | 3, 4 | 0.15 |
+| at least 2 | $X \ge 2$ | 2, 3, 4 | 0.35 |
+| fewer than 2 | $X < 2$ | 0, 1 | 0.65 |
+| at most 2 | $X \le 2$ | 0, 1, 2 | 0.85 |
+
+"At least 2" means 2 *or more*, and "at most 2" means 2 *or fewer*. Many people get these backwards. It may help to try a number: if a sign says you must be at least 21, can a person who is 21 come in?
+
+### Cumulative probabilities
+
+A probability of the form $P(X \le x)$ is called a **cumulative probability**. It adds up everything from the smallest value through $x$. For the pets,
+
+| $x$ | 0 | 1 | 2 | 3 | 4 |
+| --- | :---: | :---: | :---: | :---: | :---: |
+| $P(X=x)$ | 0.35 | 0.30 | 0.20 | 0.10 | 0.05 |
+| $P(X\le x)$ | 0.35 | 0.65 | 0.85 | 0.95 | 1.00 |
+
+```{r}
+#| echo: false
+#| label: fig-06_cdf
+#| fig-cap: Probability distribution (left) and cumulative probabilities (right) for the number of pets. On the right, the dark part of each bar is the probability of that value.
+#| fig-height: 3
+#| fig-width: 7.5
+pets <- tibble(x = 0:4, p = c(0.35, 0.30, 0.20, 0.10, 0.05)) |>
+  mutate(before = cumsum(p) - p)
+lv <- c("P(X = x)", "P(X \u2264 x)")
+bind_rows(pets |> transmute(x, lo = 0, hi = p, part = "this", panel = lv[1]),
+          pets |> transmute(x, lo = 0, hi = before, part = "earlier", panel = lv[2]),
+          pets |> transmute(x, lo = before, hi = before + p, part = "this", panel = lv[2])) |>
+  mutate(panel = factor(panel, levels = lv)) |>
+  ggplot() +
+  geom_rect(aes(xmin = x - 0.38, xmax = x + 0.38, ymin = lo, ymax = hi, fill = part)) +
+  facet_wrap(~ panel) +
+  scale_fill_manual(values = c(earlier = "#a6cde3", this = blue)) +
+  labs(x = "Number of pets", y = "Probability") +
+  theme(legend.position = "none")
+```
+
+Software and tables often give only cumulative probabilities. We can get everything else from them.
+
+$$
+\begin{aligned}
+P(X > 2) &= 1 - P(X \le 2) = 1 - 0.85 = 0.15\\
+P(X \ge 2) &= 1 - P(X \le 1) = 1 - 0.65 = 0.35\\
+P(X = 2) &= P(X \le 2) - P(X \le 1) = 0.85 - 0.65 = 0.20
+\end{aligned}
+$$
+
+In the second line, the complement of "2 or more" is "1 or fewer," so we need $P(X\le 1)$, and not $P(X \le 2)$. Being off by one is the most common mistake with cumulative probabilities.
+
+### Things to watch out for
+
+#### A list of probabilities that isn't a distribution
+
+If the probabilities add up to 0.93 or 1.1, then something is wrong. A value may be missing, or a number may have been copied incorrectly. Don't "fix" it by changing one of the numbers until it adds to 1. Go back and find the mistake. (A total like 0.999 or 1.001 is usually only rounding.)
+
+#### Values that aren't listed
+
+If a value isn't in the table, its probability is 0. For the flowers, $P(X = 1.5) = 0$ and $P(X=7) = 0$. The table has to list *every* possible value. If a few stems in the population really do have 4 flowers, the table is wrong.
+
+#### Assuming that values are equally likely
+
+The number of heads in three flips can be 0, 1, 2, or 3, but the probability of each isn't 1/4.
+
+#### Sample proportions aren't exact probabilities
+
+If 12 of 50 stems have one flower, we can *estimate* that $P(X = 1)$ is 0.24. Another 50 stems would give a different estimate. A table made from a small sample is a description of the sample, and it may not be close to the real distribution.
+
+### Working in JMP
+
+* Make a data table with one column for the values and one for the probabilities.
+
+* To graph the distribution, choose **Graph → Graph Builder**. Drag the values to the **X** axis and the probabilities to the **Y** axis, and click the bar icon at the top. If JMP treats the values as continuous, change the modeling type to *Ordinal*.
+
+* To check that the probabilities add up to 1, make a new column with the formula `Col Sum(:Probability)`.
+
+* For the cumulative probabilities, use the formula `Col Cumulative Sum(:Probability)`. The values have to be in order from smallest to largest.
 
 ### Recap
 
 | **Keyword** | **Definition** |
-|-------------|---------------|
-| **probability distribution** | A table, graph, or function assigning each possible value of a discrete random variable a probability between 0 and 1. |
-| **probability mass function (pmf)** | Another name for the probability distribution of a discrete random variable. |
-
+| --- | --- |
+| **Probability distribution** | A table, graph, or formula that gives the probability of each possible value of a random variable. |
+| **Probability mass function (pmf)** | Another name for the probability distribution of a discrete random variable. |
+| **Cumulative probability** | $P(X \le x)$, the probability of a value of $x$ or less. |
+| **At least / at most** | "At least 2" is $X \ge 2$; "at most 2" is $X \le 2$. |
 
 ### Check your understanding
 
-:::{.callout-note collapse=false title="Problems"}
+::: {.callout-note collapse="false" title="Problems"}
 
-1. Consider a random variable $X$ that takes values 0, 1, 2 with $P(X=0)=0.2$, $P(X=1)=0.5$ and $P(X=2)=0.4$.  Is this a valid probability distribution?  Explain.  
-2. A diagnostic test counts the number of positive samples among three blood samples from the same patient.  Suggest a possible probability distribution for the number of positives and describe how you might visualize it.  
-3. The following table describes a proposed distribution for a random variable $X$:  
+1. A random variable $X$ takes the values 0, 1, and 2 with $P(X=0)=0.2$, $P(X=1)=0.5$, and $P(X=2)=0.4$. Is this a valid probability distribution? Explain.
+
+2. A diagnostic test is run on three blood samples from the same patient. Let $Y$ be the number of positive samples. Suggest a possible probability distribution for $Y$, and describe how you would graph it.
+
+3. Here is a proposed distribution for a random variable $X$. Is it valid? Why or why not?
 
     | $x$ | 0 | 1 | 2 | 3 |
-    |---|---|---|---|---|
-    | $P(X=x)$ | 0.3 | $–0.1$ | 0.6 | 0.2 |
-    
-    Is this distribution valid?  Why or why not?  
+    | --- | :---: | :---: | :---: | :---: |
+    | $P(X=x)$ | 0.3 | $-0.1$ | 0.6 | 0.2 |
+
+4. The number of times that a student hits the snooze button has this distribution.
+
+    | $x$ | 0 | 1 | 2 | 3 | 4 |
+    | --- | :---: | :---: | :---: | :---: | :---: |
+    | $P(X=x)$ | 0.25 | 0.30 | ? | 0.15 | 0.10 |
+
+    a) Find $P(X=2)$.
+    b) Find the probability of at least 3.
+    c) Find the probability of at most 1.
+    d) Find the probability of hitting the button at least once.
+
+5. For the sum of two dice, find $P(X \ge 10)$ and $P(X \le 4)$. What do you notice?
+
+6. Software reports that $P(X \le 4) = 0.62$, $P(X \le 5) = 0.79$, and $P(X \le 6) = 0.91$ for a random variable that takes whole number values. Find
+
+    a) $P(X = 5)$
+    b) $P(X > 5)$
+    c) $P(X \ge 5)$
+    d) $P(5 \le X \le 6)$
+
+7. Two dice are rolled, and $M$ is the larger of the two numbers. Find the probability distribution of $M$. (There are 36 outcomes. Start with the number that have $M = 1$.)
+
+8. Given that a client of the vet has at least one pet, what is the probability that they have exactly one? Use the pet distribution in this section.
 
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
-1. The probabilities must sum to 1.  Here $0.2 + 0.5 + 0.4 = 1.1$, which is greater than 1, so this is **not** a valid distribution.  One or more probabilities needs to be adjusted or rescaled.
-2. The number of positive samples ($Y$) can be 0, 1, 2 or 3.  A plausible distribution might be $P(Y=0)=0.70$, $P(Y=1)=0.20$, $P(Y=2)=0.08$ and $P(Y=3)=0.02$, but the actual numbers depend on the underlying infection probability.  To visualize the distribution, enter these values and probabilities into JMP and create a bar chart with categories 0–3 on the X‑axis and probabilities on the Y‑axis.
-3. A valid distribution cannot have negative probabilities.  Because $P(Z=1)=-0.1$ is negative, this table is invalid.  You cannot assign negative weight to an outcome.  The probabilities also sum to $0.3-0.1+0.6+0.2=1.0$, but the negativity alone makes it invalid.
+
+1. No. The probabilities add up to $0.2 + 0.5 + 0.4 = 1.1$, and they have to add up to 1.
+
+2. The possible values are 0, 1, 2, and 3. One possible distribution is $P(Y=0)=0.70$, $P(Y=1)=0.20$, $P(Y=2)=0.08$, and $P(Y=3)=0.02$. Any four numbers between 0 and 1 that add up to 1 would be valid. Graph it with a bar for each of the four values, with the probability as the height.
+
+3. No. A probability can't be negative. The probabilities do add up to 1, but both rules have to hold.
+
+4. (a) $1 - (0.25 + 0.30 + 0.15 + 0.10) = 0.20$. (b) $0.15 + 0.10 = 0.25$. (c) $0.25 + 0.30 = 0.55$. (d) $1 - P(X = 0) = 0.75$.
+
+5. $P(X \ge 10) = 3/36 + 2/36 + 1/36 = 6/36 = 1/6$, and $P(X\le 4) = 1/36 + 2/36 + 3/36 = 1/6$. They are equal because the distribution is symmetric around 7.
+
+6. (a) $0.79 - 0.62 = 0.17$. (b) $1 - 0.79 = 0.21$. (c) $1 - P(X \le 4) = 1 - 0.62 = 0.38$. (d) $P(X \le 6) - P(X \le 4) = 0.91 - 0.62 = 0.29$.
+
+7. Both dice have to be 1 for $M = 1$, so there is 1 outcome. For $M \le 2$, both dice have to be 1 or 2, which is 4 outcomes, so there are $4 - 1 = 3$ with $M=2$. Continuing in the same way gives
+
+    | $m$ | 1 | 2 | 3 | 4 | 5 | 6 |
+    | --- | :---: | :---: | :---: | :---: | :---: | :---: |
+    | $P(M=m)$ | 1/36 | 3/36 | 5/36 | 7/36 | 9/36 | 11/36 |
+
+8. This is a conditional probability. $P(X = 1 \mid X \ge 1) = \dfrac{0.30}{1 - 0.35} = \dfrac{0.30}{0.65} \approx 0.462$.
+
 :::
-
-
 
 ## Mean and Standard Deviation of Discrete Distributions {#sec-06_03}
 
 > "The most important questions of life are, for the most part, really only problems of probability." -Pierre Simon, Marquis de Laplace
 
+In Chapter 4, we used statistics such as $\bar{x}$ and $s$ to describe the center and the spread of a sample. A probability distribution describes a *population*, and it has a center and a spread too. The numbers that describe a population are **parameters**, and we often use Greek letters for them.
 
-As stated previously in this course, we want to examine the **center**, **spread**, and **shape** when we have a data distribution. In Chapter 4, we discussed doing this with sample data where we calculate statistics like $\bar{x}$, $s$, and $s^2$. These are *sample* statistics. The probability distribution tells us how likely *each* outcome of $X$ is. Thus, we should view the probability distribution as a representation of the *population*. 
+| | Sample statistic | Population parameter |
+| --- | :---: | :---: |
+| **Mean** | $\bar{x}$ | $\mu$ ("mu") |
+| **Standard deviation** | $s$ | $\sigma$ ("sigma") |
+| **Variance** | $s^2$ | $\sigma^2$ |
 
-We often want numeric values to describe the probability distribution in the same way we used statistics for the sample. Since these numeric values will be describing a population, these will be **parameters**.
+### The mean of a random variable
 
-It is common (but not always) to denote parameters with lowercase Greek letters. Below are some of the statistics we have discussed and the corresponding parameter.
+The mean of a discrete random variable is
 
-|                    | Sample<br>Statistic | Population<br>Parameter |
-|--------------------|---------------------|-------------------------|
-| Mean               | $\bar{x}$           | $\mu$                   |
-| Standard Deviation | $s$                 | $\sigma$                |
-| Variance           | $s^2$               | $\sigma^2$              |
-
-
-The mean or  **expected value** (denoted $E(X)$) of a discrete probability distribution is a weighted average:
 $$
-\mu = E(X) = \sum_x x \cdot P(X=x)
-$$
-You can think of the expected value as the long‑run average of $X$ over many repetitions of the experiment. 
-
-
-:::{.example title="Example 6.5: Florida lottery"}
-
-
-
-The Florida Lottery
-runs two popular daily games
-called Pick 3 and Pick 4.
-
-In Cash 3, players pay $1 to select
-three numbers in order, where each number ranges from
-0 to 9. If the three numbers selected (e.g., 2–8–4) match
-exactly the order of the three numbers drawn, the player
-wins $500. The probability of winning Pick 3 is 0.001.
-
-Play 4 is similar to Cash 3, but players must
-match four numbers (each number ranging from 0 to 9).
-For a $1 Play 4 ticket (e.g., 3–8–3–0), the player will win
-$5,000 if the numbers match the order of the four numbers
-drawn. The probability of winning Pick 4 is 0.0001
-
-
-Let $X$ be the random variable representing the amount of money you get for playing Pick 3. 
-
-The possible values of $X$ is then \
-If you lose: $-\$1$\
-If you win: $\$500-\$1=\$499$
-
-
-
-What is the expected amount of money you get for playing this game?
-$$
-\begin{align*}
-    \mu &= \sum xP$X$\\\\
-    &{=-1(0.999)+499(0.001)}\\
-    &{=-0.999+.499}\\
-    &{=-0.5}
-\end{align*}
+\mu = E(X) = \sum_x x \, P(X=x)
 $$
 
-Let $X$ be the random variable representing the amount of money you get for playing Pick 4. 
+In words: multiply each value by its probability, and add up the results. The mean is also called the **expected value**, which is where the $E$ comes from.
 
-The possible values of $X$ is then \
-If you lose: $-\$1$\
-If you win: $\$5000-\$1=\$4999$
-The possible values of $X$ is then 
+This is a *weighted* average. In an ordinary average, every value counts the same. Here, the likely values count more than the unlikely ones.
 
-What is the expected amount of money you get for playing this game?
-$$
-\begin{align*}
-    \mu &= \sum xP$X$\\\\
-    &{=-1(0.9999)+4999(0.0001)}\\
-    &{=-0.9999+.4999}\\
-    &{=-0.5}
-\end{align*}
-$$
+::: {.example title="Example 6.8: The average number of flowers"}
 
-:::
-
-:::{.example title="Example 6.6: Life insurance"}
-
-Suppose you work for an insurance company and you sell a \$10,000 one-year term
-insurance policy at an annual premium of \$290. Actuarial tables show that the probability of
-death during the next year for a person of your customer’s age, sex, health, etc., is .001. What
-is the expected gain (amount of money made by the company) for a policy of this type?
-$$X=\text{money made by the company  per policy}$$
-If the customer lives: $\$290$\
-If the customer dies:$\$290-\$10,000=-\$9710$
-
-The expected gain for a policy of this type:
-$$
-\begin{align*}
-    \mu &= \sum xP$X$\\\\
-    &{=290(0.999)+(-9710)(0.001)}\\
-    &{=280}
-\end{align*}
-$$
-
-:::
-
-### Variance
-
-The **variance** of $X$, denoted $\sigma^2$, measures how spread out $X$ is around its mean.  It is defined as
-$$
-\begin{align*}
-\sigma^2 = \sum_x (x - \mu)^2  P(X=x)
-\end{align*}
-$$
-
-It weights squared deviations from the mean by the probability of each value.  The **standard deviation** $\sigma$ is simply the square root of the variance.  It has the same units as $X$ and describes the typical distance between $X$ and its mean.
-
-
-:::{.example title="Example 6.7: Allele copies revisited"}
-
-
-Using the allele copy distribution from the previous section, we can compute the mean and variance.  Recall the probabilities:
+For the flowers on a stem,
 
 | $x$ | 0 | 1 | 2 | 3 |
-|-----|---|---|---|---|
+| --- | :---: | :---: | :---: | :---: |
 | $P(X=x)$ | 0.50 | 0.30 | 0.15 | 0.05 |
 
-The expected value is
-
 $$
-\begin{align*}
-\mu_X =& 0 \cdot 0.50 + 1 \cdot 0.30 + 2 \cdot 0.15 + 3 \cdot 0.05\\
-=& 0 + 0.30 + 0.30 + 0.15 \\
-=& 0.75
-\end{align*}
+\mu = 0(0.50) + 1(0.30) + 2(0.15) + 3(0.05) = 0 + 0.30 + 0.30 + 0.15 = 0.75
 $$
 
-On average, a plant carries 0.75 copies of the allele.  To compute the variance, we first calculate $(x - \mu)^2$ for each $x$:
+The mean is 0.75 flowers per stem.
 
-| $x$ | $(x - 0.75)^2$ | $P(X=x)$ | Contribution |
-|-----|----------------|-----------|--------------|
-| 0 | $(0 - 0.75)^2 = 0.5625$ | 0.50 | $0.5625 \times 0.50 = 0.28125$ |
-| 1 | $(1 - 0.75)^2 = 0.0625$ | 0.30 | $0.0625 \times 0.30 = 0.01875$ |
-| 2 | $(2 - 0.75)^2 = 1.5625$ | 0.15 | $1.5625 \times 0.15 = 0.234375$ |
-| 3 | $(3 - 0.75)^2 = 5.0625$ | 0.05 | $5.0625 \times 0.05 = 0.253125$ |
+To see where the formula comes from, imagine 100 stems that match the distribution exactly: 50 with no flowers, 30 with one, 15 with two, and 5 with three. The ordinary average is
 
-The variance is the sum of the contributions:
 $$
-\sigma^2 = 0.28125 + 0.01875 + 0.234375 + 0.253125 = 0.7875
+\frac{0(50) + 1(30) + 2(15) + 3(5)}{100} = \frac{75}{100} = 0.75
 $$
 
-Thus the standard deviation is
-$$
-\sigma = \sqrt{0.7875} \approx 0.887
-$$
+It is the same calculation.
 
-This tells us that individual plants typically differ from the mean of 0.75 allele copies by about 0.89 copies.  Remember that the mean and standard deviation summarize the distribution; they do not necessarily correspond to actual observed values (you cannot have 0.75 copies of a gene, but the average over many plants can be fractional).
+```{r}
+#| echo: false
+#| label: fig-06_balance
+#| fig-cap: The mean (0.75) is the point where the distribution would balance.
+#| fig-height: 3
+tibble(x = 0:3, p = c(0.50, 0.30, 0.15, 0.05)) |>
+  ggplot(aes(x, p)) +
+  geom_col(fill = blue, width = 0.6) +
+  geom_hline(yintercept = 0) +
+  annotate("point", x = 0.75, y = -0.035, shape = 24, size = 6, fill = "red", color = "red") +
+  annotate("text", x = 0.93, y = -0.042, label = "mean = 0.75", hjust = 0, size = 3.8, color = "red") +
+  scale_y_continuous(breaks = seq(0, 0.5, 0.1), limits = c(-0.07, 0.52)) +
+  labs(x = "Number of flowers", y = "Probability") +
+  theme(panel.grid.minor = element_blank())
+```
 
 :::
 
+As in @sec-measures_of_center, the mean is the balance point of the distribution (@fig-06_balance).
+
+"Expected value" is not a very good name. No stem has 0.75 flowers, so we would never *expect* to see that value. The mean of one roll of a die is 3.5, and you can wait forever without rolling a 3.5. The expected value is the *long-run average*. If we count the flowers on thousands of stems, the average will be very close to 0.75.
+
+### Expected value and money
+
+Expected values are often used to decide whether a bet or a business deal is a good one. The random variable is the amount of money gained, and a loss is a negative number.
+
+::: {.example title="Example 6.9: The Florida lottery"}
+
+The Florida Lottery has a daily game called Pick 3. You pay \$1 and choose three digits from 0 to 9, in order. If they match the three digits that are drawn, in the same order, you win \$500. There are $10^3 = 1000$ possible choices, so the probability of winning is 0.001.
+
+Let $X$ be the amount you gain from one ticket. If you win, you get \$500, but you paid \$1 for the ticket, so your gain is \$499. If you lose, your gain is $-\$1$.
+
+| | Win | Lose |
+| --- | :---: | :---: |
+| $x$ | 499 | $-1$ |
+| $P(X=x)$ | 0.001 | 0.999 |
+
+$$
+\mu = 499(0.001) + (-1)(0.999) = 0.499 - 0.999 = -0.50
+$$
+
+On average, you lose 50 cents for each ticket.
+
+A second game, Pick 4, works in the same way with four digits and a prize of \$5,000. The probability of winning is 0.0001, and
+
+$$
+\mu = 4999(0.0001) + (-1)(0.9999) = 0.4999 - 0.9999 = -0.50
+$$
+
+The prize is ten times as large, but the expected gain is the same.
+
+:::
+
+No single ticket ever loses 50 cents. You either lose \$1 or gain \$499. The \$0.50 is what you would lose *per ticket* if you played for a very long time. The lottery sells millions of tickets, so for the state, the long run is every day. It keeps about half of the money.
+
+A game is **fair** if the expected gain is 0. Casino games aren't fair, or the casino would go out of business. For a \$1 bet on red in American roulette, there are 38 pockets and 18 are red, so
+
+$$
+\mu = 1\left(\frac{18}{38}\right) + (-1)\left(\frac{20}{38}\right) = -\frac{2}{38} \approx -0.053
+$$
+
+The casino makes a little more than 5 cents for each dollar that is bet.
+
+::: {.example title="Example 6.10: A laptop protection plan"}
+
+A store sells a one-year protection plan for laptops for \$60. The store estimates that 8% of customers will make a claim, and that each claim will cost the store \$400. What is the store's expected gain for each plan?
+
+Let $X$ be the store's gain. If there is no claim, it is \$60. If there is a claim, it is $60 - 400 = -\$340$.
+
+$$
+\mu = 60(0.92) + (-340)(0.08) = 55.20 - 27.20 = 28
+$$
+
+The store makes an average of \$28 for each plan it sells.
+
+With a single plan, the store could lose \$340. With thousands of plans, the average is quite predictable. @fig-06_warranty shows five simulated stores. After a few plans, their results are very different. After 5,000 plans, all of them are making close to \$28 per plan.
+
+```{r}
+#| echo: false
+#| label: fig-06_warranty
+#| fig-cap: Average gain per plan for five simulated stores. The dashed line is the expected value, $28.
+#| fig-height: 3.5
+set.seed(71)
+map_dfr(1:5, \(s) tibble(store = s, n = 1:5000, g = sample(c(60, -340), 5000, TRUE, c(0.92, 0.08))) |>
+          mutate(avg = cummean(g))) |>
+  filter(n >= 5, n %in% unique(round(exp(seq(log(5), log(5000), length.out = 700))))) |>
+  ggplot(aes(n, avg, color = factor(store))) +
+  geom_line(alpha = 0.85) +
+  geom_hline(yintercept = 28, linetype = "dashed", color = "red") +
+  scale_x_log10(breaks = c(5, 50, 500, 5000), labels = scales::comma) +
+  scale_color_manual(values = c(blue, orange, "#1b9e77", "#7570b3", "gray50")) +
+  labs(x = "Number of plans sold", y = "Average gain per plan ($)") +
+  theme(legend.position = "none")
+```
+
+:::
+
+If the store gains \$28 on average, then the customer *loses* \$28 on average. Does that mean that nobody should buy insurance? Not necessarily. Expected value is about the long run, and you may not get one. If your house burns down, you can't average it with the other 5,000 houses you own. Paying a little more than the expected cost to avoid a disaster can be very sensible. For a loss that you could easily afford, the insurance is probably not worth it.
+
+### The variance and standard deviation
+
+Two random variables can have the same mean and be very different. The **variance** of a random variable is
+
+$$
+\sigma^2 = \sum_x (x - \mu)^2 \, P(X=x)
+$$
+
+and the **standard deviation** is its square root, $\sigma=\sqrt{\sigma^2}$.
+
+For each value, find how far it is from the mean and square it, then take a weighted average of the squares. The standard deviation tells us the typical distance between $X$ and its mean, in the same units as $X$.
+
+Unlike the sample variance in @sec-04_02, there is no $n-1$ here. We only divide by $n-1$ when we use a sample to estimate the variance of a population. Here we already know the population.
+
+::: {.example title="Example 6.11: The standard deviation for the flowers"}
+
+We found that the mean is 0.75. A table helps to keep the work organized.
+
+| $x$ | $P(X=x)$ | $x-\mu$ | $(x-\mu)^2$ | $(x-\mu)^2P(X=x)$ |
+| :---: | :---: | :---: | :---: | :---: |
+| 0 | 0.50 | $-0.75$ | 0.5625 | 0.281250 |
+| 1 | 0.30 | 0.25 | 0.0625 | 0.018750 |
+| 2 | 0.15 | 1.25 | 1.5625 | 0.234375 |
+| 3 | 0.05 | 2.25 | 5.0625 | 0.253125 |
+| **Total** | 1.00 | | | **0.787500** |
+
+The variance is $\sigma^2 = 0.7875$, and the standard deviation is $\sigma = \sqrt{0.7875} \approx 0.887$ flowers.
+
+The value 3 has a probability of only 0.05, but it makes up almost a third of the variance. Values far from the mean have a large effect because the distances are squared.
+
+:::
+
+@fig-06_spread shows two distributions with a mean of 3. On the left, most of the probability is close to the mean, and the standard deviation is 0.89. On the right, most of it is at the ends, and the standard deviation is 1.73.
+
+```{r}
+#| echo: false
+#| label: fig-06_spread
+#| fig-cap: Two distributions with the same mean and different standard deviations. The dashed line is the mean.
+#| fig-height: 3
+#| fig-width: 7
+tibble(panel = rep(c("SD = 0.89", "SD = 1.73"), each = 5), x = rep(1:5, 2),
+       p = c(0.05, 0.2, 0.5, 0.2, 0.05, 0.35, 0.1, 0.1, 0.1, 0.35)) |>
+  ggplot(aes(x, p)) +
+  geom_col(fill = blue, width = 0.7) +
+  geom_vline(xintercept = 3, linetype = "dashed", color = "red") +
+  facet_wrap(~ panel) +
+  labs(x = "x", y = "Probability")
+```
+
+#### Standard deviation as risk
+
+When $X$ is an amount of money, the standard deviation is a measure of *risk*. Both of the lottery games have an expected gain of $-\$0.50$, but the standard deviation is \$15.80 for Pick 3 and \$50.00 for Pick 4.
+
+The mean alone would tell us that the two games are the same. They don't feel the same to the player, who has one chance in 1,000 in the first game and one in 10,000 in the second.
+
+::: {.example title="Example 6.12: Two good bets"}
+
+A friend offers you a choice of two games. Each costs \$1 to play.
+
+* *Game A:* Flip a coin. On heads, you gain \$1.50. On tails, you lose \$1.
+* *Game B:* With probability 0.001, you gain \$1,249. Otherwise, you lose \$1.
+
+The expected gains are
+
+$$
+\begin{aligned}
+\text{A: }\quad & 1.50(0.5) + (-1)(0.5) = 0.25\\
+\text{B: }\quad & 1249(0.001) + (-1)(0.999) = 0.25
+\end{aligned}
+$$
+
+Both games are in your favor, by 25 cents per play. But the standard deviations are \$1.25 for A and \$39.51 for B.
+
+Suppose you play 100 times. In Game A, you will very likely come out ahead. In Game B, the probability that you never win is $0.999^{100} \approx 0.905$. So there is about a 90% chance that you lose all \$100, in a game with a *positive* expected value.
+
+:::
+
+### Adding and multiplying by a constant
+
+Sometimes we change the units of a random variable or add a fixed amount to it. If $a$ and $b$ are constants, then
+
+$$
+\mu_{a + bX} = a + b\mu \qquad\qquad \sigma_{a+bX} = |b|\,\sigma
+$$
+
+The mean changes in the way you would expect. For the standard deviation, *adding* a constant makes no difference. It moves every value by the same amount, so the values are just as far apart as they were.
+
+::: {.example title="Example 6.13: A delivery driver's pay"}
+
+A driver makes an average of 12 deliveries per shift, with a standard deviation of 3. The pay is \$40 per shift plus \$5 for each delivery. What are the mean and standard deviation of the pay?
+
+The pay is $40 + 5X$, so the mean is $40 + 5(12) = \$100$, and the standard deviation is $5(3) = \$15$.
+
+If the company raises the base pay from \$40 to \$50, the mean goes up to \$110 and the standard deviation is still \$15.
+
+:::
+
+### Things to watch out for
+
+#### Averaging the values and ignoring the probabilities
+
+The values for the flowers are 0, 1, 2, and 3, and their ordinary average is 1.5. That isn't the mean of $X$, because the values aren't equally likely.
+
+#### Dividing by the number of values
+
+After adding up the $x\,P(X=x)$ column, you are done. The probabilities already do the dividing.
+
+#### Rounding the mean
+
+If the mean number of children in a family is 1.9, leave it at 1.9. Don't round it to 2 because "nobody has 1.9 children." An average doesn't have to be a possible value.
+
+#### Forgetting the cost of playing
+
+If you win \$500 with a \$1 ticket, you are \$499 ahead. Decide at the start whether $X$ is the prize or the *net* gain, and do the same thing for every value.
+
+#### The mean isn't always "typical"
+
+In a game with a small chance of a huge prize, the mean can be far from what usually happens. For Game B, the mean is a gain of 25 cents, and 99.9% of the time you lose a dollar. For skewed distributions, look at the whole distribution and not only the mean.
+
+#### Infinite expected values
+
+::: {.callout-note collapse="true" title="A strange case: the St. Petersburg game"}
+
+Flip a fair coin until you get tails. If tails comes on the first flip, you win \$2. If it comes on the second flip, you win \$4, then \$8, \$16, and so on, doubling each time. How much would you pay to play?
+
+The probability that the first tails is on flip $k$ is $(1/2)^k$, and the prize is $2^k$. So the expected prize is
+
+$$
+2\left(\frac{1}{2}\right) + 4\left(\frac{1}{4}\right) + 8\left(\frac{1}{8}\right) + \cdots = 1 + 1 + 1 + \cdots
+$$
+
+This adds up to infinity. According to the expected value, you should be willing to pay any amount of money to play once. Yet half of the time you would win only \$2, and three quarters of the time you would win \$4 or less.
+
+This puzzle is about 300 years old. It shows that the expected value isn't always a good guide for a single decision. It also ignores the fact that nobody has an infinite amount of money to pay the prizes.
+
+:::
 
 ### Working in JMP
 
-To compute the mean and standard deviation of a discrete distribution in JMP:
+* Make a data table with a column of values, $x$, and a column of probabilities, $p$.
 
-1. **Enter the distribution.**  Create a table with columns for the values and their probabilities.
-2. **Calculate the expected value.**  Add a new column and use **Column → Formula** to multiply each value by its probability.  Then use **Tables → Summary** to sum that column.  The sum is $\mu_X$.
-3. **Compute the variance and standard deviation.**  Add a column for $(x - \mu)^2 \times P(X=x)$ (you can store $\mu_X$ in a script variable for reuse).  Summarize that column to get the variance.  Take the square root for the standard deviation.  Alternatively, use **Distribution** on the simulated values (as described in Section 6.1) to see empirical estimates of the mean and standard deviation.
+* For the mean, make a new column with the formula `Col Sum(:x * :p)`. Every row will show $\mu$. Name this column `mu`.
+
+* For the variance, make another column with the formula `Col Sum((:x - :mu)^2 * :p)`. For the standard deviation, use `Sqrt()` of that column.
+
+* You can also simulate thousands of values and use **Analyze → Distribution**. The mean and standard deviation that JMP reports will be close to $\mu$ and $\sigma$, but not equal to them, because they are statistics from a sample.
 
 ### Recap
 
 | **Keyword** | **Definition** |
-|-------------|---------------|
-| **expected value** | Weighted average of a random variable: $\sum_x x \,P(X=x)$. Another name for population mean.|
-
+| --- | --- |
+| **Parameter** | A number that describes a population, such as $\mu$ or $\sigma$. |
+| **Expected value (mean)** | The long-run average of a random variable: $\mu = \sum_x x\,P(X=x)$. |
+| **Variance** | The weighted average of the squared distances from the mean: $\sigma^2 = \sum_x (x-\mu)^2P(X=x)$. |
+| **Standard deviation** | The square root of the variance; the typical distance from the mean. |
+| **Fair game** | A game with an expected gain of 0. |
+| **Adding or multiplying by constants** | $a + bX$ has mean $a + b\mu$ and standard deviation $\lvert b\rvert\sigma$. |
 
 ### Check your understanding
 
-:::{.callout-note collapse=false title="Problems"}
+::: {.callout-note collapse="false" title="Problems"}
 
-1. A random variable $W$ takes values 0, 1, 2, 3 with $P(W=0)=0.1$, $P(W=1)=0.2$, $P(W=2)=0.4$ and $P(W=3)=0.3$.  Compute $E(W)$ and $\sigma_W$.  
-2. Explain in plain language what the standard deviation tells you about a random variable.  
+1. A random variable $W$ takes the values 0, 1, 2, and 3 with $P(W=0)=0.1$, $P(W=1)=0.2$, $P(W=2)=0.4$, and $P(W=3)=0.3$. Find $E(W)$ and $\sigma_W$.
+
+2. Explain in plain language what the standard deviation tells you about a random variable.
+
+3. Find the mean of one roll of a fair six-sided die. Is it a value that you could roll?
+
+4. For the pets in @sec-06_02, the probabilities of 0, 1, 2, 3, and 4 pets are 0.35, 0.30, 0.20, 0.10, and 0.05. Find the mean and the standard deviation.
+
+5. A school sells 500 raffle tickets for \$5 each. There is one prize of \$1,000 and there are two prizes of \$250. Let $X$ be your net gain if you buy one ticket. Find the probability distribution and the expected value of $X$. Is the raffle fair?
+
+6. A \$1 bet on a single number in American roulette pays a gain of \$35 with probability 1/38. Otherwise, you lose \$1. Compare the expected value and the standard deviation with those of a bet on red ($\mu = -0.053$ and $\sigma \approx 1.00$).
+
+7. The daily high temperature in a city in May has a mean of 77°F and a standard deviation of 9°F. Find the mean and standard deviation in degrees Celsius, where $C = \frac{5}{9}(F - 32)$.
+
+8. An insurance company sells a policy that pays \$20,000 if a certain event happens. The probability of the event is 0.004. How much should the company charge if it wants an expected gain of \$30 for each policy?
 
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
-1. Compute the mean: $E(W) = 0(0.1) + 1(0.2) + 2(0.4) + 3(0.3) = 0 + 0.2 + 0.8 + 0.9 = 1.9$.  The variance is
-$$
-\sum (w - 1.9)^2 P(W=w) = (0-1.9)^2\cdot 0.1 + (1-1.9)^2\cdot 0.2 + (2-1.9)^2\cdot 0.4 + (3-1.9)^2\cdot 0.3.
-$$
-Numerically this is $3.61(0.1) + 0.81(0.2) + 0.01(0.4) + 1.21(0.3) = 0.361 + 0.162 + 0.004 + 0.363 = 0.890$.  Thus $\sigma = \sqrt{0.890} \approx 0.944$.
-2. The standard deviation measures how far the values of a random variable typically fall from their average value.  A small standard deviation means the values cluster tightly around the mean; a larger standard deviation means the values are more spread out and vary more from trial to trial.
+
+1. The mean is $0(0.1) + 1(0.2) + 2(0.4) + 3(0.3) = 1.9$. The variance is
+
+    $$
+    \begin{aligned}
+    \sigma^2 &= (0-1.9)^2(0.1) + (1-1.9)^2(0.2) + (2-1.9)^2(0.4) + (3-1.9)^2(0.3)\\
+    &= 0.361 + 0.162 + 0.004 + 0.363 = 0.890
+    \end{aligned}
+    $$
+
+    so $\sigma_W = \sqrt{0.890} \approx 0.943$.
+
+2. It tells you how far the values typically fall from the mean. If it is small, the values are usually close to the mean. If it is large, they vary a lot from one trial to the next.
+
+3. $\frac{1}{6}(1 + 2 + 3 + 4 + 5 + 6) = \frac{21}{6} = 3.5$. You can't roll a 3.5. It is the average over many rolls.
+
+4. The mean is $0(0.35) + 1(0.30) + 2(0.20) + 3(0.10) + 4(0.05) = 1.2$. The variance is $1.44(0.35) + 0.04(0.30) + 0.64(0.20) + 3.24(0.10) + 7.84(0.05) = 1.36$, so the standard deviation is $\sqrt{1.36} \approx 1.17$.
+
+5. The net gains are \$995 with probability 1/500, \$245 with probability 2/500, and $-\$5$ with probability 497/500. The expected value is $\dfrac{995 + 2(245) - 497(5)}{500} = \dfrac{-1000}{500} = -\$2$. It isn't fair, but the point of the raffle is to raise money for the school.
+
+6. The expected value is $35\left(\frac{1}{38}\right) - 1\left(\frac{37}{38}\right) = -\frac{2}{38} \approx -0.053$, exactly the same as for red. The variance is $(35.053)^2\left(\frac{1}{38}\right) + (-0.947)^2\left(\frac{37}{38}\right) \approx 33.2$, so the standard deviation is about \$5.76. The bet on a single number is much riskier, with the same average loss.
+
+7. The mean is $\frac{5}{9}(77 - 32) = 25$°C. The standard deviation is $\frac{5}{9}(9) = 5$°C. The 32 has no effect on the standard deviation.
+
+8. The expected payment is $20000(0.004) = \$80$. To gain \$30 on average, the company should charge \$110.
+
 :::
 
 ## The Binomial Distribution {#sec-binomial}
 
 > "If people do not believe that mathematics is simple, it is only because they do not realize how complicated life is." -John Louis von Neumann
 
+How many of 20 patients will have a side effect? How many of 12 seeds will sprout? How many of 1,000 voters support a candidate? These questions have the same structure. We do something a certain number of times, each time it either happens or it doesn't, and we count how many times it happened. There is a probability distribution for all of them.
 
-Many count variables in medicine and biology arise from a simple process: you perform the same experiment $n$ times, each time there are only two possible outcomes (success or failure), and the probability of success stays the same from trial to trial.  The random variable that counts the number of successes in these $n$ trials is said to follow a **binomial distribution**.  We denote it by $X \sim \mathrm{Bin}(n,p)$, where:
+### When do we have a binomial random variable?
 
-- $n$ is the number of independent trials.
-- $p$ is the probability of success on each trial.
+A **binomial random variable** counts the number of successes in a fixed number of trials. Four conditions have to be met:
 
-For the binomial model to be appropriate we must have:
+1. There is a *fixed number* of trials, $n$.
+2. Each trial has *two possible results*, called "success" and "failure."
+3. The *probability of success*, $p$, is the same for every trial.
+4. The trials are *independent*.
 
-1. A fixed number $n$ of trials.
-2. Each trial results in a *success* or *failure*.
-3. The probability $p$ of success is the same on every trial.
-4. The trials are independent of each other.
+If $X$ is the number of successes, we write $X \sim \text{Bin}(n,p)$. This is read "$X$ has a binomial distribution with $n$ trials and success probability $p$."
 
-### Motivating Example
+A "success" is just the thing we are counting. It doesn't have to be good. In a study of side effects, a success is a patient who gets sick.
 
-John Doe claims to possess extrasensory perception (ESP). An experiment is
-conducted in which a person in one room picks one of the integers 1, 2, 3, 4, 5
-at random and concentrates on it for one minute. In another room, John Doe
-identifies the number he believes was picked. The experiment is done with
-three trials. After the third trial, the random numbers are compared with
-John Doe’s predictions. Doe got the correct result twice.
+::: {.example title="Example 6.14: Is it binomial?"}
 
-If John Doe does not actually have ESP and is merely guessing the number,
-what is the probability that he’d make a correct guess on two of the three
-trials?
+*The number of heads in 20 flips of a fair coin.* Yes, with $n=20$ and $p=0.5$.
 
-Let $X$ = number of correct guesses in $n = 3$ trials. Then $X = 0, 1, 2, \text{ or } 3$.
+*The number of heads in 20 flips of a bent coin.* Yes. The probability of heads doesn't have to be 0.5. It only has to be the same on every flip.
 
-Let $p$ denote the probability of a correct guess for a given trial. 
+*The number of flips until the first head.* No. The number of trials isn't fixed.
 
-If Doe is
-guessing, $p = 0.2$ for Doe’s prediction of one of the five possible integers.
-Then, $1 - p = 0.8$ is the probability of an incorrect prediction on a given
-trial. 
+*The number of rainy days next week.* Probably not. There are 7 trials, but the chance of rain may be different on different days, and rain on Monday makes rain on Tuesday more likely.
 
+*The number of each blood type among 50 donors.* No, since there are more than two results. But the number with *type O* could be binomial. We can turn any categorical variable into success and failure.
 
-Denote the outcome on a given trial by $S$ or $F$, representing success or
-failure for whether Doe’s guess was correct or not. The table below shows the eight
-outcomes in the sample space for this experiment. For instance, $FSS$ represents a correct guess on the second and third trials. It also shows their probabilities by using the multiplication rule for independent events.
+*The number of aces in 5 cards dealt from a deck.* No. The cards are dealt without replacement, so the trials aren't independent.
 
-::: {style="text-align: center;"}
-![](images/06_07_esptable.png){width="4in"}
 :::
 
+### Working out the probabilities
 
-The three ways John Doe could make two correct guesses in three
-trials are $SSF$, $SFS$, and $FSS$. Each of these has probability equal to
+::: {.example title="Example 6.15: The cola challenge"}
+
+Mia says that she can recognize her favorite cola by taste. You give her four cups. One has her favorite, and the other three have store brands. She has to pick out her favorite. You do this three times, with the cups in a new random order each time, and she is right twice.
+
+If Mia can't really tell, and is only guessing, what is the probability of being right exactly twice?
+
+Let $X$ be the number of times she is right. If she is guessing, the probability of being right is 1/4 each time, so $X \sim \text{Bin}(3, 0.25)$. Write $S$ for a success and $F$ for a failure. The trials are independent, so we can multiply.
+
+| Outcome | Probability | $x$ | | Outcome | Probability | $x$ |
+| :---: | :---: | :---: | --- | :---: | :---: | :---: |
+| SSS | $(0.25)^3$ | 3 | | SFF | $(0.25)(0.75)^2$ | 1 |
+| SSF | $(0.25)^2(0.75)$ | 2 | | FSF | $(0.25)(0.75)^2$ | 1 |
+| SFS | $(0.25)^2(0.75)$ | 2 | | FFS | $(0.25)(0.75)^2$ | 1 |
+| FSS | $(0.25)^2(0.75)$ | 2 | | FFF | $(0.75)^3$ | 0 |
+
+Three of the outcomes have two successes. The order is different, but the probability is the same for each: $(0.25)^2(0.75) \approx 0.0469$. So
+
 $$
-(0.2)^2(0.8) = 0.032
+P(X=2) = 3(0.25)^2(0.75) \approx 0.141
 $$
 
+Someone who is guessing would do this well (exactly two right) about 14% of the time. That isn't very unusual, so we don't have much evidence that Mia can tell. We would need more trials.
 
-The total probability of two correct guesses (note these are mutually exclusive outcomes) is
+:::
+
+The answer had two parts: the *number of orders* that give two successes, times the *probability of each one*. This works for any $n$. The number of ways to choose which $x$ of the $n$ trials are the successes is a combination (@sec-05_04), and each order has $x$ successes and $n-x$ failures. This gives the **binomial formula**:
+
 $$
-\begin{align*}
-P(SSF\cup SFS \cup FSS) = & (0.2)^2(0.8) + (0.2)^2(0.8) + (0.2)^2(0.8)\\
-=& 3(0.2)^2(0.8)\\
-=& 3(0.032)\\ 
-=& 0.096
-\end{align*}
+P(X=x) = \binom{n}{x}\,p^x\,(1-p)^{n-x}, \qquad x=0, 1, 2, \ldots, n
 $$
 
-
-When the number of trials $n$ is large,
-it’s tedious to write out all the possible outcomes in the sample space. But there’s
-a formula you can use to find binomial probabilities for any $n$.
-
-
-### Probabilities for a Binomial Distribution
-
-Denote the probability of success on a trial by $p$. For $n$ independent trials, the probability of
-$x$ successes equals
-$$
-P(X) = \binom{n}{x}p^x(1-p)^{n-x}, \qquad x=0, 1, 2, \ldots, n
-$$
 where
-$$
-\binom{n}{x}=\frac{n!}{x!(n-x)!}
-$$
-
-
-Let's use this formula to find the probability that Doe would get only one correct in the previous section:
-$$
-\begin{align*}
-    P(1) &= \frac{3!}{1!(3-1)!}0.2^1(1-0.2)^{3-1}\\\\
-   & {=\frac{6}{1}0.2(0.8)^2}\\
-   &{ =.3840}
-\end{align*}
-$$
-
-
-### Check to See If Binomial Conditions Apply
-
-Before you use the binomial distribution, check that its three conditions apply.
-These are 
-
-(1) binary data (success or failure), 
-(2) the same probability of success for each trial (denoted by $p$), and 
-(3) a fixed number $n$ of independent trials.
-
-
-One scenario where the assumptions do not apply is when sampling from a small population **without replacement**. When this occurs, the assumption of independence does not hold since the probability of success will change after each trial. 
-
-**Guideline: Population and
-Sample Sizes to Use the Binomial**
-For sampling $n$ separate subjects
-from a population (that is, sampling
-without replacement), the exact
-probability distribution of the number
-of successes is too complex to discuss
-here, but the binomial distribution
-approximates it well when $n$ is less
-than 10% of the population size. In
-practice, sample sizes are usually small
-compared to population sizes, and this
-guideline is satisfied.
-
-
-### Mean and Standard Deviation  of the Binomial Distribution
- 
- Recall that the formula for the expected value of a discrete random variable is
-$$
-E(X) = \mu = \sum xP(X)
-$$
-
-
-If we  substitute in the binomial formula for $P(X)$ in the formula for expected value we get[^2]
-$$
-\begin{align*}
-E(X) &= \mu = \sum_{x=0}^n x \frac{n!}{x!(n-x)!}p^x(1-p)^{n-x}\\
-& {= np}
-\end{align*}
-$$
-
-
-::: {.callout-tip collapse="true" title="For those who want to see the math:"}
 
 $$
-\begin{align*}
-E[X]
-&= \sum_{x=0}^{n} x \, P(X=x) \\
-&= \sum_{x=0}^{n} x \binom{n}{x} p^{x}(1-p)^{\,n-x}.
-\end{align*}
+\binom{n}{x}=\frac{n!}{x!\,(n-x)!}
 $$
 
-$$
-\begin{align*}
-E[X]
-&= \sum_{x=1}^{n} x \binom{n}{x} p^{x}(1-p)^{\,n-x}
-\qquad (\text{the }x=0\text{ term is }0) \\
-&= \sum_{x=1}^{n} \left[n\binom{n-1}{x-1}\right] p^{x}(1-p)^{\,n-x}
-\qquad \left(\text{since } x\binom{n}{x}=n\binom{n-1}{x-1}\right) \\
-&= np \sum_{x=1}^{n} \binom{n-1}{x-1} p^{x-1}(1-p)^{\,n-x}.
-\end{align*}
-$$
+For the probability that Mia is right exactly once,
 
 $$
-\begin{align*}
-E[X]
-&= np \sum_{y=0}^{n-1} \binom{n-1}{y} p^{y}(1-p)^{\,(n-1)-y}
-\qquad (\text{let } y=x-1) \\
-&= np \cdot 1 \\
-&= np
-\end{align*}
+P(X=1) = \binom{3}{1}(0.25)^1(0.75)^2 = 3(0.25)(0.5625) \approx 0.422
 $$
 
+::: {.example title="Example 6.16: Vaccine side effects"}
 
-:::
+In a vaccine trial, each of 10 volunteers has a probability of 0.2 of having a sore arm the next day. Assume that the volunteers are independent. Then the number with a sore arm is $X \sim \text{Bin}(10, 0.2)$.
 
-
-
-So if we know the random variable is binomial, the expected value is just $E(X) =np$.
-
-The same thing can be done for the variance. 
-If we know the random variable is binomial, the variance and standard deviation are
-$$
-{\sigma^2=npq}\qquad\qquad{\sigma=\sqrt{npq}}
-$$
-
-::: {.callout-tip collapse="true" title="For those who want to see the math:"}
-
-
-We begin from the probability mass function
-$$
-P(X=x)=\binom{n}{x}p^x(1-p)^{,n-x}, \qquad x=0,1,\dots,n.
-$$
-
-Recall
-$$
-\mathrm{Var}(X)=E[X^2]-(E[X])^2,
-$$
-and from the previous result,
-$$
-E[X]=np.
-$$
-
-
-Compute $E[X(X-1)]$
-
-A useful identity is
-$$
-X^2 = X(X-1)+X.
-$$
-So we first compute $E[X(X-1)]$.
+*What is the probability that exactly 3 have a sore arm?*
 
 $$
-\begin{align}
-E[X(X-1)]
-&= \sum_{x=0}^{n} x(x-1)\binom{n}{x}p^x(1-p)^{,n-x} \\
-&= \sum_{x=2}^{n} x(x-1)\binom{n}{x}p^x(1-p)^{,n-x}
-\qquad (\text{terms }x=0,1\text{ vanish}) \\
-&= \sum_{x=2}^{n} n(n-1)\binom{n-2}{x-2}p^x(1-p)^{,n-x}
-\end{align}
-$$
-
-using the combinatorial identity
-$$
-x(x-1)\binom{n}{x}=n(n-1)\binom{n-2}{x-2}.
-$$
-
-Factor out constants and two powers of $p$:
-
-$$
-\begin{align}
-E[X(X-1)]
-&= n(n-1)p^2
-\sum_{x=2}^{n}
-\binom{n-2}{x-2}p^{x-2}(1-p)^{,n-x}.
-\end{align}
-$$
-
-Let $y=x-2$. Then $y=0,\dots,n-2$:
-
-$$
-\begin{align}
-E[X(X-1)]
-&= n(n-1)p^2
-\sum_{y=0}^{n-2}
-\binom{n-2}{y}p^{y}(1-p)^{(n-2)-y}.
-\end{align}
-$$
-
-Apply the binomial theorem:
-
-$$
-\begin{align}
-E[X(X-1)]
-&= n(n-1)p^2 (p+(1-p))^{n-2} \
-&= n(n-1)p^2.
-\end{align}
-$$
-
-Compute $E[X^2]$
-
-Using $X^2=X(X-1)+X$,
-
-$$
-\begin{align}
-E[X^2]
-&= E[X(X-1)] + E[X] \\
-&= n(n-1)p^2 + np.
-\end{align}
-$$
-
-Now apply the variance formula:
-
-$$
-\begin{align}
-\mathrm{Var}(X)
-&= E[X^2] - (E[X])^2 \\
-&= \left[n(n-1)p^2 + np\right] - (np)^2 \\
-&= n(n-1)p^2 + np - n^2p^2 \\
-&= np - np^2 \\
-&= np(1-p).
-\end{align}
-$$
-
-
-:::
-
-:::{.example title="Example 6.8: Vaccine side effects"}
-
-
-For a vaccine trial: each of 10 volunteers has a 0.2 probability of experiencing a side effect.  Let $X \sim \mathrm{Bin}(10, 0.2)$ be the number of side effects.  The probability of exactly $x$ side effects is
-$$
-P(X = x) = \binom{10}{x} 0.2^x 0.8^{10 - x}.
-$$
-For instance, the probability of exactly 3 participants experiencing side effects is
-$$
-\begin{align*}
+\begin{aligned}
 P(X=3) &= \binom{10}{3} (0.2)^3 (0.8)^{7}\\
 &= 120 \times 0.008 \times 0.2097152\\
-&\approx 0.2013
-\end{align*}
-$$
-The expected number of side effects is 
-$$
-E(X)=10\times 0.2=2
-$$ 
-and the standard deviation is 
-$$
-\sigma = \sqrt{10 \times 0.2 \times 0.8}\approx 1.265
+&\approx 0.201
+\end{aligned}
 $$
 
-A bar chart of the distribution shows that most of the probability mass is centered around 2:
+*What is the probability that at most 1 does?*
+
+$$
+P(X \le 1) = P(X = 0) + P(X=1) = 0.107 + 0.268 = 0.376
+$$
+
+(The two parts are 0.1074 and 0.2684, so the total is 0.3758.)
+
+*What is the probability that at least 2 do?* Adding up the values from 2 to 10 would take a long time. Use the complement:
+
+$$
+P(X\ge 2) = 1 - P(X \le 1) = 1 - 0.376 = 0.624
+$$
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-library(tidyverse)
-side_effects <- tibble(
-  k = 0:10,
-  prob = dbinom(k, size = 10, prob = 0.2)
-)
-
-ggplot(side_effects, aes(x = factor(k), y = prob)) +
-  geom_col(fill = "#c51b8a") +
-  labs(x = "Number of side effects $X$", y = "Probability",
-       title = "Binomial distribution: X ~ Bin(10, 0.2)") +
-  theme_minimal()
+#| label: fig-06_vax
+#| fig-cap: The binomial distribution with n = 10 and p = 0.2.
+#| fig-height: 3
+tibble(x = 0:10, p = dbinom(x, 10, 0.2)) |>
+  ggplot(aes(x, p)) +
+  geom_col(fill = blue, width = 0.75) +
+  scale_x_continuous(breaks = 0:10) +
+  labs(x = "Number of volunteers with a sore arm", y = "Probability") +
+  theme(panel.grid.minor.x = element_blank())
 ```
 
-:::
-
-:::{.example title="Example 6.9: Gene carriers"}
-
-Suppose a particular allele is present in 10% of a plant population.  If you examine 12 randomly selected plants, the number $Y$ of plants carrying the allele follows $\mathrm{Bin}(n=12, p=0.10)$.  
-
-The probability of exactly $x$ carriers is 
-$$
-\binom{12}{x} 0.1^x 0.9^{12-x}
-$$  
-The expected number of carriers is $12 \times 0.10 = 1.2$ and the standard deviation is $\sqrt{12 \times 0.10 \times 0.90} \approx 1.039$.  
-
-The probability of *at least one* carrier is 
-$$
-1 - P(Y=0) = 1 - (0.9)^{12} \approx 0.717
-$$
-meaning there is a 71.7% chance of finding at least one resistant plant in 12.
+The probabilities for 7 or more are not zero in @fig-06_vax. They are just too small to see.
 
 :::
 
-:::{.example title="Example 6.10: Counting positive results"}
+::: {.example title="Example 6.17: At least one carrier"}
 
-Biologists often perform assays where each sample has a probability $p$ of yielding a positive result.  If you test $n$ independent samples, the number of positives follows a binomial distribution.  For example, if you test 6 fruit flies for a particular gene with presence rate 0.3, the distribution of $X \sim \mathrm{Bin}(6, 0.3)$ is:
+Suppose 10% of the plants in a large population carry a certain gene. If you examine 12 randomly chosen plants, what is the probability that at least one of them carries it?
 
-| $x$ | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
-|---|---|---|---|---|---|---|---|
-| $P(X=x)$ | $(0.7)^6$ | $6(0.3)(0.7)^5$ | $15(0.3^2)(0.7^4)$ | … | … | … | $(0.3)^6$ |
+The number of carriers is $Y \sim \text{Bin}(12, 0.10)$.
 
-The probabilities can be computed by hand or with software.
+$$
+P(Y \ge 1) = 1 - P(Y = 0) = 1 - (0.9)^{12} \approx 0.718
+$$
+
+Even with 12 plants, there is a 28% chance of missing the gene completely. How many plants would you need for a 95% chance of finding at least one? We need $(0.9)^n \le 0.05$. Trying some values, $(0.9)^{28} \approx 0.052$ and $(0.9)^{29} \approx 0.047$, so you would need 29.
 
 :::
 
-### Working in JMP 
+### The shape of a binomial distribution
 
-JMP has built‑in tools for the binomial distribution:
+@fig-06_shapes shows nine binomial distributions. The shape depends on both $p$ and $n$.
 
-1. **Probability Calculator.**  Choose **Help → Probability Calculator**, select *Binomial* as the distribution, and specify $n$ and $p$.  You can then compute probabilities for specific values (e.g., $P(X=3)$), cumulative probabilities (e.g., $P(X \le 3)$), and tail probabilities (e.g., $P(X \ge 5)$).  The calculator displays both numerical results and a dynamic bar chart.
-2. **Simulate binomial counts.**  Add a new column and set its formula to `Random Binomial(n, p)`.  Generate many rows to see the empirical distribution, and analyse it with **Distribution**.  This is a good way to build intuition for binomial variability.
-3. **Expected value and standard deviation.**  JMP’s probability calculator reports the mean and standard deviation for the chosen $n$ and $p$.  You can also compute them manually using formula columns (`n*p` and `sqrt(n*p*(1-p))`).
+```{r}
+#| echo: false
+#| label: fig-06_shapes
+#| fig-cap: Binomial distributions for three values of p and three values of n.
+#| fig-height: 5
+#| fig-width: 7.5
+expand_grid(n = c(5, 20, 100), p = c(0.1, 0.5, 0.9)) |>
+  mutate(d = map2(n, p, \(n, p) tibble(x = 0:n, pr = dbinom(x, n, p)))) |>
+  unnest(d) |>
+  mutate(nl = fct_inorder(paste("n =", n)), pl = fct_inorder(paste("p =", p))) |>
+  ggplot(aes(x, pr)) +
+  geom_col(fill = blue, width = 0.8) +
+  facet_grid(pl ~ nl, scales = "free_x") +
+  labs(x = "Number of successes", y = "Probability") +
+  theme(panel.spacing.y = unit(1, "lines"))
+```
+
+* If $p = 0.5$, the distribution is symmetric.
+* If $p$ is small, it is skewed to the right. If $p$ is large, it is skewed to the left.
+* As $n$ gets larger, the skewness gets weaker, and the distribution looks more and more like a bell. This happens even when $p$ isn't 0.5, although it takes a larger $n$. We will use this fact in @sec-08_02.
+
+### The mean and standard deviation
+
+We could find the mean of a binomial random variable with $\sum x\,P(X=x)$. Fortunately, there is a shortcut. If $X \sim \text{Bin}(n, p)$, then
+
+$$
+\mu = np \qquad\qquad \sigma^2 = np(1-p) \qquad\qquad \sigma=\sqrt{np(1-p)}
+$$
+
+(Some books write $q$ for $1-p$, so that $\sigma = \sqrt{npq}$.)
+
+The formula for the mean is what you would guess. If 20% of people get a sore arm, then out of 10 people we expect $10(0.2) = 2$. These formulas are only for binomial random variables.
+
+::: {.callout-tip collapse="true" title="For those who want to see the math: the mean"}
+
+$$
+\begin{aligned}
+E(X)
+&= \sum_{x=0}^{n} x \binom{n}{x} p^{x}(1-p)^{n-x}\\
+&= \sum_{x=1}^{n} x \binom{n}{x} p^{x}(1-p)^{n-x}
+&& (\text{the }x=0\text{ term is }0) \\
+&= \sum_{x=1}^{n} n\binom{n-1}{x-1} p^{x}(1-p)^{n-x}
+&& \left(\text{since } x\tbinom{n}{x}=n\tbinom{n-1}{x-1}\right) \\
+&= np \sum_{x=1}^{n} \binom{n-1}{x-1} p^{x-1}(1-p)^{n-x}\\
+&= np \sum_{y=0}^{n-1} \binom{n-1}{y} p^{y}(1-p)^{(n-1)-y}
+&& (\text{let } y=x-1) \\
+&= np
+\end{aligned}
+$$
+
+The last sum is 1 because it adds up all of the probabilities for a binomial distribution with $n-1$ trials.
+
+:::
+
+::: {.callout-tip collapse="true" title="For those who want to see the math: the variance"}
+
+We use the fact that the variance of any random variable can be written as
+
+$$
+\sigma^2=E(X^2)-[E(X)]^2
+$$
+
+We know that $E(X)=np$, so we need $E(X^2)$. Since $X^2 = X(X-1)+X$, we start with $E[X(X-1)]$. The terms for $x=0$ and $x=1$ are 0, so
+
+$$
+\begin{aligned}
+E[X(X-1)]
+&= \sum_{x=2}^{n} x(x-1)\binom{n}{x}p^x(1-p)^{n-x}\\
+&= \sum_{x=2}^{n} n(n-1)\binom{n-2}{x-2}p^x(1-p)^{n-x}
+&& \left(\text{since } x(x-1)\tbinom{n}{x}=n(n-1)\tbinom{n-2}{x-2}\right)\\
+&= n(n-1)p^2 \sum_{x=2}^{n}\binom{n-2}{x-2}p^{x-2}(1-p)^{n-x}\\
+&= n(n-1)p^2\sum_{y=0}^{n-2}\binom{n-2}{y}p^{y}(1-p)^{(n-2)-y}
+&& (\text{let } y=x-2)\\
+&= n(n-1)p^2
+\end{aligned}
+$$
+
+Again, the last sum is 1 because it adds up all of the probabilities for a binomial distribution. Then
+
+$$
+E(X^2) = E[X(X-1)] + E(X) = n(n-1)p^2 + np
+$$
+
+and
+
+$$
+\begin{aligned}
+\sigma^2 &= n(n-1)p^2 + np - (np)^2 \\
+&= n^2p^2 - np^2 + np - n^2p^2 \\
+&= np - np^2 \\
+&= np(1-p)
+\end{aligned}
+$$
+
+:::
+
+For the vaccine trial, the mean is $10(0.2) = 2$ and the standard deviation is $\sqrt{10(0.2)(0.8)} \approx 1.26$. A typical group of 10 volunteers will have 2 sore arms, give or take about 1.
+
+For a given $n$, the standard deviation is largest when $p = 0.5$. That makes sense. If nearly everyone (or nearly no one) is a success, then there isn't much room for the count to vary.
+
+### When is a result unusual?
+
+Many questions in statistics come down to this: *if a certain claim were true, how surprising would our data be?* The binomial distribution lets us answer that for counts.
+
+::: {.example title="Example 6.18: Guessing on a quiz"}
+
+A quiz has 20 multiple choice questions, each with 4 choices. A student gets 10 right and says it was all guessing. Do you believe it?
+
+If the student was guessing, the number of correct answers is $X \sim \text{Bin}(20, 0.25)$. The mean is $20(0.25)=5$, and the standard deviation is $\sqrt{20(0.25)(0.75)} \approx 1.94$. A score of 10 has a z-score of $(10 - 5)/1.94 \approx 2.6$, which is quite far from the mean.
+
+With software, the probability of getting 10 *or more* is $P(X \ge 10) \approx 0.014$.
+
+```{r}
+#| echo: false
+#| label: fig-06_quiz
+#| fig-cap: Number of correct answers for a student who guesses on 20 questions. The orange bars show 10 or more.
+#| fig-height: 3.2
+tibble(x = 0:20, p = dbinom(x, 20, 0.25)) |>
+  ggplot(aes(x, p, fill = x >= 10)) +
+  geom_col(width = 0.8) +
+  annotate("text", x = 12.2, y = 0.04, label = "P(X \u2265 10) = 0.014", hjust = 0, size = 4, color = orange) +
+  scale_fill_manual(values = c(blue, orange)) +
+  scale_x_continuous(breaks = seq(0, 20, 2)) +
+  labs(x = "Number correct", y = "Probability") +
+  theme(legend.position = "none")
+```
+
+A student who is guessing would do this well only about 1.4% of the time. Either this was a very lucky day, or the student knew some of the answers.
+
+:::
+
+Why did we use "10 or more" instead of "exactly 10"? When there are many possible values, *every* one of them has a small probability. If you flip a fair coin 100 times, the chance of exactly 50 heads is only 0.08, and that is the most likely result there is. To judge whether a result is unusual, we ask how likely it is to get something *at least as extreme*.
+
+::: {.example title="Example 6.19: Back to the coin in Chapter 1"}
+
+In @sec-01_01, somebody claimed to have a coin that lands on heads 90% of the time. At that point we just gave you the chances. Now you can see where they came from. For 20 flips, the number of heads is $\text{Bin}(20, 0.5)$ if the coin is fair and $\text{Bin}(20, 0.9)$ if the claim is true. These are the two distributions in @fig-01_coin.
+
+* In the first set of flips, there were 11 heads. If the claim were true, $P(X \le 11) \approx 0.00006$.
+* In the second set, there were 17 heads. If the coin were fair, $P(X\ge 17) \approx 0.0013$. If the claim were true, $P(X\ge 17) \approx 0.867$.
+
+But remember what those 20 flips were. They were chosen for the example *because* of the long streak. The binomial distribution tells us what to expect from 20 flips that were chosen before we saw them. It can't tell us how unusual a result is if we went looking for it.
+
+:::
+
+If $n$ is large and $p$ isn't too close to 0 or 1, the distribution is roughly a bell, and the Empirical Rule (@sec-04_04) works well. For 100 flips of a fair coin, $\mu = 50$ and $\sigma = 5$. The number of heads should be between 40 and 60 about 95% of the time. (The exact probability is 0.965.)
+
+### Sampling without replacement
+
+Most samples are taken without replacement, so the trials aren't quite independent. We saw in @sec-05_02 that this hardly matters if the sample is less than 10% of the population. Here is what it does to a binomial probability.
+
+::: {.example title="Example 6.20: Defective batteries"}
+
+In a box of 10 batteries, 4 are defective. You take out 5. Let $X$ be the number of defective ones that you get. Is it binomial with $n=5$ and $p=0.4$?
+
+No. The sample is half of the box. You can't even get $X=5$, since there are only 4 defective batteries. But if you take 5 from a shipment of 1,000 batteries, 400 of which are defective, the binomial distribution is almost exactly right.
+
+```{r}
+#| echo: false
+#| label: fig-06_hyper
+#| fig-cap: Number of defective batteries in a sample of 5. Bars show the exact probabilities, and points show the binomial distribution.
+#| fig-height: 3
+#| fig-width: 7.5
+bind_rows(tibble(x = 0:5, p = dhyper(x, 4, 6, 5), panel = "Box of 10"),
+          tibble(x = 0:5, p = dhyper(x, 400, 600, 5), panel = "Shipment of 1,000")) |>
+  mutate(b = dbinom(x, 5, 0.4)) |>
+  ggplot(aes(x)) +
+  geom_col(aes(y = p), fill = "#a6cde3", width = 0.75) +
+  geom_point(aes(y = b), color = orange, size = 2.5) +
+  facet_wrap(~ panel) +
+  scale_x_continuous(breaks = 0:5) +
+  labs(x = "Number of defective batteries", y = "Probability") +
+  theme(panel.grid.minor.x = element_blank())
+```
+
+In the box of 10, the exact probability of getting 2 defective batteries is 0.476, and the binomial formula gives 0.346. In the shipment, both are about 0.346.
+
+:::
+
+When people are sampled from a city or a country, the sample is nearly always far below 10% of the population, so this isn't usually a concern.
+
+### Things to watch out for
+
+#### Trials that aren't independent
+
+This is the condition that fails most often. Contagious diseases spread within families. Students in the same class have the same teacher. A machine that makes one bad part often makes several in a row. In cases like these, the count usually varies *more* than the binomial distribution says it should.
+
+::: {.example title="Example 6.21: Overbooked flights"}
+
+An airline sells 105 tickets for a plane with 100 seats, because about 5% of passengers don't show up. What is the probability that more than 100 people come?
+
+If the passengers are independent, the number who show up is $X \sim \text{Bin}(105, 0.95)$. The mean is $105(0.95) = 99.75$, and with software, $P(X > 100) \approx 0.392$. The airline would have to turn someone away on about 39% of its flights, so it should probably sell fewer tickets.
+
+But are the passengers independent? Families travel together, and they show up together or miss the flight together. If a connecting flight is late, ten passengers might be missing at once. The binomial distribution is a reasonable starting point here, but the real probability could be quite different.
+
+:::
+
+#### Forgetting the $\binom{n}{x}$
+
+The probability of 3 successes in 10 trials is not $(0.2)^3(0.8)^7$. That is the probability of one *particular* order, such as three successes followed by seven failures. There are 120 orders.
+
+#### Forgetting the failures
+
+It is also not $\binom{10}{3}(0.2)^3$. "Exactly 3" means that the other 7 are failures, and that has a probability too.
+
+#### Making $p$ and $x$ describe different things
+
+If $p$ is the probability that a patient is *cured*, then $x$ has to be the number of patients who are cured. To find the probability that 2 out of 8 are *not* cured, either use $1-p$ with $x=2$ or use $p$ with $x = 6$. Both give the same answer.
+
+#### "At least" with software
+
+Most software gives $P(X \le x)$. To find $P(X \ge 10)$, use $1 - P(X \le 9)$.
+
+#### The most likely value isn't guaranteed
+
+If a basketball player makes 80% of her free throws, the most likely number in 10 shots is 8. But the probability of making exactly 8 is only about 0.30. Seven shots out of 10 is no reason to think that anything is wrong.
+
+### Working in JMP
+
+* **For a single probability,** use the calculator under **Student → Applets → Distribution Calculator** (in the Student Edition). Choose *Binomial*, and enter $n$ and $p$. You can find $P(X = x)$, $P(X \le x)$, and $P(X\ge x)$.
+
+* **For a whole table,** make a column with the values 0 to $n$. Then add columns with formulas. `Binomial Probability(0.2, 10, :x)` gives $P(X=x)$, and `Binomial Distribution(0.2, 10, :x)` gives $P(X\le x)$. In both of these, $p$ comes first, then $n$.
+
+* **To simulate,** use the formula `Random Binomial(10, 0.2)`. In this one, $n$ comes first.
 
 ### Recap
 
 | **Keyword** | **Definition** |
-|-------------|---------------|
-| **binomial distribution** | The distribution of the number of successes in $n$ independent trials with success probability $p$. |
-| **binomial pmf** | $P(X=x) = \binom{n}{x} p^x (1-p)^{n-x}$ for $x=0,\dots,n$. |
-
+| --- | --- |
+| **Binomial random variable** | The number of successes in $n$ independent trials, each with the same probability of success $p$; written $X \sim \text{Bin}(n,p)$. |
+| **Success** | The result that we are counting (it doesn't have to be good). |
+| **Binomial formula** | $P(X=x) = \binom{n}{x} p^x (1-p)^{n-x}$ for $x=0,1,\ldots,n$ |
+| **Binomial mean** | $\mu = np$ |
+| **Binomial standard deviation** | $\sigma = \sqrt{np(1-p)}$ |
+| **10% condition** | If the sample is less than 10% of the population, the binomial distribution can be used for samples taken without replacement. |
 
 ### Check your understanding
 
-:::{.callout-note collapse=false title="Problems"}
+::: {.callout-note collapse="false" title="Problems"}
 
-1. An antibiotic cures a bacterial infection in 75 % of cases.  In a study of 8 independent patients, let $X$ be the number of patients cured.  Compute:
+1. An antibiotic cures a bacterial infection in 75% of cases. In a study of 8 independent patients, let $X$ be the number of patients who are cured. Find
 
-    a) $P(X=6)$.  
-    b) $P(X\le 4)$.  
-    c) $E$X$$ and $\sigma$ 
-2. A gene occurs in 15% of the population.  You sample 10 individuals at random.  What is the probability that exactly 2 individuals carry the gene?  What is the probability that at least one individual carries the gene?  
-3. A researcher flips a biased coin (probability of heads is 0.6) 5 times.  Does the number of heads follow a binomial distribution?  Why or why not?  
-4. Describe a real‑world scenario where the binomial model would **not** be appropriate even though the outcome is a count of successes.  Explain which assumption is violated. 
+    a) $P(X=6)$
+    b) $P(X\le 4)$ (use software)
+    c) $E(X)$ and $\sigma$
+
+2. A gene occurs in 15% of a large population. You sample 10 people at random. What is the probability that exactly 2 of them carry the gene? What is the probability that at least one of them does?
+
+3. A researcher flips a biased coin (the probability of heads is 0.6) 5 times. Does the number of heads have a binomial distribution? Why or why not?
+
+4. Describe a real situation where the binomial distribution would *not* be appropriate, even though we are counting successes. Which condition isn't met?
+
+5. For a particular gene, 30% of fruit flies are carriers. You test 6 randomly chosen flies.
+
+    a) Complete the table.
+
+        | $x$ | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
+        | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+        | $P(X=x)$ | 0.118 | 0.303 | ? | 0.185 | ? | 0.010 | 0.001 |
+
+    b) What is the probability that more than half of the flies are carriers?
+
+6. A basketball player makes 80% of her free throws. Assume that the shots are independent. In 10 shots, find the probability that she makes exactly 7, and find the mean and standard deviation of the number she makes.
+
+7. About 10% of people are left-handed. A class of 30 students has 8 who are left-handed. Find the mean and standard deviation of the number of left-handed students in a random group of 30. Is 8 unusual? If so, does it mean that something other than chance is going on? (Software gives $P(X \ge 8) \approx 0.008$.)
+
+8. A factory says that 2% of its light bulbs are defective. A store tests 50 bulbs from a very large shipment and will send the shipment back if 4 or more are defective.
+
+    a) If the factory's claim is true, what is the expected number of defective bulbs?
+    b) If the claim is true, what is the probability that none are defective?
+    c) If the claim is true, software gives $P(X \le 3) \approx 0.982$. What is the probability that the store sends back a shipment that is as good as the factory says?
+
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
-1. Here $X \sim \mathrm{Bin}(n=8,p=0.75)$. a) $P(X=6) = \binom{8}{6} 0.75^6 0.25^2 = 28 \times 0.1779785 \times 0.0625 \approx 0.311$.  b) $P(X\le 4) = \sum_{x=0}^4 \binom{8}{x} 0.75^x 0.25^{8-x} \approx 0.0081$ (you can compute this with a calculator or software).  c) The mean is $E$X$=8\times 0.75=6$ and the standard deviation is $\sigma_X=\sqrt{8\times 0.75 \times 0.25}=\sqrt{1.5}\approx 1.225$.  
-2. Let $Y \sim \mathrm{Bin}(10,0.15)$.  Then $P(Y=2) = \binom{10}{2} (0.15)^2 (0.85)^8 \approx 45 \times 0.0225 \times 0.27249 \approx 0.276$.  The probability of at least one carrier is $1 - P(Y=0) = 1 - 0.85^{10} \approx 1 - 0.1969 = 0.8031$.  
-3. Yes.  Each flip is a trial with two outcomes (heads or tails), the probability of heads is the same (0.6) on each flip, and the flips are assumed independent.  Therefore the number of heads in 5 flips follows $\mathrm{Bin}(5,0.6)$.  
-4. Suppose we sample 10 patients from a small village where tuberculosis is contagious and individuals tend to be exposed through one another.  Let $X$ be the number of infected patients.  Even if each individual infection has some probability $p$, the infections are **not independent**: once one person is infected, the chance that their neighbor is infected rises.  This dependence violates the independent‑trials assumption of the binomial model, so $X$ would not follow a binomial distribution.
+
+1. Here $X \sim \text{Bin}(8, 0.75)$.
+
+    a) $P(X=6) = \binom{8}{6} (0.75)^6 (0.25)^2 = 28 (0.1779785)(0.0625) \approx 0.311$.
+    b) $P(X\le 4) \approx 0.114$.
+    c) $E(X) = 8(0.75) = 6$ and $\sigma=\sqrt{8(0.75)(0.25)}=\sqrt{1.5}\approx 1.22$.
+
+2. Let $Y \sim \text{Bin}(10,0.15)$. Then $P(Y=2) = \binom{10}{2} (0.15)^2 (0.85)^8 = 45(0.0225)(0.27249) \approx 0.276$. The probability of at least one is $1 - (0.85)^{10} \approx 1 - 0.197 = 0.803$.
+
+3. Yes. There are 5 trials, each one is heads or tails, the probability of heads is always 0.6, and the flips are independent. The coin doesn't have to be fair. The number of heads is $\text{Bin}(5, 0.6)$.
+
+4. One example: choose 10 people from a small village where tuberculosis is spreading, and count how many are infected. The people aren't independent, because they can catch it from each other. If one person is infected, it is more likely that their neighbors are too.
+
+5. (a) $P(X=2) = \binom{6}{2}(0.3)^2(0.7)^4 = 15(0.09)(0.2401) \approx 0.324$, and $P(X=4) = \binom{6}{4}(0.3)^4(0.7)^2 = 15(0.0081)(0.49) \approx 0.060$. (b) More than half means 4, 5, or 6, so the probability is about $0.060 + 0.010 + 0.001 = 0.071$. (Without rounding first, it is 0.070.)
+
+6. $P(X=7) = \binom{10}{7}(0.8)^7(0.2)^3 = 120(0.2097152)(0.008) \approx 0.201$. The mean is $10(0.8) = 8$, and the standard deviation is $\sqrt{10(0.8)(0.2)} \approx 1.26$. (The probability is the same as for 3 sore arms in the vaccine example. Making 7 with $p=0.8$ is the same as missing 3 with $p=0.2$.)
+
+7. The mean is $30(0.1) = 3$, and the standard deviation is $\sqrt{30(0.1)(0.9)} \approx 1.64$. A count of 8 is about 3 standard deviations above the mean, and the probability of 8 or more is less than 1%, so it is unusual for a random group. It may still be chance. There are a great many classes of 30, and a few of them will have 8 or more. It would be more convincing if there were a reason, such as a class for left-handed pitchers.
+
+8. (a) $50(0.02) = 1$. (b) $(0.98)^{50} \approx 0.364$. (c) $1 - 0.982 = 0.018$. The store will send back a good shipment about 1.8% of the time.
+
 :::

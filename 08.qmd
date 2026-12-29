@@ -1,758 +1,1138 @@
 # Sampling Distributions
 
+```{r}
+#| echo: false
+library(tidyverse)
+theme_set(theme_minimal() + theme(panel.spacing.x = unit(1.4, "lines")))
 
-
+blue <- "#2c7fb8"
+light <- "#a6cde3"
+orange <- "#d95f0e"
+comma0 <- \(n) format(n, big.mark = ",", scientific = FALSE, trim = TRUE)
+```
 
 ## Data, Probability and Sampling Distributions {#sec-08_01}
 
 > “While nothing is more uncertain than a single life, nothing is more certain than the average duration of a thousand lives.” – Elizur Wright
 
-The leap from simply *describing data* to making *decisions about unknown populations* depends on understanding **sampling distributions**. Up to this point, we have focused on two main tasks:
+A news report says that 46% of voters support a new tax. The poll behind it asked 1,000 people. If another group had asked 1,000 different people on the same day, would they also have gotten 46%? Probably not. They might have gotten 44% or 47%.
 
-* describing what we observe in a single dataset, and
-* modeling randomness using probability distributions.
+That is a problem. We want to know about *all* voters, and our answer depends on which 1,000 people we happened to call. To know how much to trust the 46%, we need to know how much the answer changes from one sample to the next. That is what this chapter is about. It connects the probability of the last three chapters to the statistical inference in the rest of the book.
 
-Statistical inference—confidence intervals, hypothesis tests, and many modeling tools—requires one more layer of thinking. Instead of asking only *“What does this sample look like?”*, we must ask:
+### Parameters and statistics
 
-> *How would this statistic behave if we repeated the sampling process over and over?*
+First, a reminder of two words from Chapter 1.
 
-That question leads us directly to the idea of a **sampling distribution**.
+A **parameter** is a number that describes a *population*. It is fixed, but we usually don't know it.
 
-Before developing that concept, it is essential to clearly distinguish three different kinds of distributions that appear throughout statistics. Although they are related, they answer very different questions.
+A **statistic** is a number that describes a *sample*. We can calculate it from our data, but it changes from sample to sample.
 
+| | Parameter (population) | Statistic (sample) |
+| --- | :---: | :---: |
+| **Mean** | $\mu$ | $\bar x$ |
+| **Standard deviation** | $\sigma$ | $s$ |
+| **Proportion** | $p$ | $\hat p$ |
 
-### Three distributions you will encounter
+The symbol $\hat p$ is read "p-hat." We use a statistic to estimate the matching parameter. We hope that $\hat p$ is close to $p$, but we don't expect them to be equal. The difference is called **sampling error**. In spite of the name, it isn't a mistake. It is there because we only looked at part of the population.
 
-#### The data distribution
+### A small example that we can finish
 
-The **data distribution** is the distribution of the raw observations in a single sample. It is what you actually see when you collect data.
+::: {.example title="Example 8.1: Which eye is dominant?"}
 
-* It is *empirical* (based on observed values).
-* It changes from sample to sample.
-* It is typically displayed with a histogram, dotplot, or boxplot.
+Most people have a dominant eye, in the same way that they have a dominant hand. Here are the dominant eyes (left or right) of 20 students in introductory statistics classes. For this example, we will pretend that these 20 students are the *whole population*.
 
-**Example.** If you measure the blood pressures of 50 patients and plot a histogram of those 50 values, you are looking at the *data distribution*.
+$$
+\text{L L R R L \quad L L L R L \quad R L L R R \quad R R R R R}
+$$
 
-This distribution answers the descriptive question:
+Nine of the 20 are left-eye dominant, so the population proportion is $p = 9/20 = 0.45$.
 
-> *What does this particular sample look like?*
+Now suppose that we don't know this, and we can only ask 5 of the students, chosen at random. One such sample was
 
+$$
+\text{L R R L R}
+$$
 
-#### The probability distribution
+The sample proportion is $\hat p = 2/5 = 0.40$. That is close to 0.45, but it isn't equal to it. In fact, with a sample of 5, it *can't* be. The only possible values of $\hat p$ are 0, 0.2, 0.4, 0.6, 0.8, and 1.
 
-A **probability distribution** is a theoretical model for how individual values behave in the population.
+Other samples would have given other values. How many samples are there? The order doesn't matter, so this is a combination (@sec-05_04):
 
-* It describes the long-run behavior of a random variable.
-* It is defined mathematically (for example, normal, binomial, or uniform).
-* It represents our assumptions about the population.
+$$
+\binom{20}{5} = 15{,}504
+$$
 
-You can think of it as the *data-generating mechanism* for individual observations.
+That is a small number for a computer. We can take *every possible sample* and calculate $\hat p$ for each one.
 
-**Example.** We might assume adult systolic blood pressure in a population follows approximately a normal distribution with mean $\mu$ and standard deviation $\sigma$.
+| $\hat p$ | 0 | 0.2 | 0.4 | 0.6 | 0.8 | 1 |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Number of samples** | 462 | 2,970 | 5,940 | 4,620 | 1,386 | 126 |
+| **Probability** | 0.030 | 0.192 | 0.383 | 0.298 | 0.089 | 0.008 |
 
-This distribution answers the modeling question:
-
-> *How do individual observations vary in the population?*
-
-
-#### The sampling distribution
-
-The **sampling distribution** is the distribution of a *statistic* (such as a sample mean, sample median, or sample proportion) computed from *all possible samples of a fixed size $n$*.
-
-Key features:
-
-* It is also theoretical.
-* It concerns *statistics*, not raw data.
-* It describes the variability caused by the sampling process itself.
-
-Formally: The sampling distribution of a statistic is the probability distribution of all possible values of that statistic when all possible samples of size $n$ are drawn from the population.
-
-This distribution answers the inferential question:
-
-> *How much would our statistic vary if we repeated the study many times?*
-
-This is the critical bridge to statistical inference.
-
-
-#### Why the distinction matters
-
-These three distributions live at *different levels*:
-
-* **Data distribution** → variability among individual observations in one sample
-* **Probability distribution** → theoretical model for individual observations
-* **Sampling distribution** → variability of a statistic across repeated samples
-
-Students often confuse the last two. A helpful rule of thumb is:
-
-**Probability distributions describe** ***individuals***.\
-**Sampling distributions describe** ***statistics***.
-
-:::{.example collapse="false" title="Example 8.1: Salamander lengths"}
-
-Imagine an ecologist studying the lengths of salamanders in a particular swamp.
-
-*Population (conceptual starting point).*
-Suppose the true salamander lengths in the swamp follow a right-skewed probability distribution: most animals are small, but a few grow unusually long. This underlying model is the **probability distribution** of salamander length.
-
-*Single field study.*
-The ecologist randomly captures, measures, and releases 20 salamanders. The histogram of those 20 measured lengths is the **data distribution**. If she repeated the fieldwork tomorrow, she would likely get a slightly different histogram.
-
-*Repeated sampling thought experiment.*
-Now imagine she repeats the same 20-salamander study hundreds or thousands of times, each time computing the *sample mean length*. If we plotted a histogram of all those sample means, that histogram would be the **sampling distribution of the sample mean**.
-
-Notice the shift in focus:
-
-* The data distribution describes **individual salamanders**.
-* The sampling distribution describes **the sample mean across studies**.
+```{r}
+#| echo: false
+#| label: fig-08_eye
+#| fig-cap: The sampling distribution of the sample proportion for samples of 5 from the population of 20 students. The dashed line is the population proportion, 0.45.
+#| fig-height: 3
+tibble(k = 0:5, p = dhyper(k, 9, 11, 5)) |>
+  ggplot(aes(k / 5, p)) +
+  geom_col(width = 0.13, fill = blue) +
+  geom_vline(xintercept = 0.45, linetype = "dashed", color = "red") +
+  scale_x_continuous(breaks = seq(0, 1, 0.2)) +
+  labs(x = "Sample proportion", y = "Probability") +
+  theme(panel.grid.minor = element_blank())
+```
 
 :::
 
+@fig-08_eye is our first **sampling distribution**: the probability distribution of a statistic over all possible samples of the same size. It answers the questions we care about.
 
+* *Where is it centered?* The mean of this distribution is exactly 0.45, the population proportion. Some samples are too high and some are too low, but on average they are right.
+* *How often are we close?* The probability of a sample proportion of 0.4 or 0.6 is $0.383 + 0.298 = 0.681$.
+* *How often are we far off?* The probability of getting 0 or 1 is $0.030 + 0.008 = 0.038$. It is possible for a random sample to be very misleading, but it doesn't happen often.
 
+We could only do this because the population was tiny. For a population of 1,000, there are more than 8 *trillion* samples of size 5. Fortunately, we don't need to list them. The next two sections give us simple rules for what the sampling distribution looks like.
 
-### Statistics versus parameters
+### Three distributions
 
-A clear understanding of the difference between **parameters** and **statistics** is essential for statistical inference. Much of what we do in statistics revolves around using information from a sample to learn about a larger population we cannot fully observe.
+There are three kinds of distributions in this chapter, and they are easy to mix up.
 
-A **parameter** is a numerical summary that describes an entire population. It is a fixed but usually unknown quantity. Common population parameters include:
+* The **population distribution** describes the values of *all individuals* in the population. We usually don't know it, and we often use a probability distribution (such as a normal distribution) as a model for it.
+* The **data distribution** describes the values of the individuals in *one sample*. This is the one that we see.
+* The **sampling distribution** describes the values of a *statistic* over all possible samples.
 
-* the population mean, denoted $\mu$,
-* the population proportion, denoted $p$,
-* the population standard deviation, denoted $\sigma$.
+::: {.example title="Example 8.2: Salamander lengths"}
 
-Because populations are often very large—or even conceptual—it is usually impractical or impossible to measure every individual. As a result, the true parameter value typically remains unknown.
+An ecologist studies the lengths of the salamanders in a swamp. Most of the animals are small, and a few are unusually long.
 
-In contrast, a **statistic** is a numerical summary computed from a sample. Statistics are observable and calculable from data we actually collect. Common examples include:
+*The population distribution* is the distribution of the lengths of every salamander in the swamp. It is skewed to the right.
 
-* the sample mean, denoted $\bar{x}$,
-* the sample standard deviation, denoted $s$.
+*The data distribution* is what she gets when she catches and measures 20 of them. If she went back tomorrow, she would catch different salamanders and get a somewhat different histogram.
 
-Unlike parameters, statistics *vary from sample to sample* because different random samples produce different values.
-
-
-The central goal of statistical inference is to use *statistics to estimate parameters*. We hope that a well-chosen statistic will be close to the corresponding population parameter, but because of sampling variability, it will not match exactly every time.
-
-This is where the **sampling distribution** plays a crucial role. The sampling distribution describes how a statistic behaves across repeated random samples of the same size. By studying this distribution, we can answer important questions such as:
-
-* How much does the statistic typically vary?
-* Is the statistic usually close to the parameter?
-* How uncertain is our estimate?
-
-For example, suppose the true mean blood pressure of all adults in Waco is $\mu$. We cannot measure everyone, so we take a random sample of 50 adults and compute the sample mean $\bar{x}$. If we repeatedly took new samples of 50 adults and recomputed $\bar{x}$ each time, the resulting values would form the *sampling distribution of the sample mean*.
-
-The spread of this sampling distribution tells us how precisely $\bar{x}$ estimates $\mu$. A narrow sampling distribution indicates that the statistic tends to be close to the parameter (high precision), while a wide sampling distribution indicates more sampling variability (lower precision).
-
-A useful way to think about the relationship is:
-
-* The *parameter* is the fixed target.
-* The *statistic* is our estimate from one sample.
-* The *sampling distribution* describes how the estimate would fluctuate if we repeated the sampling process many times.
-
-:::{.example collapse="false" title="Example 8.2: Sampling distribution from a small population"}
-
-Suppose we had a small population of 20 US adults. Furthermore, suppose we want to estimate the proportion of this population that are left eye dominate. Below are the values for this population[^1]
+*The sampling distribution of the mean* is what she would get if she could repeat the whole study thousands of times, and write down the *mean* of the 20 lengths each time.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-
-values = c("L","L","R","R","L","L","L","L","R","L","R","L","L","R","R","R","R","R","R","R"
-
-)
-
-
-kableExtra::kable (t(values))
-
+#| label: fig-08_three
+#| fig-cap: Three distributions for the salamanders (simulated). The dashed line is the population mean, 8 cm.
+#| fig-height: 3
+#| fig-width: 8
+set.seed(5)
+one <- rgamma(20, 4, 0.5)
+xb <- replicate(10000, mean(rgamma(20, 4, 0.5)))
+lv <- c("Population", "One sample (n = 20)", "Means of 10,000 samples")
+ggplot() +
+  geom_area(data = tibble(x = seq(0, 26, 0.1), y = dgamma(x, 4, 0.5), panel = factor(lv[1], levels = lv)),
+            aes(x, y), fill = "gray80", color = "black") +
+  geom_histogram(data = tibble(x = one, panel = factor(lv[2], levels = lv)), aes(x, after_stat(density)),
+                 breaks = seq(0, 26, 2), fill = blue, color = "white") +
+  geom_histogram(data = tibble(x = xb, panel = factor(lv[3], levels = lv)), aes(x, after_stat(density)),
+                 breaks = seq(0, 26, 0.5), fill = orange, color = "white", linewidth = 0.2) +
+  geom_vline(xintercept = 8, linetype = "dashed", color = "red") +
+  facet_wrap(~ panel, scales = "free_y") +
+  scale_x_continuous(limits = c(0, 26)) +
+  labs(x = "Length (cm)", y = "Density") +
+  theme(panel.grid.minor = element_blank())
 ```
-
-
-[^1]: Data was obtained from Introductory Statistical Methods classes. Here, we are treating these values as a population. 
-
-Our goal is to estimate the proportion of this population who are left eye dominate. Clearly, we could easily determine this proportion by looking at this small population. By doing so, we see that the proportion that are left eye dominate is 
-$$
-\begin{align*}
-p &= \frac{9}{20}\\
-&=0.45
-\end{align*}
-$$
-Suppose we don't know this proportion and the only thing we can do is randomly sample of size of 5 from this population. Below is one such sample.
-
-```{r}
-#| echo: false
-#| message: false
-#| warning: false
-set.seed(10045)
-library(tidyverse)
-
-
-x = sample(values, 5)
-
-kableExtra::kable(t(x))
-
-```
-
-From this sample, we estimate the proportion to be
-$$
-\begin{align*}
-\hat{p} &= \frac{2}{5}\\
- &= 0.4
-\end{align*}
-$$
-
-This is just one such sample. There are many more random samples of size 5 from this population of 20  that I could have gotten. In fact, there are
-$$
-\binom{20}{5} = 15{,}504 
-$$
-possible samples of size 5 from this population. Suppose we did all of these samples and each time calculated $\hat{p}$. Below is a histogram of all of these $\hat{p}$'s.
-
-```{r}
-#| echo: false
-#| message: false
-#| warning: false
-set.seed(10045)
-library(tidyverse)
-
-samples = combn(20, 5)
-
-props = tibble(x = rep(NA, ncol(samples)))
-
-for(i in 1:ncol(samples)){
-  props[i,1] = mean(values[samples[,i]]=="L")
-  # cat(i, "\n")
-}
-
-props |> 
-  ggplot(aes(x=x))+
-  geom_histogram()+
-  xlab(expression(hat(p)))
-
-```
-
-The histogram above shows the sampling distribution of $\hat{p}$ for a sample of size 5 from a population of size 20. For most practical applications, the population is much bigger than 20. It is not uncommon to have population sizes in the tens of thousands or even millions. Even if we kept the population size relatively low, such as 1000, the number of possible samples of size 5 become massive. 
-$$
-\begin{align*}
-\binom{1000}{5} = 8{,}250{,}291{,}250{,}200
-\end{align*}
-$$
-
-Even if we wanted to examine all of the possible samples (if the population was known) of size 5, it would be unfeasible even with a computer. 
-
-Fortunately, we have some results to help us determine what these distributions look like without having to examine all of the possible samples.  
 
 :::
+
+Look at what changes from left to right in @fig-08_three. The sample looks roughly like the population, but it is lumpy, because there are only 20 animals. The third graph is very different from the other two. It is *much narrower*, because an average of 20 lengths doesn't vary nearly as much as a single length. And it is *more symmetric*, even though the population is skewed. We will see why in @sec-08_03.
+
+To keep the three apart, ask what *one dot* on the graph would be. For the population and the data, one dot is one salamander. For the sampling distribution, one dot is a whole study of 20 salamanders.
+
+### We only get one sample
+
+In real life, the ecologist does the study once. She has one sample and one mean. She never sees the sampling distribution. So why do we care about it?
+
+It tells her how far off her one mean is likely to be. If nearly all possible samples have a mean within 2 cm of the truth, then hers is probably within 2 cm of the truth too. She doesn't know whether she got one of the good samples or one of the bad ones. But she knows how common the bad ones are.
+
+This is a strange idea at first. We judge the one result that we have by thinking about all of the results that we *could* have had.
+
+### Things to watch out for
+
+#### The size of a sample and the number of samples
+
+The *sample size*, $n$, is how many individuals are in each sample. The *number of samples* is how many times we repeat the study. In a simulation we might take 10,000 samples of size 20. Taking more samples gives us a smoother picture of the same sampling distribution. Taking *larger* samples changes the distribution itself.
+
+#### A sampling distribution isn't the distribution of the sample
+
+The names are very similar. "Sample distribution" sounds like the data in one sample. A *sampling* distribution is about a statistic over many samples. In this book we say "data distribution" for the first one to avoid confusion.
+
+#### Bad samples
+
+Everything in this chapter assumes that the samples are chosen at random. If the ecologist only looks under logs near the road, the sampling distribution of her mean may be centered at the wrong place, and no formula in this chapter will tell her so. Sampling distributions describe *sampling error*. They don't say anything about bias (@sec-02_04).
+
+#### Every statistic has one
+
+We will spend most of our time on $\hat p$ and $\bar x$, but the median, the standard deviation, the maximum, and every other statistic has a sampling distribution too.
 
 ### Working in JMP
 
-JMP can simulate sampling distributions without requiring you to know R.  To explore the sampling distribution of a mean:
+You can build a sampling distribution yourself by simulating many samples. Here is one way to do it for means of 20 values from a skewed population.
 
-* Use **Help → Sample Data Library** to load a dataset (for example, “Body Measurements”).  Then choose **Analyze → Distribution** and assign your variable to Y to visualize the data distribution.
-* To simulate a sampling distribution, go to **Graph Builder** and use **Bootstrap** from the red triangle menu.  Specify your statistic (mean, median or proportion) and the number of bootstrap samples.  JMP will draw many samples with replacement from your data and display the distribution of the chosen statistic.  This bootstrap distribution approximates the sampling distribution we would get by taking many independent samples from the population.
+* Make a new data table with 20 columns and 1,000 rows. Each row will be one sample.
+
+* Give every column the formula `Random Gamma(4, 2)`, which makes a population like the salamanders.
+
+* Add one more column with the formula `Mean(:Column 1, :Column 2, ...)`, with all 20 of the columns in the list.
+
+* Choose **Analyze → Distribution** for the column of means. Compare it with the distribution of one of the first 20 columns.
+
+The Student Edition also has teaching applets under **Student → Applets**. Look for the ones about sampling distributions.
 
 ### Recap
 
-| **Keyword**              | **Definition**                                                                                                       |
-|--------------------------|-----------------------------------------------------------------------------------------------------------------------|
-| **Data distribution**    | The distribution of the observed values in a single sample.                                                            |
-| **Probability distribution** | A theoretical model describing how a variable behaves in the population.                                         |
-| **Sampling distribution** | The probability distribution of a statistic computed from all possible samples of a fixed size. |
-                                |
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Parameter** | A number that describes a population. It is fixed and usually unknown. |
+| **Statistic** | A number that describes a sample. It changes from sample to sample. |
+| **Sampling error** | The difference between a statistic and the parameter it estimates that comes from looking at only part of the population. |
+| **Population distribution** | The distribution of the values of all individuals in the population. |
+| **Data distribution** | The distribution of the values in one sample. |
+| **Sampling distribution** | The probability distribution of a statistic over all possible samples of the same size. |
 
 ### Check your understanding
 
 ::: {.callout-note collapse="false" title="Problems"}
 
-1. Explain, in your own words, the difference between a data distribution and a sampling distribution.  Why is the latter crucial for inference?
-2. What is the meaning of the phrase “the sampling distribution is a theoretical idea—we do not actually build it”?  
+1. Explain in your own words the difference between a data distribution and a sampling distribution. Why do we need the second one for inference?
+
+2. Somebody says, "The sampling distribution is a theoretical idea. We don't actually build it." What do they mean?
+
+3. For each one, say whether the number in bold is a parameter or a statistic.
+
+    a) A random sample of 200 customers finds that **31%** use a coupon.
+    b) According to the registrar, the average age of all students at a college is **20.8** years.
+    c) A lab tests 12 batteries from a shipment, and their mean life is **47.1** hours.
+
+4. For each one, say whether it describes a population distribution, a data distribution, or a sampling distribution.
+
+    a) A histogram of the weights of 40 apples that you bought
+    b) The weights of all of the apples in an orchard
+    c) A histogram of the mean weights from 5,000 simulated bags of 40 apples
+
+5. Use the table for the eye-dominance example. What is the probability that a sample of 5 has a $\hat p$ that is more than 0.3 away from the population proportion of 0.45?
+
+6. A population has four people, with 0, 1, 2, and 5 siblings.
+
+    a) Find the population mean.
+    b) List all of the samples of size 2 (without replacement), and find the mean of each.
+    c) What is the mean of the sampling distribution of $\bar x$?
+
+7. A student simulates 100 samples of size 10 and makes a histogram of the means. To make the histogram narrower, the student simulates 10,000 samples of size 10. What will happen?
+
+8. Two researchers take random samples of 50 people from the same city and find average commutes of 24.1 and 26.8 minutes. One of them must have made a mistake. True or false? Explain.
 
 :::
-
 
 ::: {.callout-tip collapse="true" title="Solutions"}
-1. **Data vs. sampling distribution.** A data distribution reflects the raw measurements from one sample.  A sampling distribution reflects how a summary statistic (such as a mean or proportion) would vary if we repeatedly took new samples of the same size.  The sampling distribution is crucial because it tells us how much our statistic is expected to fluctuate around the true parameter, and thus forms the basis for standard errors and confidence intervals.
 
+1. A data distribution shows the individual values in one sample. A sampling distribution shows how a statistic, such as the mean, varies over all possible samples. We need the second one to know how far our statistic is likely to be from the parameter.
 
-2. **Why theoretical?** The number of possible samples of size $n$ from a population is enormous, so we cannot literally take all of them.  The sampling distribution therefore exists as a theoretical construct.  
+2. There are usually far too many possible samples to take them all, and in practice we only take one. We work out what the sampling distribution must look like from theory, or we approximate it with a computer.
+
+3. (a) Statistic. (b) Parameter, since it is for all students at the college. (c) Statistic.
+
+4. (a) Data distribution. (b) Population distribution. (c) Sampling distribution (or a close approximation of one).
+
+5. The values that are more than 0.3 away are 0, 0.8, and 1. The probability is $0.030 + 0.089 + 0.008 = 0.127$.
+
+6. (a) $(0 + 1 + 2 + 5)/4 = 2$. (b) There are $\binom{4}{2} = 6$ samples: {0, 1} has a mean of 0.5, {0, 2} has 1, {0, 5} has 2.5, {1, 2} has 1.5, {1, 5} has 3, and {2, 5} has 3.5. (c) $(0.5 + 1 + 2.5 + 1.5 + 3 + 3.5)/6 = 12/6 = 2$, the same as the population mean. None of the six samples has a mean of exactly 2.
+
+7. The histogram will be smoother, but it won't get any narrower. The spread depends on the size of each sample, which is still 10. To make it narrower, the student needs larger samples.
+
+8. False. Different random samples have different means. A difference like this may be nothing more than sampling error. We need to know the spread of the sampling distribution to say whether it is surprising.
 
 :::
-
 
 ## Sampling Distribution of the Sample Proportion {#sec-08_02}
 
-> "Math is the logic of certainty; statistics is the logic of uncertainty." - Joe Blizstein
+> "Math is the logic of certainty; statistics is the logic of uncertainty." - Joe Blitzstein
 
+Many questions have only two answers. Did the customer open the email? Does the patient have the disease? Will this voter support the candidate? For each person we record a success or a failure, and we want to know the proportion of successes in the population, $p$.
 
-Many real-world studies  involve *categorical outcomes* rather than numerical measurements. For example, in business, we could have
-
-* Whether a customer makes a purchase (yes/no),
-* Whether a loan applicant defaults (default/no default),
-* Whether a marketing email is opened (opened/not opened),
-* Whether a customer renews a subscription (renew/does not renew).
-
-In each of these settings, the outcome for an individual unit falls into one of two categories. Such variables are often called **binary** variables.
-
-### The sample proportion
-
-When outcomes are binary, a natural summary statistic is the **sample proportion**, denoted $\hat{p}$.
-
-Suppose a company sends a promotional email to $n$ customers and records how many open it. If $X$ customers open the email, the sample proportion is
+If $X$ people out of a random sample of $n$ are successes, the **sample proportion** is
 
 $$
-\hat{p} = \frac{X}{n}.
+\hat{p} = \frac{X}{n}
 $$
 
-This quantity estimates the *population proportion* $p$, which represents the true (but unknown) probability that a randomly selected customer would open the email.
+In this section we find the center, spread, and shape of the sampling distribution of $\hat p$. Then we use it to find probabilities.
 
-Because $\hat{p}$ is computed from a sample, it will vary from sample to sample. If the company ran the same email campaign many times with different randomly selected customers, the observed open rate would not be identical each time.
+### Center and spread
 
-### The sampling distribution of $\hat{p}$
+We already know a lot about $\hat p$. If the sample is random and the population is large, then $X$ is a binomial random variable, with mean $np$ and standard deviation $\sqrt{np(1-p)}$ (@sec-binomial). To get $\hat p$, we divide by $n$, so we divide the mean and the standard deviation by $n$ too:
 
-The **sampling distribution of $\hat{p}$** describes how the sample proportion behaves across repeated random samples of the same size $n$.
-
-Before collecting data, $\hat{p}$ is a random variable. Its value depends on which customers happen to be included in the sample. Some samples may yield a high open rate; others may yield a lower one.
-
-If we repeatedly:
-
-1. Select a random sample of $n$ customers,
-2. Compute $\hat{p}$ for each sample,
-3. Plot all those values,
-
-the resulting distribution would be the **sampling distribution of the sample proportion**.
-
-
-
-### Properties of the sampling distribution
-
-When the outcomes in the population are independent and the population proportion is $p$, the sampling distribution of $\hat{p}$ has three key properties:
-
-- **Center**. The mean (or expected value) of $\hat{p}$ is the true population proportion.  In other words, $E(\hat{p}) = p$.  
-- **Spread**. The standard deviation of $\hat{p}$ is
-  $$
-  \sigma_{\hat{p}} = \sqrt{\frac{p(1-p)}{n}}
-  $$
-  
-  This formula arises because the variance of a binomial random variable with parameters $n$ and $p$ is $np(1-p)$, and dividing by $n^2$ converts the count to a proportion.  The standard deviation shrinks as the sample size increases, meaning larger samples give more precise estimates.
-
-- **Shape**. Under mild conditions (in particular, when the expected numbers of successes and failures both exceed about 15), the sampling distribution of $\hat{p}$ is approximately normal. Thus, for large enough $n$ we can use a Normal model to approximate probabilities involving $\hat{p}$.
-
-
-:::{.example collapse="false" title="Example 8.3: Prevalence of blood type O"}
-
-Consider a large population of blood donors in which the true proportion with type O blood is 45%.  Suppose we randomly sample $n=50$ donors and record whether each has type O blood.  The sample proportion of type O donors is $\hat{p} = x/n$, where $x$ is the number of type O donors.  Because $x$ follows a binomial distribution with parameters $(n,p) = (50,0.45)$, we know that
 $$
-E(\hat{p}) = 0.45
-$$ 
-and 
-$$
-\sigma_{\hat{p}} = \sqrt{\frac{0.45\times 0.55}{50}} \approx 0.070
+\mu_{\hat p} = \frac{np}{n} = p
+\qquad\qquad
+\sigma_{\hat p} = \frac{\sqrt{np(1-p)}}{n} = \sqrt{\frac{p(1-p)}{n}}
 $$
 
-To see the sampling distribution in action, we can simulate many samples and plot their proportions. Below is a histogram of $\hat{p}$ for 10,000 samples.
+**The center is $p$.** On average, over all possible samples, $\hat p$ is equal to the population proportion. A statistic with this property is called *unbiased*.
+
+**The spread gets smaller as $n$ gets larger.** With more data, $\hat p$ tends to be closer to $p$.
+
+The standard deviation $\sigma_{\hat p}$ tells us how far a sample proportion typically is from the truth. For $p = 0.45$, it is 0.099 with $n=25$, 0.050 with $n=100$, and 0.025 with $n=400$. Notice the pattern. To cut the spread in *half*, we need *four* times as much data, because $n$ is under a square root.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-set.seed(100413)
-library(tidyverse)
-n <- 50; p <- 0.45
-sim_props <- rbinom(10000, size = n, prob = p) / n
-props_tbl <- tibble(prop = sim_props)
-
-ggplot(props_tbl, aes(x = prop)) +
-  geom_histogram(aes(y = ..density..), bins = 30, fill = "#3182bd", color = "white") +
-  stat_function(fun = dnorm, args = list(mean = p, sd = sqrt(p*(1-p)/n)),
-                color = "red", lwd = 1.2) +
-  labs(x = "Sample proportion of type O", y = "Density",
-       title = "Sampling distribution of the sample proportion (n = 50, p = 0.45)") +
-  theme_minimal()
+#| label: fig-08_pn
+#| fig-cap: Sampling distribution of the sample proportion for three sample sizes when p = 0.45.
+#| fig-height: 3
+#| fig-width: 7.5
+map_dfr(c(25, 100, 400), \(n) tibble(n = n, k = 0:n, d = dbinom(k, n, 0.45) * n)) |>
+  mutate(panel = fct_inorder(paste("n =", n))) |>
+  filter(k / n > 0.1, k / n < 0.8) |>
+  ggplot(aes(k / n, d, width = 1 / n)) +
+  geom_col(fill = blue) +
+  geom_vline(xintercept = 0.45, linetype = "dashed", color = "red") +
+  facet_wrap(~ panel) +
+  labs(x = "Sample proportion", y = "Density") +
+  theme(panel.grid.minor = element_blank())
 ```
 
-The histogram of the simulated proportions (blue bars) lines up closely with the red Normal curve predicted by the theory.  Most sample proportions fall within roughly two standard errors (about ±0.14) of the true proportion 0.45.
+::: {.callout-note collapse="true" title="Why didn't this work for the 20 students?"}
+
+In the last section, we had $p=0.45$ and $n=5$, so the formula gives $\sqrt{0.45(0.55)/5} \approx 0.222$. If you calculate the standard deviation from the table of all 15,504 samples, you get 0.198.
+
+The formula is for independent observations. We chose 5 out of only 20 students without replacement, which is 25% of the population, so the observations weren't independent. When the sample is less than 10% of the population, the difference is too small to worry about. This is the **10% condition** from @sec-05_02 again.
+
+If you need to be exact, multiply by $\sqrt{\frac{N-n}{N-1}}$, where $N$ is the size of the population. Here it is $\sqrt{15/19} \approx 0.889$, and $0.222 \times 0.889 \approx 0.198$. This is called the *finite population correction*. A large sample from a small population is *better* than the formula says.
 
 :::
 
-### Conditions for the normal approximation
+### Shape
 
-The *Normal approximation* to the sampling distribution of the sample proportion $\hat{p}$ is extremely useful, but it does not always work well. A common rule of thumb is that both
+In @fig-08_pn, the distribution looks more and more like a normal curve as $n$ gets larger. This is the same thing we saw for the binomial distribution in @sec-binomial. A common guideline is:
 
-$$
-np \ge 15 \quad \text{and} \quad n(1-p) \ge 15.
-$$
-
-Here:
-
-* $np$ is the expected number of **successes** in the sample,
-* $n(1-p)$ is the expected number of **failures**.
-
-
-The sampling distribution of $\hat{p}$ is based on the binomial model. When the sample size is small or when the true proportion $p$ is very close to 0 or 1, the binomial distribution is *skewed*, not symmetric. In such cases, the bell-shaped Normal curve is a poor approximation.
-
-The conditions $np \ge 15$ and $n(1-p) \ge 15$ ensure that:
-
-* the distribution of the number of successes is reasonably symmetric,
-* and there are enough observations in both categories,
-
-When these conditions hold, the sampling distribution of $\hat{p}$ is well-approximated by a Normal distribution.
-
-
-If either expected count is too small, several problems arise:
-
-* The sampling distribution becomes **skewed**, often strongly.
-* The Normal approximation may give **inaccurate probabilities**.
-
-For example, if a company studies a rare event (say $p=0.01$) with only $n=50$ customers, then
+**The sampling distribution of $\hat p$ is approximately normal if**
 
 $$
-np = 0.5,
+np\ge 15 \qquad \text{and} \qquad n(1-p) \ge 15
 $$
 
-which is far below 15. The distribution of $\hat{p}$ in this case is highly right-skewed, and the Normal model performs poorly.
+In words, we should *expect* at least 15 successes and at least 15 failures. (Some books use 10 or 5 in place of 15. There is no exact point at which the distribution becomes normal, and a larger number is safer.)
 
+Putting the three parts together: if the sample is random, it is less than 10% of the population, and both counts are at least 15, then
 
+$$
+\hat p \text{ is approximately } N\left(p,\ \sqrt{\frac{p(1-p)}{n}}\right)
+$$
 
-#### What to do when the condition is not met
+::: {.example title="Example 8.3: Type O blood"}
 
-When either $np < 15$ or $n(1-p) < 15$, it is safer to use methods that do not rely on the Normal approximation, such as:
+In a large population of blood donors, 45% have type O blood. We take a random sample of $n=50$ donors, and $\hat p$ is the proportion in the sample with type O.
 
-* **Exact binomial calculations**, which use the true discrete distribution, or
-* **Bootstrap methods** (Section 8.4), which approximate the sampling distribution through resampling.
+The mean of $\hat p$ is 0.45, and the standard deviation is
 
-These approaches better capture skewness and discreteness when sample sizes are small or when proportions are extreme.
+$$
+\sigma_{\hat p} = \sqrt{\frac{0.45(0.55)}{50}} \approx 0.070
+$$
 
+We expect $50(0.45) = 22.5$ donors with type O and $27.5$ without it. Both are at least 15, so the distribution should be roughly normal.
 
-The Normal approximation for $\hat{p}$ works well only when there are *enough expected successes and failures*. Always check the conditions before applying Normal-based inference. When in doubt, especially with small samples or rare events, prefer exact or bootstrap methods to avoid misleading conclusions.
+To check, we simulated 10,000 samples of 50 donors and found $\hat p$ for each one.
 
+```{r}
+#| echo: false
+#| label: fig-08_typeO
+#| fig-cap: Sample proportions from 10,000 simulated samples of 50 donors, with the normal curve from the theory.
+#| fig-height: 3.2
+set.seed(100413)
+tibble(prop = rbinom(10000, 50, 0.45) / 50) |>
+  ggplot(aes(prop)) +
+  geom_histogram(aes(y = after_stat(density)), binwidth = 0.02, center = 0.44, fill = light, color = "white") +
+  stat_function(fun = dnorm, args = list(mean = 0.45, sd = sqrt(0.45 * 0.55 / 50)), color = "red", linewidth = 1) +
+  labs(x = "Sample proportion with type O", y = "Density")
+```
+
+The curve fits well. By the Empirical Rule, about 95% of samples will have a $\hat p$ within $2(0.070) = 0.14$ of the truth, or between 0.31 and 0.59. That is a wide range. A sample of 50 doesn't tell us very much about a proportion.
+
+:::
+
+### When the normal curve doesn't fit
+
+If $p$ is close to 0 or 1 and the sample isn't very large, the distribution is skewed. The proportion can't go below 0 or above 1, so there is no room for a tail on that side.
+
+```{r}
+#| echo: false
+#| label: fig-08_fit
+#| fig-cap: Sampling distributions (bars) and normal curves with the same mean and standard deviation (red). The normal curve is a poor fit when the expected number of successes is small.
+#| fig-height: 3
+#| fig-width: 8
+fit <- tibble(n = c(50, 50, 200), p = c(0.01, 0.1, 0.1),
+              panel = fct_inorder(c("n = 50, p = 0.01 (np = 0.5)", "n = 50, p = 0.10 (np = 5)",
+                                    "n = 200, p = 0.10 (np = 20)")))
+b <- fit |> mutate(g = map2(n, p, \(n, p) tibble(k = 0:n, d = dbinom(k, n, p) * n, w = 1 / n))) |>
+  unnest(g) |> mutate(x = k / n) |> filter(x <= p + 4.2 * sqrt(p * (1 - p) / n))
+cv <- fit |> mutate(g = map2(n, p, \(n, p) {s <- sqrt(p * (1 - p) / n)
+  tibble(x = seq(p - 3.5 * s, p + 4.2 * s, length.out = 300), y = dnorm(x, p, s))})) |> unnest(g)
+ggplot(b, aes(x, d)) +
+  geom_col(aes(width = w), fill = light, color = "white", linewidth = 0.2) +
+  geom_line(data = cv, aes(x, y), color = "red", linewidth = 0.8) +
+  facet_wrap(~ panel, scales = "free") +
+  labs(x = "Sample proportion", y = "Density") +
+  theme(panel.grid.minor = element_blank())
+```
+
+On the left in @fig-08_fit, a company is studying something that happens to only 1% of its customers. With a sample of 50, we expect half of a success. The normal curve is no use at all. It even says that a negative proportion is quite likely.
+
+What should we do in a case like this? Use the *binomial distribution*. It gives the exact probabilities for any $n$ and $p$, no matter how small. The normal curve is only a convenient approximation to it.
+
+### Finding probabilities
+
+Now we can answer questions about sample proportions in the same way that we answered questions about normal distributions in @sec-07_04. The z-score uses the mean and standard deviation of $\hat p$:
+
+$$
+z = \frac{\hat p - p}{\sqrt{\frac{p(1-p)}{n}}}
+$$
+
+::: {.example title="Example 8.4: How far off can a poll be?"}
+
+Suppose that exactly half of all voters support a new law. A poll takes a random sample of 1,000 voters. What is the probability that the poll is off by more than 3 percentage points?
+
+*Conditions.* The sample is random, it is a tiny part of the population, and we expect 500 successes and 500 failures.
+
+*Standard deviation.*
+
+$$
+\sigma_{\hat p} = \sqrt{\frac{0.5(0.5)}{1000}} \approx 0.0158
+$$
+
+*Probability.* The poll is off by more than 3 points if $\hat p$ is below 0.47 or above 0.53. The z-score for 0.53 is
+
+$$
+z = \frac{0.53 - 0.50}{0.0158} \approx 1.90
+$$
+
+and by symmetry, the z-score for 0.47 is $-1.90$. The area in the two tails is $2(0.0289) \approx 0.058$.
+
+```{r}
+#| echo: false
+#| label: fig-08_poll
+#| fig-cap: Sampling distribution of the sample proportion for polls of 1,000 voters. The shaded area is the probability of being off by more than 3 points.
+#| fig-height: 2.8
+s <- sqrt(0.25 / 1000)
+cv <- tibble(x = seq(0.44, 0.56, 0.0002), y = dnorm(x, 0.5, s))
+ggplot(cv, aes(x, y)) +
+  geom_area(data = filter(cv, x <= 0.47), fill = orange, alpha = 0.7) +
+  geom_area(data = filter(cv, x >= 0.53), fill = orange, alpha = 0.7) +
+  geom_line(linewidth = 0.8) +
+  annotate("text", x = c(0.456, 0.544), y = 4, label = "0.029", size = 4) +
+  scale_x_continuous(breaks = c(0.44, 0.47, 0.5, 0.53, 0.56)) +
+  labs(x = "Sample proportion", y = NULL) +
+  theme(panel.grid = element_blank(), axis.text.y = element_blank(), axis.line.x = element_line())
+```
+
+About 94% of polls of this size will be within 3 points of the truth. This is where the "margin of error of plus or minus 3 points" in news reports comes from.
+
+:::
+
+Notice what is *not* in the calculation: the size of the population. A random sample of 1,000 is about as accurate for a state of 3 million people as for a country of 300 million.
+
+::: {.example title="Example 8.5: Is the claim believable?"}
+
+An email company says that 30% of the people who get a client's messages will open them. The client checks a random sample of 400 people and finds that 100 of them, or 25%, opened the message. Is this just bad luck, or is the claim too high?
+
+Suppose the claim is true, so $p=0.30$. Then
+
+$$
+\sigma_{\hat p} = \sqrt{\frac{0.30(0.70)}{400}} \approx 0.0229
+\qquad\qquad
+z = \frac{0.25 - 0.30}{0.0229} \approx -2.18
+$$
+
+The probability of a sample proportion of 0.25 or less is $P(Z \le -2.18) \approx 0.015$.
+
+If the claim were true, we would see a result this low only about 1.5% of the time. Either something unusual happened, or the claim is wrong. The client has a good reason to doubt it.
+
+:::
+
+This is the same reasoning we used in @sec-binomial for the student who guessed on a quiz. In Chapter 10 it becomes a formal method called a *hypothesis test*.
+
+### Things to watch out for
+
+#### Using $n$ instead of the expected counts
+
+A sample of 1,000 sounds large. But if $p = 0.002$, we expect only 2 successes, and the normal curve doesn't fit. It is the *smaller* of $np$ and $n(1-p)$ that counts.
+
+#### Percentages and proportions
+
+Use decimals in the formulas. A difference of 3 percentage points is 0.03, not 3.
+
+#### Counts and proportions
+
+The *number* of successes gets *more* spread out as $n$ gets larger. Its standard deviation is $\sqrt{np(1-p)}$. The *proportion* gets *less* spread out. This is the same thing we saw with the coin flips in @fig-05_gap.
+
+#### We usually don't know $p$
+
+In these examples, we were told $p$, or we supposed that a claim about it was true. In real life, $p$ is what we are trying to find. In Chapter 9 we will replace $p$ with $\hat p$ in the formula for the standard deviation. The result is called the *standard error*.
+
+#### A large sample doesn't fix a bad one
+
+The formula assumes that the sample is random. An online poll with 100,000 answers has a tiny $\sigma_{\hat p}$, and it can still be 20 points off, because the people who answered aren't like the people who didn't.
 
 ### Working in JMP
 
-To explore sampling distributions for proportions in JMP:
+* To simulate the sampling distribution, make a data table with 10,000 rows and a column with the formula `Random Binomial(50, 0.45) / 50`. Each row is the sample proportion from one sample of 50. Choose **Analyze → Distribution** to see the shape, mean, and standard deviation.
 
-* Use **Analyze → Distribution** on a binary variable (coded 1 for success and 0 for failure) to see the data distribution.
-* Use **Graph Builder** with the **Bootstrap** option to resample your data with replacement.  Specify the statistic as *proportion of successes* and the number of bootstrap samples.  JMP will display the bootstrap distribution, which closely approximates the theoretical sampling distribution when the sample is random and unbiased.
+* To find a probability, use **Student → Applets → Distribution Calculator**. Choose *Normal*, enter $p$ as the mean, and enter $\sqrt{p(1-p)/n}$ as the standard deviation.
+
+* If the expected counts are too small for the normal curve, choose *Binomial* in the same calculator, and work with the number of successes instead of the proportion.
 
 ### Recap
 
-| **Keyword**                           | **Definition**                                                                                                              |
-|---------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
-| **Population proportion $p$**          | The true fraction of individuals in the population with a certain characteristic.                                           |
-| **Sample proportion $\hat{p}$**        | The fraction of sampled individuals with the characteristic; an estimator of $p$.                                            |
-| **Expected value of $\hat{p}$**        | The expected value of the sampling distribution of $\hat{p}$, equal to $p$. |
-| **Standard deviation of $\hat{p}$**        | The standard deviation of the sampling distribution of $\hat{p}$, equal to $\sqrt{p(1-p)/n}$. |
-| **Normal approximation**               | For large $n$ with $np\ge15$ and $n(1-p)\ge15$, the sampling distribution of $\hat{p}$ is approximately normal.               |
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Population proportion ($p$)** | The proportion of successes in the population. |
+| **Sample proportion ($\hat p$)** | The proportion of successes in the sample, $X/n$. |
+| **Mean of $\hat p$** | $\mu_{\hat p} = p$ |
+| **Standard deviation of $\hat p$** | $\sigma_{\hat p} = \sqrt{\dfrac{p(1-p)}{n}}$ |
+| **Unbiased** | Equal to the parameter, on average, over all possible samples. |
+| **Condition for the normal curve** | $np\ge 15$ and $n(1-p)\ge 15$ |
 
 ### Check your understanding
 
 ::: {.callout-note collapse="false" title="Problems"}
 
-1. Explain why the sampling distribution of $\hat{p}$ has mean equal to the population proportion.  What would it mean if the mean of $\hat{p}$ were systematically above or below $p$?
-2. Suppose the true prevalence of a rare mutation is 1%.  If you sample $n=100$ individuals, will the sampling distribution of $\hat{p}$ be well approximated by a Normal distribution?  Why or why not?  How might you proceed instead?
+1. Explain what it means that the mean of the sampling distribution of $\hat{p}$ is equal to $p$. What would it mean if it were always higher than $p$?
+
+2. Suppose that 1% of a population has a rare mutation. If you take a sample of 100 people, will the sampling distribution of $\hat{p}$ be close to normal? If not, how would you find probabilities?
+
+3. In a large city, 60% of households recycle. A random sample of 150 households is taken.
+
+    a) Find the mean and standard deviation of $\hat p$.
+    b) Is the sampling distribution approximately normal?
+    c) What is the probability that fewer than half of the households in the sample recycle?
+
+4. A candidate has the support of 52% of the voters. What is the probability that a random sample shows less than 50% support
+
+    a) with $n = 600$?
+    b) with $n=2400$?
+
+5. A pollster wants the standard deviation of $\hat p$ to be one third of what it is with a sample of 500. How large does the sample have to be?
+
+6. For a sample of 100, find $\sigma_{\hat p}$ when $p$ is 0.1, 0.3, 0.5, 0.7, and 0.9. Which value of $p$ gives the largest spread?
+
+7. A grocery store knows that 12% of its customers use coupons. In a random sample of 200 customers, what is the probability that 10% or fewer use coupons?
+
+8. A company with 80 employees surveys 60 of them. Can we use $\sqrt{p(1-p)/n}$ for the standard deviation of $\hat p$? Is the true value larger or smaller?
 
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
-1. **Unbiasedness.** If we took infinitely many random samples and averaged the sample proportions, we would recover the true population proportion.  That is precisely what the expected value of $\hat{p}$ tells us: $E(\hat{p})=p$.  If the mean of $\hat{p}$ were consistently above $p$, our estimator would be biased, systematically overestimating the true proportion.
 
-2. **Rare mutation.** When $p$ is very small (0.01) and $n=100$, the expected number of successes is $np=1$ and the expected number of failures is 99.  Because $np<15$, the sampling distribution of $\hat{p}$ is highly skewed and the normal approximation is poor.  A better approach is to use the exact binomial distribution to compute probabilities or to use a bootstrap to approximate the sampling distribution (see Section 8.4).
+1. If we took every possible random sample and averaged all of the sample proportions, we would get exactly $p$. Any one sample can be too high or too low, but there is no tendency in either direction. If the mean were always higher than $p$, the statistic would be biased: it would overestimate the proportion on average.
+
+2. No. The expected number of successes is $100(0.01) = 1$, which is far below 15, and the distribution is strongly skewed to the right. Use the binomial distribution with $n = 100$ and $p=0.01$ to find exact probabilities.
+
+3. (a) The mean is 0.60, and the standard deviation is $\sqrt{0.6(0.4)/150} = 0.04$. (b) Yes. We expect 90 successes and 60 failures. (c) $z = (0.50 - 0.60)/0.04 = -2.5$, and the probability is about 0.006.
+
+4. (a) $\sigma_{\hat p} = \sqrt{0.52(0.48)/600} \approx 0.0204$, so $z = -0.02/0.0204 \approx -0.98$, and the probability is about 0.163. (b) With four times the sample, the standard deviation is half as large, 0.0102. Then $z \approx -1.96$, and the probability is about 0.025.
+
+5. The spread goes down with the square root of $n$, so the sample has to be $3^2 = 9$ times as large, or 4,500.
+
+6. The values are 0.030, 0.046, 0.050, 0.046, and 0.030. The spread is largest at $p=0.5$.
+
+7. $\sigma_{\hat p} = \sqrt{0.12(0.88)/200} \approx 0.0230$. We expect 24 successes and 176 failures, so the normal curve is fine. $z = (0.10 - 0.12)/0.0230 \approx -0.87$, and the probability is about 0.192.
+
+8. No. The sample is 75% of the population, so the observations are far from independent. The true standard deviation is *smaller*, because there are only 20 people we haven't asked.
+
 :::
-
 
 ## Sampling Distribution of the Sample Mean {#sec-08_03}
 
-> "The Scientist must set in order. Science is built up with facts, as a house is with stones. But a collection of facts is no more a science than a heap of stones is a house." - Henri Poincare
+> "The Scientist must set in order. Science is built up with facts, as a house is with stones. But a collection of facts is no more a science than a heap of stones is a house." - Henri Poincaré
 
+When the data are numbers, such as times, weights, or prices, the statistic we use most is the sample mean, $\bar x$. We use it to estimate the population mean, $\mu$. As with $\hat p$, we want to know the center, the spread, and the shape of its sampling distribution.
 
-The sample mean $\bar{x}$ is the workhorse of quantitative inference. Whenever we measure a quantitative trait—such as revenue per customer, delivery time, exam score, or daily sales—we often reduce the data to a single summary: the average. This simple statistic captures the central tendency of the sample and serves as our primary estimate of the unknown population mean $\mu$.
+### Center and spread
 
-But for inference, computing $\bar{x}$ once is not enough. To draw conclusions about the population, we must understand how $\bar{x}$ behaves across repeated samples. In other words, we must study the **sampling distribution of the sample mean**.
-
-
-Because samples are random, the value of $\bar{x}$ will vary from sample to sample. If we repeatedly:
-
-1. Draw a random sample of size $n$,
-2. Compute the sample mean each time,
-3. Plot all those means,
-
-the resulting distribution is the *sampling distribution of $\bar{x}$*.
-
-This distribution tells us:
-
-* how close $\bar{x}$ tends to be to $\mu$,
-* how much sampling variability to expect,
-* and how precise our estimate is likely to be.
-
-These ideas are the foundation of *confidence intervals*, *hypothesis tests*, and many statistical models.
-
-
-
-### Properties of the sampling distribution
-
-Under mild and widely satisfied conditions, the sampling distribution of $\bar{x}$ has three powerful properties. The first two concern the mean and standard deviation of $\bar{x}$.
-
-#### 1. The mean of $\bar{x}$ equals the population mean
-
-If the population has mean $\mu$, then
+Suppose we take a random sample of size $n$ from a population with mean $\mu$ and standard deviation $\sigma$. Then
 
 $$
-E(\bar{x}) = \mu.
+\mu_{\bar x} = \mu \qquad\qquad \sigma_{\bar{x}} = \frac{\sigma}{\sqrt{n}}
 $$
 
+**The center is $\mu$.** On average, the sample mean is right.
 
-#### 2. The variability of $\bar{x}$ shrinks with sample size
+**The spread is smaller than the spread of the population,** and it gets smaller as $n$ gets larger. A single value can easily be far from $\mu$. For the *mean* of 25 values to be far from $\mu$, most of the 25 would have to be off in the same direction, and that is unlikely. The high ones and the low ones tend to balance out.
 
-The standard deviation of the sampling distribution of $\bar{x}$ is
+These two facts are true for *any* population, whatever its shape, and for any $n$. (As before, the sample should be less than 10% of the population if we sample without replacement.)
 
-$$
-\sigma_{\bar{x}} = \frac{\sigma}{\sqrt{n}},
-$$
+Be careful to keep the two standard deviations apart.
 
-where $\sigma$ is the population standard deviation.
+* $\sigma$ tells us how much *individuals* vary. It doesn't depend on the sample size.
+* $\sigma_{\bar x}$ tells us how much *sample means* vary. We can make it as small as we want by taking a larger sample.
 
-This quantity is called the **standard error of the mean**. It shows a crucial fact:
-
-> Larger samples produce more precise estimates.
-
-Because of the $\sqrt{n}$ in the denominator, the variability of $\bar{x}$ decreases as sample size increases—but with *diminishing returns*. Doubling the sample size does not cut the error in half; it reduces it by a factor of $\sqrt{2}$.
-
-### The Central Limit Theorem
-
-The third property involves the shape of the sampling distribution of $\bar{x}$. The **Central Limit Theorem** (CLT) is one of the pillars of statistics.  It states that when we randomly sample from any population with mean $\mu$ and standard deviation $\sigma$, the sampling distribution of $\bar{x}$ becomes approximately normal as the sample size $n$ grows.  In symbols,
-$$
-\bar{X} \overset{\cdot}{\sim} N\bigl(\mu,\, \sigma/\sqrt{n}\bigr)
-$$
-for sufficiently large $n$. Note that the dot ($\cdot$) above $\sim$ means "approximately distributed as". 
-
-The beauty of the CLT is that it does not require the underlying population to be normal; even strongly skewed or irregular distributions yield approximately normal sample means when $n$ is large enough.  
-
-
-
-
-:::{.example collapse="false" title="Example 8.4: Simulated Enzyme Activities"}
-
-Enzyme activity measurements often follow a skewed distribution because they cannot be negative but can have long right tails.  Suppose the true activity in a population of cells follows an exponential distribution.  We take repeated random samples of different sizes and compute the sample mean for each.  The following plot shows 10,000 simulated sample means for $n=5$, $n=20$ and $n=50$ to illustrate how the distribution of $\bar{x}$ evolves:
+The square root in the formula means that each improvement costs more than the last one. In @fig-08_root, going from 1 to 25 observations cuts the standard deviation of $\bar x$ from 10 to 2. To cut it from 2 to 1, we need 75 *more* observations.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-set.seed(2025)
-library(tidyverse)
-
-lambda <- 1/50  # rate parameter for exponential distribution
-sim_means <- function(n) {
-  replicate(10000, mean(rexp(n, rate = lambda)))
-}
-
-means_05  <- sim_means(5)
-means_20 <- sim_means(20)
-means_50 <- sim_means(50)
-
-means_df <- tibble(
-  mean = c(means_05, means_20, means_50),
-  n    = factor(rep(c("n = 05", "n = 20", "n = 50"),
-                    each = 10000))
-)
-
-ggplot(means_df, aes(x = mean)) +
-  geom_histogram(aes(y = ..density..), bins = 40, fill = "#6baed6", color = "white") +
-  facet_wrap(~ n, scales = "free") +
-  stat_function(fun = dnorm, args = list(mean = 50, sd = 50/sqrt(5)),
-                color = "red", lwd = 1.2, data = means_df %>% filter(n == "n = 05")) +
-  stat_function(fun = dnorm, args = list(mean = 50, sd = 50/sqrt(20)),
-                color = "red", lwd = 1.2, data = means_df %>% filter(n == "n = 20")) +
-  stat_function(fun = dnorm, args = list(mean = 50, sd = 50/sqrt(50)),
-                color = "red", lwd = 1.2, data = means_df %>% filter(n == "n = 50")) +
-  labs(x = "Sample mean enzyme activity", y = "Density",
-       title = "Sampling distribution of the sample mean for different sample sizes") +
-  theme_minimal()
+#| label: fig-08_root
+#| fig-cap: Standard deviation of the sample mean when the population standard deviation is 10.
+#| fig-height: 3
+pt <- tibble(n = c(1, 4, 25, 100, 400), s = 10 / sqrt(n))
+ggplot(tibble(n = 1:420, s = 10 / sqrt(n)), aes(n, s)) +
+  geom_line(color = blue, linewidth = 1) +
+  geom_point(data = pt, color = orange, size = 2.6) +
+  geom_text(data = pt, aes(label = paste0("n = ", n, ": ", s)), hjust = 0, nudge_x = 6, nudge_y = 0.55, size = 3.6) +
+  scale_y_continuous(limits = c(0, 11), breaks = seq(0, 10, 2)) +
+  scale_x_continuous(limits = c(0, 470)) +
+  labs(x = "Sample size", y = "SD of the sample mean") +
+  theme(panel.grid.minor = element_blank())
 ```
 
-The three panels show that for very small samples ($n=5$) the sampling distribution of $\bar{x}$ still retains some skewness.  For moderate samples ($n=20$) the distribution looks more bell‑shaped, and by $n=50$ it is nearly indistinguishable from the Normal curve (red line).  This behavior is exactly what the CLT predicts.
+### Shape: when the population is normal
+
+If the population has a normal distribution, then $\bar x$ has a normal distribution too, for *any* sample size, even $n=2$. This will be useful for small samples in @sec-09_03.
+
+### Shape: the Central Limit Theorem
+
+What if the population isn't normal? This is where one of the most surprising results in mathematics comes in.
+
+**The Central Limit Theorem (CLT).** If we take random samples of size $n$ from a population with mean $\mu$ and standard deviation $\sigma$, then as $n$ gets larger, the sampling distribution of $\bar x$ gets closer and closer to a normal distribution, *no matter what shape the population has*:
+
+$$
+\bar x \text{ is approximately } N\left(\mu,\ \frac{\sigma}{\sqrt n}\right) \text{ if } n \text{ is large}
+$$
+
+Each row of @fig-08_clt starts with a different population. None of them looks normal. The middle column has the means of samples of only 5, and the last column has the means of samples of 30.
+
+```{r}
+#| echo: false
+#| label: fig-08_clt
+#| fig-cap: Three populations (left) and the sampling distributions of the mean for n = 5 and n = 30 (simulated). The red curves are normal.
+#| fig-height: 5.6
+#| fig-width: 7.5
+set.seed(808)
+pops <- list(Flat = \(n) runif(n, 0, 10),
+             Skewed = \(n) rexp(n, 1 / 3),
+             `Two peaks` = \(n) ifelse(runif(n) < 0.5, rnorm(n, 2.5, 0.8), rnorm(n, 7.5, 0.8)))
+ps <- list(Flat = c(5, 10 / sqrt(12)), Skewed = c(3, 3), `Two peaks` = c(5, sqrt(0.64 + 6.25)))
+nl <- c("Population", "Means, n = 5", "Means, n = 30")
+cl <- imap_dfr(pops, \(f, nm) bind_rows(
+  tibble(x = f(20000), k = nl[1]),
+  tibble(x = rowMeans(matrix(f(20000 * 5), ncol = 5)), k = nl[2]),
+  tibble(x = rowMeans(matrix(f(20000 * 30), ncol = 30)), k = nl[3])) |> mutate(pop = nm)) |>
+  mutate(k = factor(k, levels = nl), pop = fct_inorder(pop)) |>
+  filter(x < 12)
+cc <- imap_dfr(ps, \(m, nm) map2_dfr(c(5, 30), nl[2:3], \(n, l)
+  tibble(x = seq(max(0, m[1] - 4 * m[2] / sqrt(n)), min(12, m[1] + 4 * m[2] / sqrt(n)), length.out = 200),
+         y = dnorm(x, m[1], m[2] / sqrt(n)), k = l, pop = nm))) |>
+  mutate(k = factor(k, levels = nl), pop = factor(pop, levels = names(pops)))
+ggplot(cl, aes(x)) +
+  geom_histogram(aes(y = after_stat(density)), binwidth = 0.25, boundary = 0, fill = blue) +
+  geom_line(data = cc, aes(x, y), color = "red", linewidth = 0.8) +
+  facet_wrap(~ pop + k, ncol = 3, scales = "free_y", labeller = \(d) list(paste0(d$pop, ": ", tolower(d$k)))) +
+  scale_x_continuous(breaks = seq(0, 12, 2)) +
+  labs(x = "Value", y = "Density") +
+  theme(panel.grid.minor = element_blank(), axis.text.y = element_blank(), panel.spacing.y = unit(0.8, "lines"))
+```
+
+By $n=30$, all three are close to a normal curve. They are also much narrower than the populations they came from.
+
+Why does this happen? A mean is a sum divided by $n$. To get a very large sum, almost all of the values have to be large at the same time, and there are few ways for that to happen. There are many ways to get a mix of large and small values, and they all give a sum near the middle. It is the same reason that a sum of 7 is more common than a sum of 12 with two dice (@fig-05_twodice).
+
+::: {.example title="Example 8.6: Enzyme activity"}
+
+Enzyme activity can't be negative, and a few cells have very high values, so the distribution is skewed to the right. Suppose that the population has a mean of 50 units and a standard deviation of 50 units, and that it follows an exponential distribution (a strongly skewed one). We simulated 10,000 samples each of size 5, 20, and 50.
+
+```{r}
+#| echo: false
+#| label: fig-08_enzyme
+#| fig-cap: Means of 10,000 samples from a strongly skewed population, with normal curves in red.
+#| fig-height: 3
+#| fig-width: 8
+set.seed(2025)
+ez <- map_dfr(c(5, 20, 50), \(n) tibble(n = n, m = rowMeans(matrix(rexp(10000 * n, 1 / 50), ncol = n)))) |>
+  mutate(panel = fct_inorder(paste("n =", n)))
+ec <- map_dfr(c(5, 20, 50), \(n) tibble(n = n, m = seq(max(0, 50 - 200 / sqrt(n)), 50 + 200 / sqrt(n), length.out = 200),
+                                        y = dnorm(m, 50, 50 / sqrt(n)))) |>
+  mutate(panel = fct_inorder(paste("n =", n)))
+ggplot(ez, aes(m)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 45, fill = light, color = "white", linewidth = 0.1) +
+  geom_line(data = ec, aes(m, y), color = "red", linewidth = 0.9) +
+  facet_wrap(~ panel, scales = "free") +
+  labs(x = "Sample mean", y = "Density") +
+  theme(panel.grid.minor = element_blank())
+```
+
+With $n=5$, the distribution of $\bar x$ is still clearly skewed. With $n=20$ it is much closer to the curve. With $n=50$ it is close, but if you look carefully, the right tail is still a little longer than the left one. About 3.2% of the sample means are more than 1.96 standard deviations above $\mu$, and the normal curve says 2.5%. For most purposes, that is close enough.
 
 :::
 
+#### How large is large enough?
 
+A common guideline is **$n \ge 30$**. Like all guidelines, it needs some judgment.
 
-### Practical considerations
+* If the population is *normal*, any $n$ will do.
+* If it is *roughly symmetric* with no outliers, $n=10$ or $15$ is often plenty.
+* If it is *moderately skewed*, $n = 30$ is usually enough.
+* If it is *extremely skewed* or has large outliers, 30 may not be nearly enough. Insurance claims are an example. Most policies have no claim at all, and a few have an enormous one. The mean of 30 policies will usually be 0, and once in a while it will be huge. That isn't a normal distribution.
 
-The CLT justifies using normal‑based methods for many statistics, but it is not a panacea.  Large samples are not always attainable.  Sometimes cost, difficulty or the preciousness of biological material limits the sample size.  In such cases the sampling distribution of $\bar{x}$ may be far from normal, especially for very skewed or heavy‑tailed populations.  Diagnostic plots and simulation can help you gauge whether normal approximations are reasonable.
+We usually can't see the population, so look at the data. A histogram and a normal quantile plot (@sec-07_03) will show whether there is strong skewness or outliers.
 
-If the data is not available, then the rule-of-thumb of $n\ge 30$ is adequate in most situations to determine if the sample size is large enough. 
+### Finding probabilities
+
+If $\bar x$ is approximately normal, we can use a z-score. It has to use the standard deviation *of the mean*:
+
+$$
+z = \frac{\bar x-\mu}{\sigma/\sqrt n}
+$$
+
+::: {.example title="Example 8.7: One person or sixteen"}
+
+The heights of women in a population are $N(64, 2.5)$, in inches.
+
+*What is the probability that one randomly chosen woman is taller than 66 inches?* This is about an individual, so we use $\sigma=2.5$.
+
+$$
+z = \frac{66-64}{2.5} = 0.8 \qquad\qquad P(X > 66) = 0.2119
+$$
+
+*What is the probability that the mean height of 16 randomly chosen women is more than 66 inches?* This is about a sample mean, so we use $2.5/\sqrt{16} = 0.625$.
+
+$$
+z = \frac{66-64}{0.625} = 3.2 \qquad\qquad P(\bar x > 66) = 0.0007
+$$
+
+About one woman in five is taller than 66 inches. But only about 7 out of every 10,000 groups of 16 women have an *average* height above 66 inches.
+
+```{r}
+#| echo: false
+#| label: fig-08_onevs
+#| fig-cap: Heights of individual women, and mean heights of groups of 16. The shaded areas are above 66 inches.
+#| fig-height: 3
+#| fig-width: 7.5
+lv <- c("One woman: 0.2119", "Mean of 16 women: 0.0007")
+ov <- bind_rows(tibble(panel = lv[1], x = seq(56, 72, 0.02), y = dnorm(x, 64, 2.5)),
+                tibble(panel = lv[2], x = seq(56, 72, 0.02), y = dnorm(x, 64, 0.625))) |>
+  mutate(panel = factor(panel, levels = lv))
+ggplot(ov, aes(x, y)) +
+  geom_area(data = filter(ov, x >= 66), fill = orange, alpha = 0.7) +
+  geom_line(linewidth = 0.8) +
+  geom_vline(xintercept = 66, linetype = "dashed", color = "red") +
+  facet_wrap(~ panel) +
+  scale_x_continuous(breaks = seq(56, 72, 4)) +
+  labs(x = "Height (inches)", y = "Density") +
+  theme(panel.grid.minor = element_blank())
+```
+
+The population of heights is normal, so $\bar x$ is exactly normal even though $n$ is only 16.
+
+:::
+
+::: {.example title="Example 8.8: Time on the phone"}
+
+Calls to a help line last an average of 6 minutes, with a standard deviation of 5 minutes. What is the probability that a random sample of 100 calls has a mean of more than 7 minutes?
+
+The distribution of calls can't be normal. The standard deviation is almost as large as the mean, and a call can't last less than 0 minutes. But $n=100$ is large, so by the Central Limit Theorem, $\bar x$ is approximately normal, with a mean of 6 and a standard deviation of $5/\sqrt{100} = 0.5$.
+
+$$
+z = \frac{7-6}{0.5} = 2 \qquad\qquad P(\bar x > 7) = 0.0228
+$$
+
+What is the probability that *one* call lasts more than 7 minutes? We can't say. The Central Limit Theorem is about means. It doesn't make the individual calls normal, and we would need to know more about the shape of their distribution.
+
+:::
+
+::: {.example title="Example 8.9: A crowded elevator"}
+
+An elevator holds 16 people and has a limit of 3,000 pounds. Suppose the weights of the people who use it have a mean of 170 pounds and a standard deviation of 30 pounds, and are roughly normal. If 16 randomly chosen people get on, what is the probability that they are over the limit?
+
+This is a question about a *total*, but we can turn it into a question about a mean. The total is more than 3,000 if the mean is more than $3000/16 = 187.5$ pounds.
+
+The standard deviation of $\bar x$ is $30/\sqrt{16} = 7.5$, so
+
+$$
+z = \frac{187.5-170}{7.5} \approx 2.33 \qquad\qquad P(\bar x > 187.5) \approx 0.0098
+$$
+
+That is about 1%, which is far too high for an elevator. And it could be worse. The 16 people may not be a random sample. If a football team gets on together, the calculation doesn't apply.
+
+:::
+
+### Small groups are more variable
+
+::: {.example title="Example 8.10: The best and worst schools"}
+
+A state gives the same test to students in 500 schools and ranks the schools by their average score. The schools at the top are nearly all small. Should the state build smaller schools?
+
+Look at the *bottom* of the list first. The schools there are nearly all small too.
+
+@fig-08_small shows a simulation in which *every* student in the state comes from the same population, with a mean of 500 and a standard deviation of 100. There are no good schools and no bad schools. The averages still differ, and the small schools have both the highest and the lowest ones.
+
+```{r}
+#| echo: false
+#| label: fig-08_small
+#| fig-cap: Average scores for 500 simulated schools with identical students. The curves show 500 plus and minus 2 standard deviations of the mean.
+#| fig-height: 3.4
+set.seed(64)
+sch <- tibble(n = round(exp(runif(500, log(10), log(1000)))), m = rnorm(500, 500, 100 / sqrt(n)))
+ggplot(sch, aes(n, m)) +
+  geom_point(color = blue, alpha = 0.6, size = 1.4) +
+  geom_hline(yintercept = 500, linetype = "dashed", color = "red") +
+  geom_line(data = tibble(n = 10:1000, m = 500 + 200 / sqrt(n)), color = orange) +
+  geom_line(data = tibble(n = 10:1000, m = 500 - 200 / sqrt(n)), color = orange) +
+  scale_x_continuous(labels = scales::comma) +
+  labs(x = "Number of students", y = "Average score")
+```
+
+A mean of 10 students varies a lot. A mean of 1,000 hardly varies at all.
+
+:::
+
+Whenever you see a list of the "best" or "worst" towns, hospitals, or teams, check the sample sizes. The extremes of the list will often be the smallest groups.
+
+### Things to watch out for
+
+#### Forgetting the $\sqrt n$
+
+Ask yourself whether the question is about *one individual* or about a *mean*. If it is about a mean, the standard deviation is $\sigma/\sqrt n$.
+
+#### Thinking that the data become normal
+
+A larger sample doesn't make the *data* look normal. If the population is skewed, a histogram of 10,000 observations will be skewed too. It will look *more* like the skewed population, and not less. It is the distribution of the *mean* that becomes normal.
+
+#### Doubling the sample
+
+Doubling $n$ doesn't cut the spread in half. It divides it by $\sqrt 2 \approx 1.41$, so the spread is still 71% of what it was.
+
+#### Dependent observations
+
+The formula $\sigma/\sqrt n$ is for independent observations. If you measure 5 patients 20 times each, you don't have 100 independent observations. The mean will vary much more than $\sigma/\sqrt{100}$ says.
+
+#### Populations with no standard deviation
+
+There are a few strange distributions with tails so heavy that $\sigma$ is infinite. For those, the Central Limit Theorem doesn't hold, and averaging more data may not help at all. You are unlikely to meet one in this course. But data with extreme outliers can act a lot like one.
 
 ### Working in JMP
 
-To explore the sampling distribution of the mean in JMP:
+* To find a probability for a sample mean, use **Student → Applets → Distribution Calculator** and choose *Normal*. Enter $\mu$ for the mean and $\sigma/\sqrt n$ for the standard deviation. The most common mistake is to enter $\sigma$.
 
-* Use **Analyze → Distribution** to visualise your quantitative data and estimate the population standard deviation.
-* Choose **Analyze → Resampling** and select **Bootstrap**.  Specify the statistic as the *mean* and set the number of resamples.  JMP will generate a bootstrap sampling distribution of $\bar{x}$, plot it and report the standard error.  You can compare the bootstrap distribution to a Normal distribution with mean equal to the observed $\bar{x}$ and standard deviation equal to the bootstrap standard error.
+* To see the Central Limit Theorem at work, use the method from @sec-08_01. Make a table with 1,000 rows and 30 columns of `Random Exponential() * 50`, and add a column with the mean of the 30. Make a histogram of one of the original columns and a histogram of the means.
+
+* To check the shape of the means, click the red triangle next to the name of the column in the *Distribution* report and choose **Normal Quantile Plot**.
 
 ### Recap
 
-| **Keyword**                      | **Definition**                                                                                                                                          |
-|----------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Standard deviation of $\bar{x}$**    | The standard deviation of the sampling distribution of $\bar{x}$, equal to $\sigma/\sqrt{n}$.                                  |
-| **Central Limit Theorem (CLT)**   | States that for large $n$, the sampling distribution of the sample mean is approximately normal with mean $\mu$ and standard deviation $\sigma/\sqrt{n}$. |
-
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Mean of $\bar x$** | $\mu_{\bar x} = \mu$ |
+| **Standard deviation of $\bar x$** | $\sigma_{\bar x} = \sigma/\sqrt n$ |
+| **Central Limit Theorem** | For large $n$, the sampling distribution of $\bar x$ is approximately normal, whatever the shape of the population. |
+| **Normal population** | If the population is normal, $\bar x$ is normal for any $n$. |
 
 ### Check your understanding
 
-:::{.callout-note collapse="false" title="Problems"}
+::: {.callout-note collapse="false" title="Problems"}
 
-1. A laboratory measures the enzyme activity of 10 randomly selected yeast cultures.  The population distribution is known to be highly skewed with mean 50 units and standard deviation 20 units.  Without doing any calculations, would you expect the sample mean to follow a Normal distribution?  Explain your reasoning.
-2. A nutritionist samples 64 adults and measures their daily vitamin D intake.  The population mean intake is 600 IU with standard deviation 200 IU.  What is the mean and standard deviation of the sampling distribution of $\bar{x}$?  If the intake distribution is skewed, is the Normal approximation still reasonable?  Why or why not?
+1. A lab measures the enzyme activity of 10 randomly chosen yeast cultures. The population is strongly skewed, with a mean of 50 units and a standard deviation of 20 units. Would you expect $\bar x$ to have a normal distribution? Explain.
+
+2. A nutritionist takes a random sample of 64 adults and measures their daily intake of vitamin D. The population has a mean of 600 IU and a standard deviation of 200 IU.
+
+    a) What are the mean and standard deviation of $\bar x$?
+    b) If the population is skewed, can we still use the normal curve for $\bar x$?
+    c) What is the probability that the sample mean is between 550 and 650 IU?
+
+3. The life of a type of battery has a mean of 48 months and a standard deviation of 6 months, and it is roughly normal.
+
+    a) What is the probability that one battery lasts less than 46 months?
+    b) What is the probability that the mean of 36 batteries is less than 46 months?
+
+4. Cereal boxes are filled with amounts that are $N(368, 6)$, in grams. An inspector weighs 9 boxes and will fine the company if the *mean* is less than 365 grams. What is the probability of a fine?
+
+5. The standard deviation of a population is 40. How large does the sample have to be for the standard deviation of $\bar x$ to be 5? To be 2.5?
+
+6. A fair die has $\mu = 3.5$ and $\sigma\approx 1.71$. You roll it 100 times. What is the probability that the average is more than 3.8?
+
+7. A student takes a sample of 500 incomes and makes a histogram. It is strongly skewed. The student says, "The Central Limit Theorem says that this should be normal, since $n$ is more than 30. Something is wrong." What is the student's mistake?
+
+8. Hospital A delivers about 15 babies a day, and hospital B delivers about 45. Over a year, which hospital has more days on which at least 60% of the babies are girls? Explain.
 
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
-1. **Small, skewed samples.** With a sample size of 10 and a highly skewed population, the sampling distribution of $\bar{x}$ will retain noticeable skewness.  The Central Limit Theorem requires larger $n$ before the distribution of the sample mean becomes approximately normal, so caution is warranted when applying Normal approximations.
 
-2. **Vitamin D intake.** The sampling distribution has mean $\mu = 600$ and standard deviation $200/\sqrt{64} = 25$.  Because $n=64$ is reasonably large, the CLT suggests that the sample mean will be approximately normal even if the individual intakes are skewed.  Therefore the Normal approximation should be adequate.
+1. Probably not. With a strongly skewed population and only 10 observations, the distribution of $\bar x$ will still be somewhat skewed. The Central Limit Theorem needs a larger sample.
+
+2. (a) The mean is 600, and the standard deviation is $200/\sqrt{64} = 25$. (b) Yes. A sample of 64 is large enough unless the skewness is extreme. (c) The z-scores are $-2$ and $2$, so the probability is about 0.954.
+
+3. (a) $z = (46 - 48)/6 \approx -0.33$, and the probability is about 0.369. (b) The standard deviation of $\bar x$ is $6/\sqrt{36} = 1$, so $z = -2$, and the probability is 0.0228.
+
+4. The standard deviation of $\bar x$ is $6/\sqrt 9 = 2$. So $z = (365-368)/2 = -1.5$, and the probability is about 0.067. We can use the normal curve with only 9 boxes because the population is normal.
+
+5. We need $40/\sqrt n = 5$, so $\sqrt n = 8$ and $n=64$. For 2.5, $\sqrt n = 16$ and $n = 256$. Half of the spread takes four times the data.
+
+6. The standard deviation of $\bar x$ is $1.71/\sqrt{100} = 0.171$. So $z = (3.8-3.5)/0.171 \approx 1.75$ (1.76 without rounding $\sigma$), and the probability is about 0.04.
+
+7. The theorem is about the distribution of the sample *mean* over many samples. It doesn't say that the data in one sample are normal. A histogram of 500 incomes should be skewed, because the population is.
+
+8. Hospital A. A proportion from 15 births varies more than one from 45 births, so the smaller hospital has more days that are far from 50% in either direction.
+
 :::
-
 
 ## Bootstrap Sampling Distribution {#sec-08_04}
 
 > "It is the mark of a truly intelligent person to be moved by statistics." -George Bernard Shaw
 
+We have simple formulas for the spread of $\hat p$ and $\bar x$. What about other statistics? What is the standard deviation of a sample *median*? Of the 90th percentile? Of an IQR? There are formulas for some of these, but they are complicated, and they often depend on things that we don't know about the population.
 
-Sometimes we cannot rely on tidy formulas or the Central Limit Theorem (CLT) to determine the sampling distribution of a statistic. The CLT works beautifully for sample means under broad conditions, but many practical situations fall outside its comfort zone. For example:
+If we could take thousands of new samples from the population, we could just look. We can't. But there is a clever way to do the next best thing.
 
-* The statistic of interest may have a **complicated distribution** (such as the median, a trimmed mean, a percentile, or a regression coefficient).
-* The sample size may be **too small** for Normal approximations to be reliable.
-* The population distribution may be **strongly skewed** or heavy-tailed.
-* The standard error formula may be **unknown or difficult to derive**.
+### The idea
 
-In these settings, classical theoretical methods either become inaccurate or require mathematics that is impractical to work out by hand. **Bootstrapping** provides a powerful, data-driven alternative.
+We want to sample from the population, but all we have is one sample. If it is a good random sample, then it looks roughly like the population. So we use the sample as a *stand-in* for the population, and we take samples **from the sample**. This is called **bootstrapping**.
 
+The name comes from the old saying about "pulling yourself up by your own bootstraps," which means to do something impossible without any help. It does sound impossible. We are using one sample to learn how much samples vary!
 
-Bootstrapping is a resampling method that approximates the sampling distribution of a statistic by using the data we already have. Instead of imagining all possible samples from the population (which we cannot see), we treat the observed sample as a **stand-in for the population** and repeatedly resample from it.
+Here are the steps.
 
-The name comes from the phrase *“pulling yourself up by your bootstraps”*—we use the sample to learn about its own variability.
+1. Start with your sample of $n$ observations.
+2. Choose $n$ observations from it at random, **with replacement**. This is a **bootstrap sample**.
+3. Calculate the statistic for the bootstrap sample.
+4. Repeat steps 2 and 3 thousands of times.
+5. Look at the distribution of all of the results. This is the **bootstrap distribution**.
 
-The key insight is:
+::: {.example title="Example 8.11: A bootstrap by hand"}
 
-> If the sample is representative of the population, then resampling from the sample mimics sampling from the population.
+Five students were asked how many hours they studied for an exam: 3, 5, 6, 8, and 13. The sample mean is 7 hours, and the sample median is 6 hours.
 
+To make a bootstrap sample, write each number on a card and put the cards in a hat. Draw a card, write down the number, and *put it back*. Do this five times. Here are three bootstrap samples.
 
+| Bootstrap sample | Mean | Median |
+| --- | :---: | :---: |
+| 3, 5, 5, 8, 13 | 6.8 | 5 |
+| 3, 6, 6, 6, 8 | 5.8 | 6 |
+| 5, 8, 8, 13, 13 | 9.4 | 8 |
 
-### How bootstrapping works
-
-Suppose we have a sample of size $n$ and a statistic of interest (say the median).
-
-A bootstrap procedure typically follows these steps:
-
-1. **Start with the original sample** of size $n$.
-2. **Resample with replacement** from the sample to create a bootstrap sample of size $n$.
-3. **Compute the statistic** (e.g., the median) for this bootstrap sample.
-4. **Repeat** steps 2–3 many times (often thousands).
-5. **Examine the distribution** of the bootstrap statistics.
-
-The resulting distribution is called the **bootstrap distribution**, and it serves as an approximation to the true sampling distribution of the statistic.
-
-
-:::{.example collapse="false" title="Example 8.5: Median Tumor Size"}
-
-Imagine a study measuring the diameters (in millimeters) of 25 tumors detected in a mammogram screening.  The sample is small and the data are skewed; we want to estimate the sampling distribution of the median tumor size.  A bootstrap approach provides the following:
-
-```{r}
-#| echo: false
-#| message: false
-#| warning: false
-set.seed(2025)
-library(tidyverse)
-
-# Simulate skewed tumour sizes
-tumor <- rlnorm(25, meanlog = 2, sdlog = 0.5)  # 25 tumour diameters
-
-# Bootstrap resampling function for the median
-boot_medians <- replicate(5000, {
-  boot_sample <- sample(tumor, size = length(tumor), replace = TRUE)
-  median(boot_sample)
-})
-
-boot_tbl <- tibble(median = boot_medians)
-
-ggplot(boot_tbl, aes(x = median)) +
-  geom_histogram(aes(y = ..density..), bins = 30, fill = "#9ecae1", color = "white") +
-  labs(x = "Bootstrapped median tumour size (mm)", y = "Density",
-       title = "Bootstrap sampling distribution of the median tumor size") +
-  theme_minimal()
-```
-
-The histogram shows the bootstrap distribution of the median tumor size.  From this distribution we can compute a bootstrap standard deviation (the standard deviation of the bootstrap medians) and make inferences.  
+Some students show up more than once, and others don't show up at all. The means and medians vary from one bootstrap sample to the next. This variation is our estimate of how much they would vary between *real* samples.
 
 :::
 
-### Why bootstrapping is useful
+#### Why with replacement?
 
-Bootstrapping is especially valuable when:
+If we drew 5 of the 5 cards without putting them back, we would get the same five numbers every time, in a different order. The mean would always be 7. Drawing with replacement is what gives us different samples.
 
-* the sampling distribution is mathematically intractable,
-* the statistic is not well handled by the CLT,
-* the sample size is modest,
-* or we want a flexible, computer-based solution.
+There is another way to look at it. Drawing with replacement from the sample is the same as drawing from a huge population made of thousands of copies of the sample. That imaginary population is our best guess of what the real one looks like.
 
-From the bootstrap distribution we can estimate:
+### Checking it against a formula
 
-* the **standard error** of the statistic,
-* **confidence intervals**,
-* **bias** in the estimator,
-* and the overall **shape** of the sampling distribution.
+Before we trust the bootstrap for a median, let's try it on a mean, where we already know what the answer should be.
 
-In modern statistics, bootstrapping is widely used because it replaces difficult mathematics with computation.
+::: {.example title="Example 8.12: Commuting times"}
 
+```{r}
+#| echo: false
+set.seed(840)
+commute <- round(rgamma(40, 4, 1 / 7))
+bm <- replicate(10000, mean(sample(commute, replace = TRUE)))
+bq <- quantile(bm, c(0.025, 0.975))
+f1 <- \(x) formatC(x, format = "f", digits = 1)
+f2 <- \(x) formatC(x, format = "f", digits = 2)
+```
 
-### When to be cautious
+A random sample of 40 workers in a city were asked how many minutes it took them to get to work that day (these are simulated data). The sample mean is `r f1(mean(commute))` minutes, and the sample standard deviation is `r f1(sd(commute))` minutes. We took 10,000 bootstrap samples of size 40 and found the mean of each one.
 
-Bootstrapping is powerful but not magic. It works best when:
+```{r}
+#| echo: false
+#| label: fig-08_commute
+#| fig-cap: The sample of 40 commuting times (left) and the means of 10,000 bootstrap samples (right). The dashed line is the sample mean.
+#| fig-height: 3
+#| fig-width: 7.5
+lv <- c("The sample", "Bootstrap means")
+ggplot() +
+  geom_histogram(data = tibble(x = commute, panel = factor(lv[1], levels = lv)), aes(x), binwidth = 5,
+                 boundary = 0, fill = blue, color = "white") +
+  geom_histogram(data = tibble(x = bm, panel = factor(lv[2], levels = lv)), aes(x), binwidth = 0.5,
+                 boundary = 0, fill = orange, color = "white", linewidth = 0.2) +
+  geom_vline(xintercept = mean(commute), linetype = "dashed", color = "red") +
+  facet_wrap(~ panel, scales = "free_y") +
+  labs(x = "Minutes", y = "Count") +
+  theme(panel.grid.minor = element_blank())
+```
 
-* the original sample is **representative** of the population,
-* observations are **independent**,
-* and the sample size is not extremely small.
+The standard deviation of the bootstrap means is `r f2(sd(bm))` minutes. From @sec-08_03, the formula is $\sigma/\sqrt n$. We don't know $\sigma$, but we can use $s$ in its place, and that gives $`r f1(sd(commute))`/\sqrt{40} \approx `r f2(sd(commute) / sqrt(40))`$. The bootstrap gives nearly the same answer as the formula, and it did so without using the formula.
 
-If the sample is biased or too tiny to reflect the population’s structure, the bootstrap will faithfully reproduce those problems.
+The bootstrap also shows us the shape. It is a bell, as the Central Limit Theorem says it should be. The middle 95% of the bootstrap means are between `r f1(bq[1])` and `r f1(bq[2])` minutes. In Chapter 9, we will use ranges like this one to estimate a parameter.
 
+:::
 
-### The big picture
+The standard deviation of a bootstrap distribution is called the **bootstrap standard error**. It is an estimate of the standard deviation of the statistic. In general, *standard error* means a standard deviation of a statistic that has been estimated from data.
 
-Classical inference relies on theoretical sampling distributions derived from probability models. Bootstrapping takes a different approach:
+### A statistic without a simple formula
 
-* **Theory-based inference:** derive the sampling distribution mathematically.
-* **Bootstrap inference:** approximate the sampling distribution computationally.
+::: {.example title="Example 8.13: Median tumor size"}
 
-When formulas are unavailable or unreliable, bootstrapping provides a practical and remarkably effective way to understand the variability of complex statistics directly from the data.
+```{r}
+#| echo: false
+set.seed(2025)
+tumor <- rlnorm(25, meanlog = 2, sdlog = 0.5)
+boot_medians <- replicate(5000, median(sample(tumor, replace = TRUE)))
+```
 
+A study measured the diameters, in millimeters, of 25 tumors that were found in mammograms. (These data are simulated.) The data are skewed, so we use the median, which is `r f1(median(tumor))` mm. How much would the median vary from sample to sample?
 
+There is no simple formula for this, so we took 5,000 bootstrap samples.
 
+```{r}
+#| echo: false
+#| label: fig-08_tumor
+#| fig-cap: Medians of 5,000 bootstrap samples of 25 tumors. The dashed line is the sample median.
+#| fig-height: 3
+ggplot(tibble(m = boot_medians), aes(m)) +
+  geom_histogram(binwidth = 0.2, fill = blue, color = "white", linewidth = 0.2) +
+  geom_vline(xintercept = median(tumor), linetype = "dashed", color = "red") +
+  labs(x = "Bootstrap median (mm)", y = "Number of samples")
+```
 
+The bootstrap standard error is `r f1(sd(boot_medians))` mm. A sample median from 25 tumors is typically off by about that much.
+
+:::
+
+@fig-08_tumor has a strange shape, with large gaps. This isn't a mistake. The median of 25 values is always one of the 25 values. A bootstrap sample only contains numbers from the original sample, so the bootstrap median has to be one of them too. There were only `r length(unique(boot_medians))` different values in all 5,000 samples. If there is a gap in the data near the middle, there will be a gap in the bootstrap distribution. The *real* sampling distribution of the median doesn't have gaps like these.
+
+The bootstrap still gives us a reasonable idea of the spread. But we shouldn't take the details of the shape seriously, and with a sample of 25, we shouldn't expect the standard error to be very exact.
+
+### What the bootstrap can and can't tell us
+
+In @fig-08_true, we know the population, because we made it up. We can compare the true sampling distribution of the mean with the bootstrap distributions from three different samples.
+
+```{r}
+#| echo: false
+#| label: fig-08_true
+#| fig-cap: The true sampling distribution of the mean (black curve) and the bootstrap distributions from three samples of 40 (bars). The dashed red line is the population mean.
+#| fig-height: 3
+#| fig-width: 8
+set.seed(536)
+samples <- map(1:3, \(i) rgamma(40, 4, 0.5))
+imap_dfr(samples, \(s, i) tibble(m = replicate(5000, mean(sample(s, replace = TRUE))), panel = paste("Sample", i))) |>
+  ggplot(aes(m)) +
+  geom_histogram(aes(y = after_stat(density)), binwidth = 0.15, fill = light, color = "white", linewidth = 0.1) +
+  geom_line(data = tibble(x = seq(5.5, 10.8, 0.02), y = dgamma(x, 160, 20)), aes(x, y), linewidth = 0.8) +
+  geom_vline(xintercept = 8, linetype = "dashed", color = "red") +
+  facet_wrap(~ panel) +
+  labs(x = "Mean", y = "Density") +
+  theme(panel.grid.minor = element_blank())
+```
+
+There are two things to see here.
+
+* **The spread is about right.** All three bootstrap distributions have roughly the same width as the true one.
+* **The center may not be.** Each bootstrap distribution is centered at *its own sample's* mean, and not at the population mean. The first sample was too low, and the second was too high.
+
+So the bootstrap doesn't give us a better estimate of $\mu$. If our sample happened to be too high, every bootstrap sample comes from that same high sample. What the bootstrap tells us is *how far off we might be*. That is exactly what we needed.
+
+### When does it work?
+
+The bootstrap works well when
+
+* the sample is random and looks like the population,
+* the observations are independent, and
+* the sample isn't very small.
+
+It has trouble in a few situations.
+
+::: {.example title="Example 8.14: Two ways to fail"}
+
+*A rare event.* In a random sample of 50 customers, none of them returned a product, so $\hat p = 0$. Every bootstrap sample is drawn from 50 customers with no returns, so every bootstrap proportion is 0 too. The bootstrap standard error is 0. It looks as if we are completely certain that nobody ever returns a product! But if 1% of all customers return one, the probability that a sample of 50 has no returns at all is $0.99^{50} \approx 0.61$. For rare events, use the binomial distribution.
+
+*The largest value.* Suppose we want to estimate the *maximum* of a population. A bootstrap sample can never have a value larger than the largest one in our sample. For a sample of 25, the bootstrap maximum is exactly equal to the sample maximum about 64% of the time. The bootstrap tells us nothing about how much larger the population maximum might be.
+
+:::
+
+### Things to watch out for
+
+#### Thinking that we have made more data
+
+After 10,000 bootstrap samples, we still have only the 40 observations that we started with. Taking more bootstrap samples makes the picture smoother. It doesn't make our estimate any better. For that, we need a larger *original* sample.
+
+#### The wrong sample size
+
+Each bootstrap sample has to be the same size as the original one. The spread of a statistic depends on $n$. If we take bootstrap samples of 400 from a sample of 40, the spread will be much too small.
+
+#### A biased sample
+
+If the sample doesn't represent the population, the bootstrap won't notice. It will faithfully repeat whatever is wrong with the sample.
+
+#### Very small samples
+
+It is sometimes said that the bootstrap is the answer when a sample is too small for the usual methods. Don't count on it. A sample of 5 is a poor picture of a population, and the bootstrap can't be better than the sample. It usually makes the spread look *too small*.
+
+#### Dependent data
+
+If the observations come in groups or in a sequence (such as daily temperatures), drawing them one at a time breaks up the pattern. There are special versions of the bootstrap for data like these.
 
 ### Working in JMP
 
-JMP has built‑in bootstrap tools that make resampling easy:
+* In *JMP Pro*, run an analysis such as **Analyze → Distribution**. In the report, *right-click* on a column of numbers in a table (such as the column of estimates in *Summary Statistics*) and choose **Bootstrap**. Enter the number of bootstrap samples. JMP makes a new data table with one row for each sample.
 
-* After running an analysis (for example **Analyze → Fit Y by X** for comparing two groups), click the red triangle menu (▸) and select **Bootstrap**.  Choose the statistic you wish to bootstrap and the number of resamples.  JMP will create a bootstrap distribution, display it and report standard errors and confidence intervals.
-* For custom statistics, use **Tables → Bootstrap Data** to generate bootstrap samples from your dataset.  You can then analyse each bootstrap sample using your preferred platform and collect the statistic of interest.
+* Then choose **Analyze → Distribution** for the column you want in the new table. The standard deviation in the report is the bootstrap standard error.
+
+* The bootstrap may not be available in your edition of JMP. If you don't see it when you right-click, look for a bootstrap applet under **Student → Applets**.
 
 ### Recap
 
-| **Keyword**                       | **Definition**                                                                                                              |
-|-----------------------------------|------------------------------------------------------------------------------------------------------------------------------|
-| **Bootstrapping**                 | A resampling method that uses the observed data to approximate a sampling distribution by repeatedly sampling with replacement. |
-| **Bootstrap sample**              | A sample of size $n$ drawn with replacement from the original sample.                                    |
-| **Bootstrap statistic**           | The value of the statistic computed on a bootstrap sample.                                                                    |
-| **Bootstrap distribution**        | The distribution of many bootstrap statistics; an empirical approximation to the sampling distribution. |
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Bootstrapping** | Approximating a sampling distribution by taking many samples, with replacement, from the original sample. |
+| **Bootstrap sample** | A sample of size $n$ drawn with replacement from the original sample of size $n$. |
+| **Bootstrap distribution** | The distribution of a statistic over many bootstrap samples. It is centered at the sample's value of the statistic. |
+| **Standard error** | A standard deviation of a statistic that is estimated from data. |
+| **Bootstrap standard error** | The standard deviation of the bootstrap distribution. |
 
 ### Check your understanding
 
-:::{.callout-note collapse="false" title="Problems"}
+::: {.callout-note collapse="false" title="Problems"}
 
-1. Why do we sample *with replacement* when constructing a bootstrap sample?  What would go wrong if we sampled without replacement?
-2. Compare and contrast the bootstrap distribution with the theoretical sampling distribution.  Under what circumstances do they coincide, and when might they differ?
+1. Why do we sample *with replacement* to make a bootstrap sample? What would happen if we sampled without replacement?
+
+2. How is a bootstrap distribution like the true sampling distribution? How is it different?
+
+3. The original sample is 4, 7, 7, 10, 12. Which of these could be a bootstrap sample? If not, why not?
+
+    a) 7, 7, 7, 7, 7
+    b) 4, 7, 10, 12
+    c) 4, 4, 10, 12, 12
+    d) 4, 7, 8, 10, 12
+
+4. For the five students (3, 5, 6, 8, and 13 hours), what is the probability that a bootstrap sample doesn't include the student who studied for 13 hours?
+
+5. A sample of 60 house prices has a median of \$240,000. The bootstrap distribution of the median has a mean of \$241,500 and a standard deviation of \$9,000.
+
+    a) What is the bootstrap standard error of the median?
+    b) A friend says, "The bootstrap average is \$241,500, so that is a better estimate of the population median." What do you say?
+
+6. A student takes 1,000 bootstrap samples and gets a standard error of 2.1. The student wants it to be smaller, so they take 100,000 bootstrap samples. What will happen?
+
+7. In a sample of 30 patients, none had an allergic reaction. A researcher uses the bootstrap to estimate the standard error of the proportion. What will the answer be, and why is it misleading?
+
+8. For which of these would you use the bootstrap, and for which would you use a formula?
+
+    a) The standard deviation of the mean of a sample of 200 weights
+    b) The standard deviation of the 90th percentile of 200 waiting times
+    c) The standard deviation of the ratio of two medians
 
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
-1. **Replacement is essential.** Sampling with replacement allows each observation to appear multiple times—or not at all—in a bootstrap sample.  This mimics the variability of drawing new samples from the population.  Sampling without replacement would simply rearrange the data and fail to capture the variability inherent in new samples.
 
-2. **Bootstrap vs. theoretical.** The bootstrap distribution approximates the theoretical sampling distribution when the sample is random and representative, and when the number of bootstrap resamples is large.  For statistics with simple known sampling distributions (like means and proportions), the bootstrap will agree closely with theory.  For statistics whose sampling distributions are complicated or unknown, the bootstrap provides a practical alternative but may differ from the true sampling distribution, especially when the sample size is very small or the sample is biased.
+1. Sampling with replacement gives a different set of values each time, in the same way that new samples from the population would be different. Without replacement, we would get the same $n$ values every time, and the statistic would never change.
+
+2. They should have about the same spread and roughly the same shape if the sample is random and not too small. The main difference is the center. The true sampling distribution of the mean is centered at the population mean, and the bootstrap distribution is centered near the mean of the sample.
+
+3. (a) Yes. It is very unlikely, but it is possible. (b) No. It has only 4 values, and a bootstrap sample has to have 5. (c) Yes. (d) No. There is no 8 in the original sample.
+
+4. Each draw misses that student with a probability of 4/5, and the draws are independent. The probability is $(4/5)^5 \approx 0.328$.
+
+5. (a) \$9,000. (b) The bootstrap doesn't improve the estimate. All of the bootstrap samples come from the same 60 houses. The estimate is still the sample median, \$240,000, and the bootstrap tells us that it could easily be off by \$9,000 or more.
+
+6. It will still be close to 2.1. More bootstrap samples give a more exact picture of the same distribution. To get a smaller standard error, the student needs more data.
+
+7. Every bootstrap sample will have 0 reactions, so the standard error will be 0. That suggests there is no uncertainty. But a reaction that happens to 2% of patients would be missed by a sample of 30 more than half of the time, since $0.98^{30} \approx 0.545$.
+
+8. (a) The formula, $s/\sqrt n$, is simple and works well here. (The bootstrap would give nearly the same answer.) (b) The bootstrap, since there is no simple formula. (c) The bootstrap, for the same reason.
+
 :::

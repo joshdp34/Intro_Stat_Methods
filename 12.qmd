@@ -1,565 +1,1186 @@
 # Methods for Quantitative Response Variables – One and Two Groups
 
+```{r}
+#| echo: false
+library(tidyverse)
+theme_set(theme_minimal() + theme(panel.spacing.x = unit(1.4, "lines")))
+
+blue <- "#2c7fb8"
+light <- "#a6cde3"
+orange <- "#d95f0e"
+```
+
 > “It’s easy to lie with statistics. It’s hard to tell the truth without statistics.” – Andrejs Dunkels
 
+In the last chapter, the response was categorical. Now it is **quantitative**: a weight, a blood pressure, a test score, a time, or an amount of money. We move to the red side of the flowchart.
 
-In the previous chapter we focused on categorical outcomes.  Here our response variable is **quantitative**, meaning it is measured on a numeric scale such as weight, blood pressure, cholesterol level, enzyme activity, revenue or time.  To decide on an appropriate analysis we must consider how many explanatory variables we have and whether the data are paired or independent.  The table below summarizes the situations covered in this chapter:
+The questions change a little too. With a categorical response, we compared proportions. With a quantitative one, we usually compare *means*. Sometimes we compare *variances*, because the spread of the data can be just as interesting as the center.
 
-| **Scenario** | **Response variable** | **Explanatory variable** | **Appropriate method** |
-|---|---|---|---|
-| **No explanatory variable** | Quantitative | None (one sample) | One‑sample t‑test for the mean and chi‑square test for the variance |
-| **Two paired measurements** | Quantitative | One categorical variable with two **matched** levels (e.g., before/after on the same subject) | Paired t‑test |
-| **Two independent groups** | Quantitative | One categorical variable with two **independent** levels (e.g., treatment vs. control) | Two‑sample t‑test for means (pooled or Welch) and F‑test for equality of variances |
+This chapter covers studies with one or two groups.
 
+| Situation | Example | Method |
+| --- | --- | --- |
+| One sample | Is the mean caffeine content 80 mg? | One-sample t test for a mean |
+| One sample | Do the lengths of springs vary too much? | Chi-square test for a variance |
+| Two independent groups | Do two ad campaigns have different mean sales? | Two-sample t test (Welch or pooled) |
+| Two independent groups | Is one machine more consistent than another? | F test or Levene's test |
+| Two paired measurements | Does blood pressure go down after treatment? | Paired t test |
 
+With three or more groups, we need the methods in Chapter 13.
 
-## One‑Sample Tests for the Mean and Variance
+## One‑Sample Tests for the Mean and Variance {#sec-12_01}
 
-When there is no explanatory variable, we have a single quantitative sample.  Two natural questions arise:
+We begin with a single group and no explanatory variable. We can ask whether the population *mean* is equal to some value, or whether the population *variance* is.
 
-1. *Is the population mean equal to a specified value?*
-2. *Is the population variance equal to a specified value?*
+![](images/09.png){fig-alt="The flowchart with the first branch on the quantitative side filled in. With no explanatory variable, a question about a mean leads to the one sample t-test and a question about a variance leads to the one sample chi-square test."}
 
-We address these with the one‑sample *t*-test and the chi‑square test for the variance.
+### The t test for a mean
 
+We already did this test in Chapter 10. The four steps are in @sec-10_05. Here is a short review.
 
-![](images/09.png)
-
-### One‑sample t‑test for a mean
-
-Suppose we have a random sample $x_1, x_2,\dots,x_n$ from a population with unknown mean $\mu$ and standard deviation $\sigma$.  We want to test
-
-$$
-\begin{align*}
-&H_0: \mu = \mu_0 \\ 
-&H_a: \mu \neq \mu_0\quad (\text{or } \mu > \mu_0,\ \mu < \mu_0)
-\end{align*}
-$$
-
-#### Assumptions
-
-Like all inference methods, the t‑test rests on assumptions. In practice we require:
-
-* A *simple random sample* from the population of interest; observations are independent of one another.
-* The population is **normally** distributed, or the sample size is large (typically $n \ge 30$) so that the Central Limit Theorem ensures approximate normality.
-
-#### Test statistic and p‑value
-
-Under $H_0$, the test statistic
+The hypotheses are $H_0:\mu=\mu_0$ and one of $H_a:\mu\neq\mu_0$, $H_a:\mu>\mu_0$, or $H_a:\mu<\mu_0$. The test statistic is
 
 $$
- t = \frac{\bar{x} - \mu_0}{s/\sqrt{n}}
+t = \frac{\bar{x} - \mu_0}{s/\sqrt{n}}
 $$
 
-follows a Student’s $t$ distribution with $n-1$ degrees of freedom.  We obtain the p‑value by comparing the observed $|t|$ to the $t$ distribution.  For a two‑sided alternative the p‑value is $2P(T_{n-1} > |t|)$; for a one‑sided alternative we compute $P(T_{n-1} > t)$ or $P(T_{n-1} < t)$ depending on the direction.
-
-#### Confidence interval
-
-When the test is significant (or even when it is not), a $(1-\alpha)\times100\%$ confidence interval for $\mu$ gives a range of plausible values.  The interval is
+and if $H_0$ is true, it has a $t$ distribution with $n-1$ degrees of freedom. The confidence interval for $\mu$ is
 
 $$
- \bar{x} \pm t_{\alpha/2}\,\frac{s}{\sqrt{n}},
+\bar{x} \pm t_{\alpha/2}\,\frac{s}{\sqrt{n}}
 $$
 
-where $t_{\alpha/2}$ is the critical value from the $t$ distribution.  
+The conditions are
 
+* a random sample of independent observations, and
+* a population that is approximately normal, *or* a sample that is large enough for the Central Limit Theorem to help. A common guideline is $n\ge30$, but strongly skewed data may need more.
 
+::: {.example title="Example 12.1: Leaf nitrogen content"}
 
-:::{.example collapse="false" title="Example 12.1: Leaf Nitrogen Content"}
+A botanist measures the nitrogen content of a random sample of 15 leaves from a species of wildflower. The mean is 3.4% of the dry weight, and the standard deviation is 0.6%. Is the population mean different from 3.0%? Use $\alpha=0.05$. The data look approximately normal.
 
-In a nutrient study a botanist measures the nitrogen content (in % dry weight) of 15 leaves from a wildflower species.  The sample mean is 3.4% with a standard deviation of 0.6%.  Test whether the mean differs from 3.0% at the 5% significance level.
-
-**Solution.**  The hypotheses are $H_0: \mu = 3.0$ vs. $H_a: \mu \neq 3.0$.  The test statistic is
+*Step 1.* Let $\mu$ be the mean nitrogen content of all leaves of this species.
 
 $$
- t = \frac{3.4 - 3.0}{0.6/\sqrt{15}} \approx 2.58.
+H_0:\mu=3.0 \qquad\qquad H_a:\mu\neq3.0
 $$
 
-With $n-1 = 14$ degrees of freedom the two‑sided p‑value is $2P(T_{14} > 2.58) \approx 0.021$.  Since 0.021 < 0.05, we reject $H_0$ and conclude that mean nitrogen content differs from 3.0%.  A 95% confidence interval is $3.4 \pm t_{0.025,14}\times0.6/\sqrt{15} = (3.05, 3.75)$.
+*Step 2.* We use a $t$ test, since the leaves are a random sample and the data look approximately normal.
+
+*Step 3.*
+
+$$
+t = \frac{3.4-3.0}{0.6/\sqrt{15}} = \frac{0.4}{0.1549} \approx 2.58
+$$
+
+With 14 degrees of freedom, the p-value is $2P(T>2.58) \approx 0.022$.
+
+```{r}
+#| echo: false
+#| label: fig-12_leaf
+#| fig-cap: The t distribution with 14 degrees of freedom. The two shaded areas add up to the p-value.
+#| fig-height: 2.8
+cv <- tibble(x = seq(-4, 4, 0.01), y = dt(x, 14))
+ggplot(cv, aes(x, y)) +
+  geom_area(data = filter(cv, x >= 2.58), fill = orange) +
+  geom_area(data = filter(cv, x <= -2.58), fill = orange) +
+  geom_line(linewidth = 0.8) +
+  annotate("text", x = c(-3.1, 3.1), y = 0.055, label = "0.011", size = 4.2) +
+  scale_x_continuous(breaks = c(-2.58, 0, 2.58)) +
+  labs(x = "t", y = NULL) +
+  theme(panel.grid = element_blank(), axis.text.y = element_blank(), axis.line.x = element_line())
+```
+
+*Step 4.* Since $0.022 < 0.05$, we reject $H_0$. There is good evidence that the mean nitrogen content isn't 3.0%. A 95% confidence interval is
+
+$$
+3.4 \pm 2.145(0.1549) \approx (3.07,\ 3.73)
+$$
+
+We are 95% confident that the mean is between 3.07% and 3.73%.
 
 :::
 
-### Performing the one‑sample mean test in JMP
+### Two reminders about means
 
-To carry out this test in **JMP 18 Student Edition**:
+::: {.example title="Example 12.2: Significant and too small to care about"}
 
-1. **Enter the data.** Create a column for the quantitative variable (e.g., “HeartRate”).
-2. **Launch the Distribution platform.** Select `Analyze → Distribution`, assign the variable to **Y**, and click OK.  JMP displays summary statistics and a histogram.
-3. **Test the mean.** Click the red triangle next to the variable name and choose **Test Mean**.  Enter the hypothesized value $\mu_0$ and specify the alternative (two‑sided or one‑sided).  JMP reports the $t$ statistic, degrees of freedom, and p‑value.  The same dialog box allows you to request a confidence interval.
-
-### Chi‑square test for a variance
-
-Sometimes we are interested in assessing whether the population variance equals a specified value $\sigma_0^2$.  For example, an engineer may want to know whether the variability of machine parts exceeds a tolerance level.  Let $s^2$ be the sample variance computed from a random sample of size $n$.  To test
+Boxes of cereal are supposed to hold 500 g. A factory weighs 2,500 of them and gets a mean of 500.4 g and a standard deviation of 8 g. Then
 
 $$
-\begin{align*}
- &H_0: \sigma^2 = \sigma_0^2\\ 
- &H_a: \sigma^2 \neq \sigma_0^2 \quad (\text{or } >, <)
-\end{align*}
+t = \frac{500.4-500}{8/\sqrt{2500}} = 2.5
 $$
 
-we use the test statistic
-
-$$
- \chi^2 = \frac{(n-1)s^2}{\sigma_0^2},
-$$
-
-which has a chi‑square distribution with $n-1$ degrees of freedom under $H_0$.  Large values of $\chi^2$ indicate that $s^2$ is bigger than expected under $H_0$; small values indicate it is too small.  For a two‑sided alternative the p‑value is $P(\chi^2_{n-1} > \chi^2_\text{obs})$ for one tail plus $P(\chi^2_{n-1} < \chi^2_\text{obs})$ for the other.
-
-#### Confidence interval
-
-A $(1-\alpha)\times100\%$ confidence interval for the population variance is
-
-$$
- \left(\frac{(n-1)s^2}{\chi^2_{1-\alpha/2}},\ \frac{(n-1)s^2}{\chi^2_{\alpha/2}}\right),
-$$
-
-where $\chi^2_{\alpha/2, n-1}$ and $\chi^2_{1-\alpha/2, n-1}$ are critical values from the chi‑square distribution.  Taking square roots yields a confidence interval for the standard deviation.
-
-:::{.example collapse="false" title="Example 12.2: Manufacturing Variability"}
-
-A company manufactures springs with a target variance in spring length of $\sigma_0^2 = 0.04\ \mathrm{cm}^2$.  A quality‑control engineer measures 25 springs and computes a sample variance of $s^2 = 0.065\ \mathrm{cm}^2$.  Test whether the variance differs from the target at the 5% level.
-
-**Solution.**  With $n-1 = 24$ degrees of freedom, the test statistic is
-$$
-\begin{align*}
-\chi^2 &= \frac{(24)(0.065)}{0.04}\\
-&= 39.0
-\end{align*}
-$$  
-For a two‑sided test, the p‑value is about $2P(\chi^2>39.0)=0.055$.  We fail to reject $H_0$.  A 95% confidence interval for $\sigma^2$ is
-
-$$
- \left(\frac{24\times0.065}{39.4},\ \frac{24\times0.065}{12.4}\right) = (0.0396, 0.1256),
-$$
-
-so the variance may range from 0.04 to 0.13 cm².
+and the two-tailed p-value is 0.012. There is good evidence that the mean isn't exactly 500 g. But the 95% confidence interval is 500.1 to 500.7 g. The mean is off by less than a gram, and nobody will notice.
 
 :::
 
-### Performing the variance test in JMP 
+::: {.example title="Example 12.3: An outlier that belongs there"}
 
-There is no dedicated “chi‑square test for variance” command in JMP.  However, you can assess variability through graphical tools and by constructing the confidence interval manually.  To do this:
+```{r}
+#| echo: false
+del <- c(27, 29, 26, 31, 28, 25, 30, 27, 28, 58)
+```
 
-1. Compute the sample variance $s^2$ and degrees of freedom $n-1$.
-2. Find the critical chi‑square values using a table or the distribution calculator in JMP (`Analyze → Distribution → Continuous Distribution`).
-3. Plug into the confidence interval formula above.
+A pizza shop says that its mean delivery time is 30 minutes. You think that it is different, and you time 10 randomly chosen deliveries (in minutes):
 
+27, 29, 26, 31, 28, 25, 30, 27, 28, 58
+
+With all 10 values, the mean is 30.9 and the standard deviation is 9.69. The p-value is 0.78. Without the 58, the mean is 27.9, the standard deviation is 1.90, and the p-value is 0.010.
+
+Which analysis is right? You check, and the 58 isn't a typing error. The driver had a flat tire. Flat tires are a part of delivering pizza, so you can't delete the value to get a small p-value. But the $t$ test isn't reliable here either, because the sample is small and has a large outlier. The best thing to do is report both results, explain the outlier, and collect more data.
+
+:::
+
+### Why test a variance?
+
+A mean tells you nothing about consistency. A factory that makes 10 cm springs could make half of them 9 cm long and half of them 11 cm long. The mean would be perfect, and none of the springs would work.
+
+In manufacturing, medicine, and testing, too much variability is a problem by itself. A scale should give nearly the same weight every time. Pills should all have about the same dose.
+
+### The chi-square test for a variance
+
+Let $\sigma^2$ be the population variance and $\sigma_0^2$ the value that we want to test. The hypotheses are $H_0:\sigma^2=\sigma_0^2$ and one of
+
+$$
+H_a:\sigma^2\neq\sigma_0^2 \qquad\qquad H_a:\sigma^2>\sigma_0^2 \qquad\qquad H_a:\sigma^2<\sigma_0^2
+$$
+
+The test statistic compares the sample variance with the claimed value:
+
+$$
+\chi^2 = \frac{(n-1)s^2}{\sigma_0^2}
+$$
+
+If $H_0$ is true *and the population is normal*, it has a chi-square distribution with $n-1$ degrees of freedom. That is the same family of distributions that we met in @sec-11_03.
+
+If $s^2$ is exactly equal to $\sigma_0^2$, the statistic is $n-1$, which is the mean of the distribution. If the sample varies more than expected, the statistic is larger. If it varies less, the statistic is smaller.
+
+So unlike the tests in Chapter 11, this one can use *either* tail.
+
+* For $H_a:\sigma^2>\sigma_0^2$, the p-value is the area to the right.
+* For $H_a:\sigma^2<\sigma_0^2$, it is the area to the left.
+* For $H_a:\sigma^2\ne\sigma_0^2$, it is twice the smaller of those two areas.
+
+### A confidence interval for a variance
+
+Let $\chi^2_{\alpha/2}$ be the value with an area of $\alpha/2$ to its *right*, and let $\chi^2_{1-\alpha/2}$ be the value with an area of $1-\alpha/2$ to its right (so $\alpha/2$ is to its left). The interval is
+
+$$
+\left(\frac{(n-1)s^2}{\chi^2_{\alpha/2}},\ \frac{(n-1)s^2}{\chi^2_{1-\alpha/2}}\right)
+$$
+
+The *larger* critical value goes with the *lower* limit, because we divide by it. For an interval for the standard deviation $\sigma$, take the square root of both ends.
+
+This interval doesn't have the form "estimate ± margin of error." The chi-square distribution is skewed, so the interval extends further above $s^2$ than below it.
+
+::: {.example title="Example 12.4: Springs"}
+
+The lengths of a company's springs are supposed to have a variance of 0.04 cm² (a standard deviation of 0.2 cm). An engineer measures a random sample of 25 springs and gets $s^2=0.065$. Is the variance different from the target? Use $\alpha=0.05$. The lengths look approximately normal.
+
+*Step 1.* $H_0:\sigma^2=0.04$ and $H_a:\sigma^2\neq0.04$.
+
+*Step 2.* We use the chi-square test for a variance. The sample is random, and the data look approximately normal.
+
+*Step 3.*
+
+$$
+\chi^2 = \frac{24(0.065)}{0.04} = 39.0
+$$
+
+There are 24 degrees of freedom. The area to the right of 39.0 is 0.0273, so the two-tailed p-value is $2(0.0273)\approx0.055$.
+
+```{r}
+#| echo: false
+#| label: fig-12_spring
+#| fig-cap: The chi-square distribution with 24 degrees of freedom. Each shaded tail has an area of 0.0273. The one on the right starts at the test statistic, 39.
+#| fig-height: 2.9
+cv <- tibble(x = seq(2, 58, 0.05), y = dchisq(x, 24))
+ggplot(cv, aes(x, y)) +
+  geom_area(data = filter(cv, x >= 39), fill = orange) +
+  geom_area(data = filter(cv, x <= qchisq(0.0273, 24)), fill = light) +
+  geom_line(linewidth = 0.8) +
+  geom_vline(xintercept = 39, linetype = "dashed", color = "red") +
+  scale_x_continuous(breaks = c(0, 10, 24, 39, 50)) +
+  labs(x = "Chi-square statistic", y = NULL) +
+  theme(panel.grid = element_blank(), axis.text.y = element_blank(), axis.line.x = element_line())
+```
+
+*Step 4.* Since 0.055 is more than 0.05, we fail to reject $H_0$. There isn't quite enough evidence that the variance is different from 0.04.
+
+For the 95% confidence interval, the critical values are 39.36 and 12.40:
+
+$$
+\left(\frac{24(0.065)}{39.36},\ \frac{24(0.065)}{12.40}\right) \approx (0.040,\ 0.126)
+$$
+
+The lower limit is 0.0396, so 0.04 is just barely inside. For the standard deviation, the interval is 0.20 to 0.35 cm. The variability could be right on target, or the standard deviation could be 75% too large. The engineer should measure more springs.
+
+:::
+
+::: {.example title="Example 12.5: Filling bottles"}
+
+A machine that fills bottles should have a standard deviation of at most 2 ml. In a random sample of 20 bottles, it is 2.9 ml. Does the machine need to be repaired?
+
+Here we only care about *too much* variability, so $H_0:\sigma^2=4$ and $H_a:\sigma^2>4$. Notice that the claim is about the standard deviation. We square it, because the formula uses variances.
+
+$$
+\chi^2 = \frac{19(2.9^2)}{2^2} = \frac{19(8.41)}{4} \approx 39.9
+$$
+
+With 19 degrees of freedom, the area to the right is 0.003. If the amounts are approximately normal, there is strong evidence that the machine varies too much.
+
+:::
+
+### This test needs normal data
+
+The $t$ test for a mean is fairly forgiving. If the population isn't normal, a large sample usually fixes the problem. **For a variance, a large sample does not fix the problem.**
+
+To see this, a computer took 20,000 random samples from a population that is strongly skewed to the right. $H_0$ was true every time, so a test with $\alpha=0.05$ should reject it in about 5% of the samples. Here is what happened.
+
+| Sample size | $t$ test for the mean | Chi-square test for the variance |
+| :---: | :---: | :---: |
+| 10 | 10% | 23% |
+| 30 | 7% | 29% |
+| 100 | 6% | 31% |
+
+The $t$ test gets better as the sample gets larger. The chi-square test gets *worse*. With skewed data, it gives a false alarm almost a third of the time. So look at a histogram and a normal quantile plot (@sec-07_03) before you use it, no matter how large your sample is.
+
+### Things to watch out for
+
+#### Variance or standard deviation?
+
+If a problem says "a standard deviation of 5," then $s^2 = 25$. Mixing these up is the most common mistake with this test.
+
+#### The units of a variance
+
+If the data are in cm, the variance is in cm². It is hard to picture a square centimeter of variability. Take square roots, and report the standard deviation.
+
+#### The bootstrap
+
+If the data aren't normal, a bootstrap interval for the standard deviation is another choice. We used one for a mean in @sec-08_04, and the idea is the same. It isn't reliable for very small samples.
+
+### Working in JMP
+
+* Choose **Analyze → Distribution** and put the variable in *Y, Columns*. Look at the histogram, and add a **Normal Quantile Plot** from the red triangle menu.
+
+* *For a mean:* From the red triangle menu, choose **Test Mean** and enter $\mu_0$. The report has the p-values for all three alternatives.
+
+* *For a variance:* From the same menu, choose **Test Std Dev** and enter the *standard deviation* $\sigma_0$, not the variance. In the report, *Min PValue* is for the two-tailed test, *Prob>ChiSq* is for the right tail, and *Prob<ChiSq* is for the left tail.
+
+* *For intervals:* Choose **Confidence Interval** from the same menu. JMP gives intervals for the mean and for the standard deviation. Square the ends of the second one if you want the variance.
 
 ### Recap
 
-| **Keyword/Concept** | **Definition/Formula** |
-|---|---|
-| **One‑sample t‑test** | Tests $H_0: \mu=\mu_0$ using $t = (\bar{x}-\mu_0)/(s/\sqrt{n})$ with $n-1$ df. |
-| **Confidence interval for mean** | $\bar{x} \pm t_{\alpha/2,n-1} \times s/\sqrt{n}$. |
-| **Chi‑square test for variance** | Tests $H_0: \sigma^2 = \sigma_0^2$ using $\chi^2 = (n-1)s^2/\sigma_0^2$ with $n-1$ df. |
-| **Confidence interval for variance** | $\left(\frac{(n-1)s^2}{\chi^2_{1-\alpha/2,n-1}},\ \frac{(n-1)s^2}{\chi^2_{\alpha/2,n-1}}\right)$. |
-
----
+| **Keyword** | **Definition** |
+| --- | --- |
+| **One-sample t test** | A test of $H_0:\mu=\mu_0$ with $t = \dfrac{\bar{x}-\mu_0}{s/\sqrt{n}}$ and $n-1$ degrees of freedom. |
+| **Confidence interval for a mean** | $\bar{x} \pm t_{\alpha/2}\, s/\sqrt{n}$ |
+| **Chi-square test for a variance** | A test of $H_0:\sigma^2=\sigma_0^2$ with $\chi^2 = \dfrac{(n-1)s^2}{\sigma_0^2}$ and $n-1$ degrees of freedom. The population must be normal. |
+| **Confidence interval for a variance** | $\left(\dfrac{(n-1)s^2}{\chi^2_{\alpha/2}},\ \dfrac{(n-1)s^2}{\chi^2_{1-\alpha/2}}\right)$ |
 
 ### Check your understanding
 
-:::{.callout-note collapse="false" title="Problems"}
+::: {.callout-note collapse="false" title="Problems"}
 
-1. The caffeine content of a new energy drink is claimed to be 80 mg per can.  In a lab study 12 cans have a mean caffeine level of 77 mg and a standard deviation of 5 mg.  At $\alpha=0.05$ test whether the average caffeine content differs from 80 mg and compute a 95% confidence interval.
-2. A plant geneticist measures the variance in seed weight for a hybrid strain and obtains $s^2=0.25\,\text{g}^2$ from $n=16$ seeds.  Test whether the true variance differs from 0.20 g² at $\alpha=0.10$.
-3. Why does the t‑test for the mean use the sample standard deviation $s$ in the denominator instead of the known standard deviation $\sigma$?
+1. An energy drink claims to have 80 mg of caffeine per can. A lab measures a random sample of 12 cans and gets a mean of 77 mg and a standard deviation of 5 mg. The data look approximately normal. Test whether the mean is different from 80 mg, with $\alpha=0.05$, and find a 95% confidence interval.
+
+2. A plant geneticist weighs a random sample of 16 seeds from a hybrid and gets $s^2=0.25$ g². Test whether the variance is different from 0.20 g², with $\alpha=0.10$. (The area to the right of the test statistic is 0.225.)
+
+3. Why does the test for a mean use the sample standard deviation $s$ and not the population standard deviation $\sigma$? What does that do to the distribution of the test statistic?
+
+4. For each question, would you test a mean or a variance?
+
+    a) Do bags of flour weigh 5 pounds on average?
+    b) Does a thermometer give consistent readings when it measures the same water 20 times?
+    c) Are a bus's arrival times unpredictable?
+
+5. Bolts should have a standard deviation of no more than 0.010 mm. A sample of 15 bolts has $s=0.012$ mm. Find the test statistic and the degrees of freedom. The area to the right is 0.125. What do you conclude with $\alpha=0.05$?
+
+6. A lab weighs the same 100 g weight 12 times. The standard deviation of the readings is 1.5 g. The maker of the scale says that it should be 1 g. A two-tailed test has a p-value of 0.020, and a 95% confidence interval for $\sigma$ is 1.06 to 2.55 g. Explain what this means to somebody who hasn't taken statistics.
+
+7. A sample of 200 incomes is strongly skewed to the right. A student says, "Since $n$ is much larger than 30, I can use the chi-square test for a variance." What is wrong?
+
+8. A 95% confidence interval for a variance is $(4,\ 25)$. Find the interval for the standard deviation. Why isn't the sample variance in the middle of the interval?
+
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
-1. **Test of the mean:** $H_0: \mu=80$ vs. $H_a: \mu\neq80$.  Here $\bar{x}=77$, $s=5$ and $n=12$, so $t=(77-80)/(5/\sqrt{12})\approx-2.08$.  With $n-1=11$ df the two‑sided p‑value is $2P(T_{11}>2.08)\approx0.062$.  At $\alpha=0.05$ we **fail** to reject $H_0$.  A 95% CI is $77 \pm t_{0.025,11}\times5/\sqrt{12}=(73.0,81.0)$; this interval contains 80 mg.
-2. With $n-1=15$ df the test statistic is $\chi^2=(15\times0.25)/0.20=18.75$.  The critical values at $\alpha=0.10$ are $\chi^2_{0.95,15}\approx7.26$ and $\chi^2_{0.05,15}\approx24.99$.  Since 18.75 lies between these, we fail to reject $H_0$.  The data do not provide enough evidence that the variance differs from 0.20 g².
-3. In practice we rarely know the population standard deviation $\sigma$.  The t‑test treats $s$ as an estimate of $\sigma$.  Using $s$ introduces additional uncertainty, so the sampling distribution becomes a t distribution rather than a normal distribution.
+
+1. $H_0:\mu=80$ and $H_a:\mu\neq80$. $t=(77-80)/(5/\sqrt{12})\approx-2.08$ with 11 degrees of freedom. The p-value is about 0.062. We fail to reject $H_0$. There isn't enough evidence that the mean is different from 80 mg. The 95% confidence interval is $77\pm2.201(1.443)$, or $(73.8,\ 80.2)$. It contains 80, which agrees with the test.
+
+2. $H_0:\sigma^2=0.20$ and $H_a:\sigma^2\neq0.20$. $\chi^2=15(0.25)/0.20=18.75$ with 15 degrees of freedom. The p-value is $2(0.225)=0.45$. We fail to reject $H_0$. There isn't enough evidence that the variance is different from 0.20 g².
+
+3. We almost never know $\sigma$, so we estimate it with $s$. That adds uncertainty, so the test statistic has a $t$ distribution, which has heavier tails than the normal distribution.
+
+4. (a) Mean. (b) Variance. (c) Variance. A bus that is always 5 minutes late is predictable.
+
+5. $\chi^2 = 14(0.012^2)/0.010^2 = 14(1.44) = 20.16$ with 14 degrees of freedom. Since $0.125>0.05$, we fail to reject $H_0$. There isn't enough evidence that the standard deviation is more than 0.010 mm.
+
+6. Answers vary. "When this scale weighs the same thing again and again, the readings are more spread out than the maker says they should be. A typical reading is probably off by somewhere between 1.1 and 2.5 grams, and not by 1 gram."
+
+7. The guideline about 30 is for tests about a *mean*. The Central Limit Theorem doesn't help with the test for a variance. It needs a normal population for any sample size.
+
+8. $(2,\ 5)$. The chi-square distribution is skewed, so the interval extends further above the sample variance than below it.
+
 :::
 
-
-## Two Independent Samples: Student’s t‑Test and Welch’s t‑Test
+## Two Independent Samples: Student’s t‑Test and Welch’s t‑Test {#sec-12_02}
 
 > "The twin assumptions of normality of distribution and homogeneity of variance are not ever exactly fulfilled in practice, and often they do not even hold to a good approximation." -John Tukey
 
+Now we compare two groups. The response is quantitative, and the explanatory variable is the group. The two groups are **independent**, which means that the individuals in one group have nothing to do with the individuals in the other.
 
+![](images/11.png){fig-alt="The flowchart with the branch for one categorical explanatory variable with two independent groups filled in. It leads to the pooled t-test if equal variances are assumed and the nonpooled Welch t-test if they aren't."}
 
-When comparing means between two **independent** groups, the appropriate procedure depends on whether the population variances are equal.  We consider two methods: the pooled (Student’s) t‑test and Welch’s t‑test.
+### How big is a difference?
 
-![](images/11.png)
+```{r}
+#| echo: false
+#| label: fig-12_spread
+#| fig-cap: Two studies with the same difference in means (dashed lines). In the study on the right, the groups are much more spread out.
+#| fig-height: 2.9
+#| fig-width: 7.5
+set.seed(8)
+sc <- function(x, m, s) m + s * (x - mean(x)) / sd(x)
+lv <- c("Small spread", "Large spread")
+dd <- map_dfr(1:2, function(i) {
+  s <- c(1.5, 7)[i]
+  tibble(st = lv[i], g = rep(c("Group 1", "Group 2"), each = 20),
+         x = c(sc(rnorm(20), 50, s), sc(rnorm(20), 55, s)))
+}) |> mutate(st = factor(st, levels = lv))
+ggplot(dd, aes(x, fct_rev(g))) +
+  geom_vline(xintercept = c(50, 55), linetype = "dashed", color = "red") +
+  geom_point(color = blue, alpha = 0.6, size = 2.4) +
+  facet_wrap(~ st) +
+  labs(x = "Response", y = NULL) +
+  theme(panel.grid.minor = element_blank())
+```
 
-### Student’s (pooled) t‑test
+In both studies in @fig-12_spread, the sample means are 50 and 55. On the left, the groups are clearly different. On the right, the 5-point difference could easily be luck. To judge a difference between two means, we have to compare it with the variability. That is what a two-sample $t$ test does.
 
-Let $x_{1i}$ and $x_{2j}$ be independent random samples from populations with means $\mu_1$ and $\mu_2$ and common variance $\sigma^2$.  To test 
-$$
-\begin{align*}
-&H_0: \mu_1 = \mu_2\\
-&H_a: \mu_1 \neq \mu_2
-\qquad\text{(or one‑sided)}
-\end{align*}
-$$
+### Hypotheses and conditions
 
-we compute
+Let $\mu_1$ and $\mu_2$ be the population means. The null hypothesis is $H_0:\mu_1=\mu_2$, and the alternative is $H_a:\mu_1\ne\mu_2$, $H_a:\mu_1>\mu_2$, or $H_a:\mu_1<\mu_2$.
 
-1. Pooled estimate of variance:
+The conditions are
 
-$$
- s_p^2 = \frac{(n_1-1)s_1^2 + (n_2-1)s_2^2}{n_1 + n_2 - 2}
-$$
+* two random samples, or subjects who were randomly assigned to two groups,
+* groups that are independent of each other, and
+* populations that are approximately normal, or samples that are large.
 
-2. Test statistic:
+### Welch's t test
 
-$$
- t = \frac{\bar{x}_1 - \bar{x}_2}{s_p\sqrt{1/n_1 + 1/n_2}}
-$$
-
-The statistic follows a $t$ distribution with $n_1 + n_2 - 2$ degrees of freedom.  Assumptions include:
-
-* Two independent random samples.
-* Each population is approximately normally distributed.
-* The population variances are **equal** ($\sigma_1^2 = \sigma_2^2$).  
-
-
-A $(1-\alpha)\times100\%$ confidence interval for $\mu_1 - \mu_2$ is
-
-$$
- (\bar{x}_1 - \bar{x}_2) \pm t_{\alpha/2,}\,s_p \sqrt{1/n_1 + 1/n_2}.
-$$
-
-### Welch’s (nonpooled) t‑test (unequal variances)
-
-When the assumption of equal variances is violated, we use Welch’s t‑test (also called the nonpooled t-test). This test modifies the standard error and the degrees of freedom.  The test statistic is
+The estimate of $\mu_1-\mu_2$ is $\bar x_1-\bar x_2$. Its standard error combines the variability of both groups:
 
 $$
- t = \frac{\bar{x}_1 - \bar{x}_2}{\sqrt{s_1^2/n_1 + s_2^2/n_2}},
+SE = \sqrt{\frac{s_1^2}{n_1}+\frac{s_2^2}{n_2}}
 $$
 
-and the degrees of freedom are approximated by
+The test statistic is
 
 $$
- \nu = \frac{\left(\frac{s_1^2}{n_1} + \frac{s_2^2}{n_2}\right)^2}{\frac{(s_1^2/n_1)^2}{n_1 - 1} + \frac{(s_2^2/n_2)^2}{n_2 - 1}}.
+t = \frac{\bar{x}_1 - \bar{x}_2}{\sqrt{\dfrac{s_1^2}{n_1} + \dfrac{s_2^2}{n_2}}}
 $$
 
-This formula yields a non‑integer value; software uses it to compute the p‑value.  The confidence interval for $\mu_1 - \mu_2$ uses the same standard error and the $t_{\nu}$ distribution.
-
-### Assumptions and choosing the test
-
-The assumptions for two‑sample t‑tests: the groups must be independent, each sample should come from a normal distribution, and the variances should be equal for the pooled test.  If variances are not equal, the Welch test is preferred.  **In practice, Welch's t-test should be used by default unless it is known the variances are equal.**
-
-
-
-
-
-:::{.example collapse="false" title="Example 12.3: Ad campaign effectiveness"}
-
-A marketing analyst compares sales increases after two different advertising campaigns.  Sales increases for 20 regions under campaign A have mean 1.8% and SD = 1.0%; for 18 regions under campaign B the mean is 1.2% with SD = 0.6%.  We do not know if the population variances are equal so we use Welch’s t-test:
+This is **Welch's t test**. It is also called the *nonpooled* or *unequal variances* $t$ test. If $H_0$ is true, it has approximately a $t$ distribution. The degrees of freedom come from an ugly formula:
 
 $$
- t = \frac{1.8 - 1.2}{\sqrt{1.0^2/20 + 0.6^2/18}} = 2.17.
+df = \frac{\left(\frac{s_1^2}{n_1} + \frac{s_2^2}{n_2}\right)^2}{\frac{(s_1^2/n_1)^2}{n_1 - 1} + \frac{(s_2^2/n_2)^2}{n_2 - 1}}
 $$
 
-The Welch degrees of freedom are
+Let software do this one. The answer usually isn't a whole number. It is always between the smaller of $n_1-1$ and $n_2-1$ and the total $n_1+n_2-2$, which is a good way to check that it is reasonable.
+
+The confidence interval for $\mu_1-\mu_2$ is
 
 $$
- \nu = \frac{\left(\frac{1.0^2}{20} + \frac{0.6^2}{18}\right)^2}{\frac{(1.0^2/20)^2}{19} + \frac{(0.6^2/18)^2}{17}} \approx 31.
+(\bar{x}_1-\bar{x}_2) \pm t_{\alpha/2}\sqrt{\frac{s_1^2}{n_1}+\frac{s_2^2}{n_2}}
 $$
 
-With $\nu\approx31$ df, the two‑sided p‑value is 0.036.  We reject $H_0$; campaign A yields a greater increase in sales.  A 95% CI for the difference is $(0.037, 1.163)$ percentage points.
+with the same degrees of freedom.
+
+::: {.example title="Example 12.6: Two ad campaigns"}
+
+A company runs campaign A in 20 randomly chosen regions and campaign B in 18 others, and records the increase in sales in each region.
+
+| Campaign | Regions | Mean | Standard deviation |
+| :---: | :---: | :---: | :---: |
+| A | 20 | 1.8% | 1.0% |
+| B | 18 | 1.2% | 0.6% |
+
+Is there a difference between the campaigns? Use $\alpha=0.05$. Graphs of the two samples show no strong skewness or outliers.
+
+*Step 1.* $H_0:\mu_A=\mu_B$ and $H_a:\mu_A\neq\mu_B$.
+
+*Step 2.* The regions were randomly assigned, and the groups are independent. We use Welch's test.
+
+*Step 3.*
+
+$$
+t = \frac{1.8-1.2}{\sqrt{\frac{1.0^2}{20}+\frac{0.6^2}{18}}} = \frac{0.6}{0.2646} \approx 2.27
+$$
+
+Software gives 31.6 degrees of freedom and a two-tailed p-value of 0.030.
+
+*Step 4.* We reject $H_0$. There is good evidence that the mean increases are different. The 95% confidence interval for $\mu_A-\mu_B$ is 0.06 to 1.14 percentage points. Campaign A is better on average, but the advantage could be very small.
 
 :::
 
-### Performing the two‑sample tests in JMP 
+::: {.example title="Example 12.7: Vitamin C and teeth"}
 
-1. **Organize the data.** Each row corresponds to an observation; include a response column and a group column.
-2. **Fit Y by X.** Choose `Analyze → Fit Y by X`, assign the response variable to **Y** and the group to **X**, and click OK.
-3. **Pooled t‑test (equal variances).** From the red triangle select **Means/ANOVA/Pooled t**.  JMP reports the pooled t statistic, p‑value and confidence interval.
-4. **Unequal variances t‑test (Welch).** From the red triangle select **Unequal Variances**.  At the bottom of the report JMP presents the Welch t‑test results; use these when variances differ or by default for robustness.
+```{r}
+#| echo: false
+tg <- as_tibble(ToothGrowth) |> filter(dose == 0.5) |>
+  mutate(supp = if_else(supp == "OJ", "Orange juice", "Vitamin C solution"))
+```
 
+These data are from a real experiment. Twenty guinea pigs got a low dose of vitamin C, 10 of them in orange juice and 10 in a solution of pure vitamin C. The response is the length of the cells that make teeth grow.
+
+```{r}
+#| echo: false
+#| label: fig-12_tooth
+#| fig-cap: Cell lengths for 20 guinea pigs. The diamonds are the group means.
+#| fig-height: 2.5
+ggplot(tg, aes(len, fct_rev(supp))) +
+  geom_point(color = blue, alpha = 0.6, size = 2.6) +
+  stat_summary(fun = mean, geom = "point", shape = 18, size = 5, color = orange) +
+  labs(x = "Length", y = NULL) +
+  theme(panel.grid.minor = element_blank())
+```
+
+The mean is 13.23 with orange juice ($s=4.46$) and 7.98 with the solution ($s=2.75$). Welch's test gives $t=3.17$, 15.0 degrees of freedom, and a p-value of 0.006. The 95% confidence interval for the difference is 1.7 to 8.8. There is strong evidence that the cells grow longer, on average, with orange juice at this dose.
+
+:::
+
+### The pooled t test
+
+There is an older version of the test, called **Student's t test** or the **pooled t test**. It has one more condition: *the two populations have the same variance*, $\sigma_1^2=\sigma_2^2$.
+
+If that is true, both samples are estimating the same variance, and we can combine them. The *pooled variance* is
+
+$$
+s_p^2 = \frac{(n_1-1)s_1^2 + (n_2-1)s_2^2}{n_1+n_2-2}
+$$
+
+It is an average of the two sample variances that gives more weight to the larger sample. The test statistic is
+
+$$
+t = \frac{\bar{x}_1-\bar{x}_2}{s_p\sqrt{\dfrac{1}{n_1}+\dfrac{1}{n_2}}}
+$$
+
+with $n_1+n_2-2$ degrees of freedom. The confidence interval is
+
+$$
+(\bar{x}_1-\bar{x}_2) \pm t_{\alpha/2}\, s_p\sqrt{\frac{1}{n_1}+\frac{1}{n_2}}
+$$
+
+::: {.example title="Example 12.8: Glucose levels in mice"}
+
+Researchers compare the glucose levels of two independent groups of 15 mice. Group 1 has a mean of 110 mg/dL and a standard deviation of 12. Group 2 has a mean of 103 and a standard deviation of 15. From many earlier studies, they are willing to assume that the population variances are equal.
+
+$$
+s_p = \sqrt{\frac{14(12^2)+14(15^2)}{28}} = \sqrt{184.5} \approx 13.58
+$$
+
+$$
+t = \frac{110-103}{13.58\sqrt{\frac1{15}+\frac1{15}}} = \frac{7}{4.96} \approx 1.41
+$$
+
+With 28 degrees of freedom, the two-tailed p-value is 0.17. We fail to reject $H_0$. The 95% confidence interval for $\mu_1-\mu_2$ is $7\pm2.048(4.96)$, or $(-3.2,\ 17.2)$ mg/dL. There isn't enough evidence of a difference, but the interval is wide, and a difference of 15 mg/dL is still plausible.
+
+Welch's test gives almost the same thing: $t=1.41$, 26.7 degrees of freedom, and a p-value of 0.17.
+
+:::
+
+### Which one should you use?
+
+If the population variances really are equal, the two tests give almost the same answer. If they aren't, the pooled test can go badly wrong. So **use Welch's test unless you have a good reason to believe that the variances are equal.**
+
+::: {.example title="Example 12.9: When pooling goes wrong"}
+
+A clinic compares recovery scores for a small group of 10 patients on a new treatment (mean 52, standard deviation 12) and 40 patients on the standard one (mean 46, standard deviation 4).
+
+* *Pooled test:* $t=2.68$, and the p-value is 0.010.
+* *Welch's test:* $t=1.56$, and the p-value is 0.15.
+
+The conclusions are completely different. The small group has a very large spread, so its mean isn't known well. The pooled test hides this. It averages the two variances, and the 40 patients with a small spread dominate the average.
+
+:::
+
+How often does this happen? In a simulation, a computer drew pairs of samples from normal populations with *equal means*. Any rejection is a false alarm, and there should be 5% of them.
+
+```{r}
+#| echo: false
+#| label: fig-12_alarm
+#| fig-cap: Percentage of 20,000 simulated studies with a false alarm when the means are equal and alpha is 0.05 (dashed line). In the last two cases, one group has 10 observations and the other has 40.
+#| fig-height: 3.4
+#| fig-width: 7.5
+set.seed(1)
+R <- 20000
+sim <- function(n1, s1, n2, s2) {
+  a <- matrix(rnorm(R * n1, 0, s1), R); b <- matrix(rnorm(R * n2, 0, s2), R)
+  d <- rowMeans(a) - rowMeans(b)
+  v1 <- rowSums((a - rowMeans(a))^2) / (n1 - 1); v2 <- rowSums((b - rowMeans(b))^2) / (n2 - 1)
+  A <- v1 / n1; B <- v2 / n2
+  nu <- (A + B)^2 / (A^2 / (n1 - 1) + B^2 / (n2 - 1))
+  sp2 <- ((n1 - 1) * v1 + (n2 - 1) * v2) / (n1 + n2 - 2)
+  c(mean(2 * pt(-abs(d) / sqrt(sp2 * (1 / n1 + 1 / n2)), n1 + n2 - 2) < 0.05), mean(2 * pt(-abs(d) / sqrt(A + B), nu) < 0.05))
+}
+cs <- c("Same spread,\nsame size", "Different spread,\nsame size", "Smaller group has\nthe larger spread", "Larger group has\nthe larger spread")
+sm <- rbind(sim(25, 4, 25, 4), sim(25, 4, 25, 12), sim(10, 12, 40, 4), sim(10, 4, 40, 12))
+tibble(case = factor(rep(cs, 2), levels = cs), test = factor(rep(c("Pooled", "Welch"), each = 4)), p = c(sm)) |>
+  ggplot(aes(case, p, fill = test)) +
+  geom_col(position = position_dodge(0.75), width = 0.7) +
+  geom_text(aes(label = scales::percent(p, accuracy = 0.1)), position = position_dodge(0.75), vjust = -0.5, size = 3.6) +
+  geom_hline(yintercept = 0.05, linetype = "dashed", color = "red") +
+  scale_fill_manual(values = c(orange, blue)) +
+  scale_y_continuous(labels = scales::percent, limits = c(0, 0.3)) +
+  labs(x = NULL, y = "False alarms", fill = NULL) +
+  theme(panel.grid.minor = element_blank(), panel.grid.major.x = element_blank(), legend.position = "top")
+```
+
+Welch's test stays close to 5% every time. The pooled test is fine when the groups are the same size. When the smaller group has the larger spread, it gives a false alarm about a quarter of the time. In the opposite case, it almost never rejects, so it would miss real differences.
+
+So why learn the pooled test? You will see it in many articles and in most software. And it is the starting point for comparing three or more groups in Chapter 13.
+
+### Things to watch out for
+
+#### Overlapping intervals
+
+As with proportions (@sec-11_02), don't compare two groups by checking whether their separate confidence intervals overlap. Use the interval for the difference.
+
+#### Paired data
+
+If each person is measured twice, the groups aren't independent. Use the test in @sec-12_04.
+
+#### Trying both tests
+
+Decide on the test before you look at the p-values. If you run both and report the one that you like, your false alarm rate goes up.
+
+#### Different people, or a different treatment?
+
+If the subjects *chose* their groups, a small p-value shows that the means are different, but it doesn't show why. Without random assignment, there may be confounding (@sec-02_02).
+
+#### Skewed data and outliers
+
+With small samples, look at a graph of each group. A $t$ test isn't reliable if one of the samples has a large outlier.
+
+### Working in JMP
+
+* Put the response in one column and the group in another, so that each row is one individual.
+
+* Choose **Analyze → Fit Y by X**. Put the response in *Y, Response* and the group in *X, Factor*.
+
+* From the red triangle menu, choose **t Test**. In JMP this is *Welch's* test, and the report says "Assuming unequal variances."
+
+* For the pooled test, choose **Means/Anova/Pooled t**. The report says "Assuming equal variances."
+
+* Look at the top of the report to see which group is subtracted from which. In the p-values, *Prob > |t|* is for the two-tailed test, and *Prob > t* and *Prob < t* are for that order of subtraction.
+
+* To check normality, choose **Normal Quantile Plot** from the same menu.
 
 ### Recap
 
-| **Keyword/Concept** | **Definition/Formula** |
-|---|---|
-| **Pooled t‑test** | Tests $H_0: \mu_1=\mu_2$ assuming equal variances; statistic $t=(\bar{x}_1-\bar{x}_2)/(s_p\sqrt{1/n_1+1/n_2})$ with df $n_1+n_2-2$. |
-| **Welch’s (nonpooled) t‑test** | Tests $H_0: \mu_1=\mu_2$ without assuming equal variances; statistic $(\bar{x}_1-\bar{x}_2)/\sqrt{s_1^2/n_1+s_2^2/n_2}$ with approximate df given by Welch’s formula. |
-
-
----
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Independent samples** | Two groups where the individuals in one group aren't related to the individuals in the other. |
+| **Welch's t test** | A test of $H_0:\mu_1=\mu_2$ that doesn't assume equal variances. $t = \dfrac{\bar{x}_1-\bar{x}_2}{\sqrt{s_1^2/n_1+s_2^2/n_2}}$, with degrees of freedom from software. |
+| **Pooled (Student's) t test** | A test of $H_0:\mu_1=\mu_2$ that assumes equal variances. $t = \dfrac{\bar{x}_1-\bar{x}_2}{s_p\sqrt{1/n_1+1/n_2}}$ with $n_1+n_2-2$ degrees of freedom. |
+| **Pooled variance** | A weighted average of the two sample variances, $s_p^2$. |
 
 ### Check your understanding
 
-:::{.callout-note collapse="false" title="Problems"}
+::: {.callout-note collapse="false" title="Problems"}
 
-1. Researchers compare the mean glucose levels of two independent groups of mice (n = 15 per group).  Group 1 has $\bar{x}_1=110\,\text{mg/dL}$ and $s_1=12$; Group 2 has $\bar{x}_2=103\,\text{mg/dL}$ and $s_2=15$.  Assume equal variances in the populations.  Test whether the mean glucose levels differ at the 5% level and compute a 95% confidence interval for the difference.
+1. In the glucose example, suppose that the researchers had *not* been willing to assume equal variances. Which test should they use? Find its standard error and test statistic from the summary statistics.
+
+2. A random sample of 40 commuters in one city has a mean commute of 31.2 minutes ($s=9.5$). A random sample of 45 in another city has a mean of 27.4 minutes ($s=8.1$). Welch's test has a p-value of 0.052, and the pooled test has a p-value of 0.0498. A student says, "I'll report the pooled test, because it is significant." Comment on this.
+
+3. Two groups of 40 students use different textbooks. The mean scores are 74 ($s=10$) and 69 ($s=11$). The separate 95% confidence intervals are 70.8 to 77.2 and 65.5 to 72.5. The interval for the difference is 0.3 to 9.7. Is there evidence of a difference? Explain.
+
+4. Are the samples independent or paired?
+
+    a) The heights of 30 basketball players and 30 soccer players
+    b) The test scores of 25 students at the start and at the end of a course
+    c) The incomes of 50 married couples, comparing each person with their spouse
+    d) The yields of 12 fields with fertilizer and 12 other fields without it
+
+5. In which of these would you worry most about using the pooled test?
+
+    a) $n_1=30$, $s_1=5$; $n_2=30$, $s_2=6$
+    b) $n_1=8$, $s_1=20$; $n_2=60$, $s_2=6$
+    c) $n_1=50$, $s_1=9$; $n_2=48$, $s_2=9$
+
+6. A Welch's test with $n_1=12$ and $n_2=20$ is reported to have 34.5 degrees of freedom. How do you know that this is a mistake?
+
+7. People who eat breakfast have a lower mean weight than people who don't (p = 0.002, from a survey). Can we conclude that eating breakfast helps people lose weight?
+
+8. A 95% confidence interval for $\mu_1-\mu_2$ is $(-2.1,\ 8.3)$. A student writes, "There is no difference between the means." Correct this.
 
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
-1. Since the F‑test is not significant, we use the pooled t‑test.  The pooled standard deviation is $s_p=\sqrt{(14\times12^2+14\times15^2)/28}=13.54$.  The test statistic is $t=(110-103)/(13.54\sqrt{1/15+1/15})=1.52$ with df = 28; the two‑sided p‑value is 0.14.  We fail to reject $H_0$; the mean glucose levels do not differ significantly.  A 95% CI is $(110-103) \pm t_{0.025,28}\,13.54\sqrt{2/15} = (-2.56, 16.56)$ mg/dL.
+
+1. Welch's test. The standard error is $\sqrt{12^2/15+15^2/15} = \sqrt{24.6}\approx4.96$, and $t=7/4.96\approx1.41$. Because the two groups are the same size, this is the same test statistic as for the pooled test. Only the degrees of freedom are different (26.7).
+
+2. The choice of a test shouldn't depend on which p-value is smaller. There is no reason given to assume equal variances, so Welch's test is the better choice. Besides, 0.052 and 0.0498 are practically the same amount of evidence. The student should report Welch's test and the confidence interval for the difference, which is about 0 to 7.6 minutes.
+
+3. Yes. The interval for the difference doesn't contain 0, so a two-tailed test would reject $H_0$ with $\alpha=0.05$. (The p-value is 0.037.) It doesn't matter that the two separate intervals overlap.
+
+4. (a) Independent. (b) Paired. (c) Paired. (d) Independent.
+
+5. (b). The smaller group has a much larger spread, which is when the pooled test gives too many false alarms.
+
+6. The degrees of freedom can't be more than $n_1+n_2-2=30$.
+
+7. No. This is an observational study. People who eat breakfast may differ in other ways, such as their sleep, exercise, or income.
+
+8. The interval contains 0, so we don't have enough evidence of a difference. But it also contains 8, so there could be a fairly large difference. The student should say, "We don't have enough evidence to conclude that the means are different."
+
 :::
 
-
-
-
-
-
-
-
-
-
-
-
-## Equality of Variances: F‑Test and Alternatives
+## Equality of Variances: F‑Test and Alternatives {#sec-12_03}
 
 > "To make the preliminary test on variances is rather like putting to sea in a rowing boat to find out whether conditions are sufficiently calm for an ocean liner to leave port." -George Box
 
-![](images/12.png)
+Sometimes the spread is the question. A factory may want to know which of two machines is more *consistent*. A hospital may want to know whether two labs are equally precise. For these, we compare two variances.
 
-The *F‑test* compares two sample variances to evaluate
+![](images/12.png){fig-alt="The flowchart with the branch for comparing the variances of two independent groups filled in. It leads to the F test for comparing two variances."}
+
+### What Box was complaining about
+
+Many older books say to test the variances first. If the test finds no difference, use the pooled $t$ test. If it does, use Welch's test. The quote above makes fun of this. The test for variances (the rowing boat) needs normal data much more than the $t$ test (the ocean liner) does. It makes little sense to use the fragile test to decide whether it is safe to use the sturdy one.
+
+There is another problem. With small samples, the test for variances has low power. It often fails to find a difference that is there, and failing to reject $H_0$ doesn't show that the variances are equal.
+
+**So don't use the F test to choose between the two t tests.** Use Welch's test to compare means. Use the tests in this section when you want to know about the variances themselves.
+
+### The F test
+
+The hypotheses are
 
 $$
-H_0: \sigma_1^2 = \sigma_2^2 \quad\text{vs.}\quad H_a: \sigma_1^2 \neq \sigma_2^2.
+H_0:\sigma_1^2=\sigma_2^2 \qquad\qquad H_a:\sigma_1^2\neq\sigma_2^2
 $$
 
-### Test statistic and assumptions
-
-Let $s_1^2$ and $s_2^2$ be the sample variances from independent random samples of sizes $n_1$ and $n_2$ drawn from normally distributed populations.  Without loss of generality assume $s_1^2 \ge s_2^2$.  The test statistic
+For means, we looked at a difference. For variances, we look at a *ratio*. Call the group with the larger sample variance group 1. The test statistic is
 
 $$
 F = \frac{s_1^2}{s_2^2}
 $$
 
-has an F distribution with $(n_1-1, n_2-1)$ degrees of freedom under $H_0$.  Large values of $F$ indicate that $s_1^2$ is much larger than $s_2^2$; very small values (which correspond to $s_2^2$ being larger) are captured by the symmetry of the F distribution.
+If $H_0$ is true, the ratio should be close to 1. A ratio that is much larger than 1 is evidence against $H_0$.
 
-Assumptions include:
+If $H_0$ is true and both populations are normal, the statistic has an **F distribution**. It has *two* numbers for degrees of freedom: $n_1-1$ for the numerator and $n_2-1$ for the denominator. The order matters.
 
-* Two independent random samples.
-* Each population is normally distributed.  The F‑test is sensitive to departures from normality, so a normality check is essential.
+```{r}
+#| echo: false
+#| label: fig-12_f
+#| fig-cap: Three F distributions. The first number is the degrees of freedom for the numerator, and the second is for the denominator.
+#| fig-height: 3.1
+tibble(d1 = c(4, 9, 40), d2 = c(10, 11, 40)) |>
+  mutate(lab = fct_inorder(paste0("df = ", d1, ", ", d2))) |>
+  expand_grid(x = seq(0.01, 5, 0.01)) |>
+  mutate(y = df(x, d1, d2)) |>
+  ggplot(aes(x, y, color = lab)) +
+  geom_line(linewidth = 1) +
+  geom_vline(xintercept = 1, linetype = "dashed", color = "gray50") +
+  scale_color_manual(values = c(orange, blue, "#1b9e77")) +
+  labs(x = "F", y = "Density", color = NULL) +
+  theme(panel.grid.minor = element_blank())
+```
 
-### Confidence interval for the ratio of variances
+Like the chi-square distribution, the F distribution is never negative, and it is skewed to the right (@fig-12_f). With larger samples, it is concentrated closer to 1.
 
-We can estimate the ratio of population variances $\sigma_1^2/\sigma_2^2$ using the sample ratio $F$ and obtain a $(1-\alpha)\times100\%$ confidence interval:
+Because we put the larger variance on top, we only look at the right tail. For a two-tailed test, we double that area.
+
+### A confidence interval for the ratio
+
+Let $F_{\alpha/2}$ be the value with an area of $\alpha/2$ to its right, and let $F_{1-\alpha/2}$ be the value with $1-\alpha/2$ to its right, both with $n_1-1$ and $n_2-1$ degrees of freedom. A confidence interval for $\sigma_1^2/\sigma_2^2$ is
 
 $$
-\left(\frac{s_1^2}{s_2^2}\times\frac{1}{F_{\alpha/2,\,n_1-1,\,n_2-1}},\ \frac{s_1^2}{s_2^2}\times\frac{1}{F_{1-\alpha/2,\,n_1-1,\,n_2-1}}\right).
+\left(\frac{s_1^2/s_2^2}{F_{\alpha/2}},\ \frac{s_1^2/s_2^2}{F_{1-\alpha/2}}\right)
 $$
 
+If the interval contains 1 (not 0), then it is plausible that the variances are equal.
 
-:::{.example collapse="false" title="Example 12.4: Enzyme activity variability"}
+::: {.example title="Example 12.10: Enzyme activity"}
 
-Two species of bacteria are tested for variability in an enzyme’s activity.  For species A ($n_1=10$) the sample variance is $s_1^2=0.08$; for species B ($n_2=12$) $s_2^2=0.03$.  With $s_1^2 > s_2^2$, the test statistic is $F=0.08/0.03=2.67$.  Degrees of freedom are $(9,11)$.  Using software, we find $P(F_{9,11}>2.67)\approx0.08$.  The two‑sided p‑value is $2\times0.08=0.16$.  We fail to reject $H_0$; the variances are not significantly different.  A 95% CI for $\sigma_1^2/\sigma_2^2$ would be computed using the formula above.
+A biologist wants to know whether an enzyme's activity is equally variable in two species of bacteria. For species A, 10 samples have a variance of 0.08. For species B, 12 samples have a variance of 0.03. The data in both groups look approximately normal.
+
+*Step 1.* $H_0:\sigma_A^2=\sigma_B^2$ and $H_a:\sigma_A^2\neq\sigma_B^2$. We use $\alpha=0.05$.
+
+*Step 2.* The samples are independent, and both look approximately normal, so we use the F test.
+
+*Step 3.* Species A has the larger variance, so it goes on top.
+
+$$
+F = \frac{0.08}{0.03} \approx 2.67
+$$
+
+The degrees of freedom are 9 and 11. The area to the right is 0.064, so the two-tailed p-value is $2(0.064)\approx0.13$.
+
+*Step 4.* We fail to reject $H_0$. There isn't enough evidence that the variances are different. The 95% confidence interval for $\sigma_A^2/\sigma_B^2$ is 0.74 to 10.4. The interval contains 1, but look at how wide it is. The variance for species A could be a little smaller, or it could be 10 times as large. These samples are too small to tell us much.
 
 :::
 
-### Performing the F‑test in JMP
+::: {.example title="Example 12.11: Which machine is more consistent?"}
 
-1. **Prepare data.** Create a column for the quantitative response and a column for the group indicator (e.g., “Species”).
-2. **Fit Y by X.** Choose `Analyze → Fit Y by X`, assign the response to **Y** and the group to **X**, and click OK.
-3. **Unequal Variances.** Click the red triangle next to “Fit Y by X” and select **Unequal Variances**.  JMP displays tests such as Levene’s and Bartlett’s along with the F‑ratio.
+Two machines cut wire to the same mean length. In random samples of 25 pieces, machine 1 has a standard deviation of 5.2 mm, and machine 2 has a standard deviation of 3.1 mm. The data look approximately normal.
 
-If the normality assumption is doubtful, use a robust alternative such as Levene’s test (also available in the **Unequal Variances** output).
+The F statistic uses variances, so we square the standard deviations.
+
+$$
+F = \frac{5.2^2}{3.1^2} = \frac{27.04}{9.61} \approx 2.81
+$$
+
+With 24 and 24 degrees of freedom, the area to the right is 0.007, and the two-tailed p-value is 0.014. There is good evidence that the variances are different.
+
+The 95% confidence interval for the ratio of the variances is 1.24 to 6.39. Taking square roots, the standard deviation of machine 1 is between 1.1 and 2.5 times as large as that of machine 2. A $t$ test of the means would have missed this completely.
+
+:::
+
+### The F test and normality
+
+The F test has the same weakness as the chi-square test for a variance. If the populations aren't normal, it gives too many false alarms, and larger samples don't help.
+
+```{r}
+#| echo: false
+#| label: fig-12_ftest
+#| fig-cap: Percentage of 20,000 simulated studies in which the F test found a difference between two equal variances. The dashed line is at 5%.
+#| fig-height: 3
+#| fig-width: 7
+set.seed(1)
+vv <- function(a) rowSums((a - rowMeans(a))^2) / (ncol(a) - 1)
+expand_grid(pop = c("Normal population", "Skewed population"), n = c(10, 30, 100)) |>
+  mutate(rate = map2_dbl(pop, n, function(p, n) {
+    q <- if (p == "Normal population") rnorm else rexp
+    f <- vv(matrix(q(20000 * n), 20000)) / vv(matrix(q(20000 * n), 20000))
+    u <- pf(f, n - 1, n - 1)
+    mean(2 * pmin(u, 1 - u) < 0.05)
+  }), n = fct_inorder(paste("n =", n))) |>
+  ggplot(aes(n, rate)) +
+  geom_col(fill = blue, width = 0.6) +
+  geom_text(aes(label = scales::percent(rate, accuracy = 1)), vjust = -0.5, size = 4) +
+  geom_hline(yintercept = 0.05, linetype = "dashed", color = "red") +
+  facet_wrap(~ pop) +
+  scale_y_continuous(labels = scales::percent, limits = c(0, 0.36)) +
+  labs(x = "Size of each sample", y = "False alarms") +
+  theme(panel.grid.minor = element_blank(), panel.grid.major.x = element_blank())
+```
+
+### Levene's test
+
+**Levene's test** is a safer choice. The idea is clever. For each observation, find how far it is from the mean of its own group, and ignore the sign. If one group is more spread out, its distances will be larger on average. So Levene's test turns a question about *variances* into a question about *means*, and we already know that tests about means are forgiving.
+
+A version of it, the **Brown-Forsythe test**, measures the distances from the *median* of each group. It works better for skewed data.
+
+We won't do these by hand. The hypotheses are the same as for the F test, and you read the p-value in the same way.
+
+### Things to watch out for
+
+#### Not rejecting isn't the same as equal
+
+A p-value of 0.40 doesn't show that two variances are equal. With 8 or 10 observations in each group, one variance could be several times the other, and the test probably wouldn't notice.
+
+#### Doubling the p-value
+
+If you put the larger variance on top, the area to the right is only half of the two-tailed p-value. JMP has already doubled it.
+
+#### An outlier
+
+One outlier can make a variance enormous, because the distance is squared. Always graph the data first.
+
+#### A bigger mean often comes with a bigger spread
+
+The weights of elephants vary more than the weights of mice, simply because elephants are bigger. When two groups have very different means, different variances are no surprise.
+
+### Working in JMP
+
+* Choose **Analyze → Fit Y by X**, with the response in *Y, Response* and the group in *X, Factor*.
+
+* From the red triangle menu, choose **Unequal Variances**. JMP makes a graph of the standard deviations and lists several tests. *F Test 2-sided* is the test in this section, and it only appears when there are two groups. *Levene* and *Brown-Forsythe* are there too.
+
+* The same report has Welch's test for the *means* at the bottom. Be careful to read the right p-value.
 
 ### Recap
 
-| **Keyword/Concept** | **Definition/Formula** |
-|---|---|
-| **F‑test** | Tests $H_0: \sigma_1^2=\sigma_2^2$ with statistic $F=s_1^2/s_2^2$. |
-| **Confidence interval for variance ratio** | $\big(\frac{s_1^2}{s_2^2}/F_{\alpha/2},\ \frac{s_1^2}{s_2^2}/F_{1-\alpha/2}\big)$ for df $(n_1-1,n_2-1)$. |
-
----
+| **Keyword** | **Definition** |
+| --- | --- |
+| **F test for two variances** | A test of $H_0:\sigma_1^2=\sigma_2^2$ with $F=s_1^2/s_2^2$. Both populations must be normal. |
+| **F distribution** | A right-skewed distribution with two numbers for degrees of freedom, here $n_1-1$ and $n_2-1$. |
+| **Confidence interval for a ratio of variances** | $\left(\dfrac{s_1^2/s_2^2}{F_{\alpha/2}},\ \dfrac{s_1^2/s_2^2}{F_{1-\alpha/2}}\right)$. Check whether it contains 1. |
+| **Levene's test** | A test for equal variances that uses the distances from the group means. It is less sensitive to non-normal data. |
+| **Brown-Forsythe test** | A version of Levene's test that uses the group medians. |
 
 ### Check your understanding
 
-:::{.callout-note collapse="false" title="Problems"}
+::: {.callout-note collapse="false" title="Problems"}
 
-1. Two laboratories measure the variability of protein concentrations in a sample.  Lab 1 obtains $s_1^2=0.20$ (n = 8) and Lab 2 obtains $s_2^2=0.11$ (n = 10).  Test at $\alpha=0.05$ whether the variances differ.
+1. Two labs measure the concentration of a protein in the same sample several times. Lab 1 makes 8 measurements with a variance of 0.20. Lab 2 makes 10 measurements with a variance of 0.11. Find the F statistic and its degrees of freedom. The area to the right is 0.198. Test whether the variances are different, with $\alpha=0.05$.
+
+2. In Problem 1, the 95% confidence interval for the ratio of the variances is 0.43 to 8.8. What does this add to the test?
+
+3. A student gets a p-value of 0.31 from an F test and writes, "The variances are equal, so I will use the pooled $t$ test." Find two problems with this.
+
+4. Two groups have standard deviations of 6 and 4. What is the F statistic?
+
+5. Why do we compare variances with a ratio, and check whether the interval contains 1 and not 0?
+
+6. The data in two groups are strongly skewed to the right, with 80 observations in each group. Which test for equal variances would you use? Why not the F test?
+
+7. For each question, would you compare means or variances?
+
+    a) Does a new route shorten the average commute?
+    b) Do two teachers grade the same essays with the same consistency?
+    c) Does a new golf club make the distance of a player's shots more predictable?
+
+8. The F test for two groups has a p-value of 0.004. One group has an extreme outlier. What should you do before you report this result?
 
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
-1. With degrees of freedom $(7,9)$ the F statistic is $F=0.20/0.11=1.82$.  The two‑sided p‑value is $2\min\{P(F_{7,9}>1.82),\ P(F_{7,9}<1/1.82)\}=2\times0.20=0.40$.  We fail to reject $H_0$; there is no evidence of unequal variances.
+
+1. $F=0.20/0.11\approx1.82$ with 7 and 9 degrees of freedom. The two-tailed p-value is $2(0.198)\approx0.40$. We fail to reject $H_0$. There isn't enough evidence that the variances are different.
+
+2. It shows how little we know. The variance for lab 1 could be less than half of the variance for lab 2, or almost nine times as large. The samples are too small to say that the labs are equally precise.
+
+3. First, failing to reject $H_0$ doesn't show that the variances are equal. Second, the F test shouldn't be used to choose between the $t$ tests. The student should use Welch's test.
+
+4. $F = 6^2/4^2 = 36/16 = 2.25$.
+
+5. If the variances are equal, their ratio is 1. (If two means are equal, their *difference* is 0.)
+
+6. The Brown-Forsythe test, or Levene's test. The F test gives far too many false alarms when the data are skewed, even with large samples.
+
+7. (a) Means. (b) Variances. (c) Variances.
+
+8. Look at a graph and find out where the outlier came from. If it is an error, correct it. If it isn't, use the Brown-Forsythe test, and report how the result changes without the outlier.
+
 :::
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-## Paired Samples: Matched‑Pairs t‑Test
+## Paired Samples: Matched‑Pairs t‑Test {#sec-12_04}
 
 > "Statistics is the art of stating in precise terms that which one does not know." - William Kruskal
 
+::: {.example title="Example 12.12: Teaching reading"}
 
-Suppose we want to compare two methods of teaching reading to  "slow learners”. Suppose it is possible to measure the  "reading IQs” of the  "slow learners” before they are subjected to a teaching method. 
+A school wants to compare a new method of teaching reading with its standard method, for children who are struggling to read. Children differ a lot in their reading level before they start, so the researchers first make eight *pairs* of children with similar reading scores. In each pair, one child is randomly assigned to the new method, and the other gets the standard method. After the program, all 16 children take a reading test. The data are in `PAIREDSCORES.jmp`.
 
-Eight pairs of "slow learners” with similar reading IQs are found, and one member of each pair is
-randomly assigned to the standard teaching method while the other is assigned to the
-new method. 
+| Pair | New | Standard |
+| :---: | :---: | :---: |
+| 1 | 77 | 72 |
+| 2 | 74 | 68 |
+| 3 | 82 | 76 |
+| 4 | 73 | 68 |
+| 5 | 87 | 84 |
+| 6 | 69 | 68 |
+| 7 | 66 | 61 |
+| 8 | 80 | 76 |
 
-The data are below and can be found in `PAIREDSCORES.jmp`.
+Is the mean score higher with the new method?
 
+Let's try Welch's test first. Let $\mu_1$ be the mean for the standard method and $\mu_2$ the mean for the new one. The hypotheses are $H_0:\mu_1=\mu_2$ and $H_a:\mu_1<\mu_2$.
 
-| Pair | New Method (2) | Standard Method (1)	 |
-|------|----------------|------------------------|
-| 1    | 77             | 72                     |
-| 2    | 74             | 68                     |
-| 3    | 82             | 76                     |
-| 4    | 73             | 68                     |
-| 5    | 87             | 84                     |
-| 6    | 69             | 68                     |
-| 7    | 66             | 61                     |
-| 8    | 80             | 76                     |
+![](images/10_01_reading_ind_ttest.png){fig-alt="JMP output for the test with unequal variances. The difference is -4.375, the t ratio is -1.25562, and Prob < t is 0.1149."}
 
+The p-value is $P(T<-1.256)=0.115$. Even with $\alpha=0.10$, we would fail to reject $H_0$.
 
+Now go back to the table. In all eight pairs, the child who was taught with the new method did better. If the methods were equally good, that would be like flipping a coin eight times and getting eight heads. How could the test miss it?
 
+:::
 
+### What went wrong
 
-Do the data support the hypothesis that the population mean reading test score for “slow learners” taught by the new method is greater than the mean reading test score for those taught by the standard method?
+Welch's test is for *independent* samples, and these aren't independent. The children were matched. When one child in a pair has a high score, the other one usually does too.
 
-Using what you know so far, the hypotheses are
-$$
-\begin{align*}
-    {H_0:\mu_1 = \mu_2}\\
-    {H_a:\mu_1<\mu_2}
-\end{align*}
-$$
+```{r}
+#| echo: false
+#| label: fig-12_pairs
+#| fig-cap: Reading scores. On the left, the pairs are ignored. On the right, a line joins the two children in each pair.
+#| fig-height: 3.4
+#| fig-width: 7.5
+rd <- tibble(pair = 1:8, New = c(77, 74, 82, 73, 87, 69, 66, 80), Standard = c(72, 68, 76, 68, 84, 68, 61, 76))
+lv <- c("Ignoring the pairs", "Showing the pairs")
+rl <- rd |> pivot_longer(-pair) |> mutate(name = factor(name, levels = c("Standard", "New")))
+bind_rows(mutate(rl, v = lv[1]), mutate(rl, v = lv[2])) |>
+  mutate(v = factor(v, levels = lv)) |>
+  ggplot(aes(name, value)) +
+  geom_line(data = \(d) filter(d, v == lv[2]), aes(group = pair), color = "gray50") +
+  geom_point(color = blue, size = 2.6, alpha = 0.8) +
+  facet_wrap(~ v) +
+  labs(x = "Teaching method", y = "Reading score") +
+  theme(panel.grid.minor = element_blank())
+```
 
-Suppose we use the nonpooled t statistic for two independent samples  to
-conduct this test and suppose both random samples come from approximately normal populations. 
+On the left of @fig-12_pairs, the two groups look about the same. Scores go from the 60s to the 80s in both, and that spread hides the effect of the method. On the right, every line goes up.
 
+Most of the spread comes from differences *between the pairs*. Some pairs are simply better readers than others. That has nothing to do with the teaching method, and we would like to get rid of it.
 
-JMP output:
+### Use the differences
 
-![](images/10_01_reading_ind_ttest.png)
+The fix is easy. For each pair, find the *difference*. Then forget about the original scores.
 
-The p-value is
-$$
-\begin{align*}
-   {P(T<-1.256)=0.1149}
-\end{align*}
-$$
+| Pair | New | Standard | Difference (New − Standard) |
+| :---: | :---: | :---: | :---: |
+| 1 | 77 | 72 | 5 |
+| 2 | 74 | 68 | 6 |
+| 3 | 82 | 76 | 6 |
+| 4 | 73 | 68 | 5 |
+| 5 | 87 | 84 | 3 |
+| 6 | 69 | 68 | 1 |
+| 7 | 66 | 61 | 5 |
+| 8 | 80 | 76 | 4 |
 
-At $\alpha=.1$, we would fail to reject $H_0$ and conclude that there is insufficient evidence to infer a difference in the mean test scores for the two methods.
+Pair 5 has two strong readers and pair 7 has two weak ones, but you can't tell that from their differences. The differences between the pairs are gone. Now we have *one* sample of eight numbers, and we already know what to do with one sample.
 
+### The paired t test
 
-
-
-Look at the data again in the table. You will see that the test score of the new method is larger than the corresponding test
-score for the standard method for every one of the eight pairs of "slow learners .” 
-
-This, in
-itself, seems to provide strong evidence to indicate that 
-$\mu_1<\mu_2$. 
-
-Why, then, did the
-t -test fail to detect the difference? 
-
-The answer is, the **independent** samples t-test is not a
-valid procedure to use with this set of data.
-
-We have randomly chosen **pairs** of test scores; thus, once we have chosen the
-sample for the new method, we have not independently chosen the sample for the standard
-method. 
-
-The dependence between observations within pairs can be seen by examining
-the pairs of test scores, which tend to rise and fall together as we go from pair to
-pair.
-
-
-We now consider a valid method of analyzing the data. We can add a column for the differences between the test scores of the pairs of "slow learners.”
-
-
-| Pair | New Method (2) | Standard Method (1) | Difference (new - standard) |
-|------|----------------|---------------------|-----------------------------|
-| 1    | 77             | 72                  | 5                           |
-| 2    | 74             | 68                  | 6                           |
-| 3    | 82             | 76                  | 6                           |
-| 4    | 73             | 68                  | 5                           |
-| 5    | 87             | 84                  | 3                           |
-| 6    | 69             | 68                  | 1                           |
-| 7    | 66             | 61                  | 5                           |
-| 8    | 80             | 76                  | 4                           |
-
-
-
-When each subject or experimental unit provides *two related measurements*, such as before and after treatment or left‑ and right‑handed performance, we cannot treat the two samples as independent.  Instead, we analyze the **differences** within pairs.  The matched‑pairs t‑test focuses on the mean difference.
-
-![](images/13.png)
-
-### Setting up the problem
-
-Suppose we observe pairs $(x_{1i}, x_{2i})$ for $i=1,\dots,n$.  Let $d_i = x_{1i} - x_{2i}$ denote the difference for each pair and let $\bar{x}_x$ and $s_d$ be the mean and standard deviation of the differences.  To test whether the average difference $\mu_d$ equals zero, we formulate
+Let $\mu_d$ be the population mean of the differences. The hypotheses are $H_0:\mu_d=0$ and $H_a:\mu_d\neq0$ (or $>$, or $<$). Let $\bar d$ and $s_d$ be the mean and standard deviation of the $n$ differences. The **paired t test** is a one-sample $t$ test on the differences:
 
 $$
-\begin{align*}
-&H_0: \mu_d = 0\\
-&H_a: \mu_d \neq 0\quad (\text{or } > 0,<0)
-\end{align*}
+t = \frac{\bar{d}}{s_d/\sqrt{n}}
 $$
 
-### Matched‑pairs t‑test
-
-The test statistic is
+It has $n-1$ degrees of freedom, where $n$ is the number of *pairs*. The confidence interval for $\mu_d$ is
 
 $$
- t = \frac{\bar{x}_d}{s_d/\sqrt{n}}
+\bar{d} \pm t_{\alpha/2}\,\frac{s_d}{\sqrt{n}}
 $$
 
-which follows a $t$ distribution with $n-1$ degrees of freedom under $H_0$.  We compute the p‑value as before.  A $(1-\alpha)\times100\%$ confidence interval for $\mu_d$ is $\bar{d} \pm t_{\alpha/2,n-1}\, s_d/\sqrt{n}$.
+The conditions are
 
+* the *pairs* are a random sample, or the treatments were randomly assigned within each pair,
+* the pairs are independent of each other, and
+* the *differences* are approximately normal, or there are many pairs.
 
-For our example, we have the following JMP output:
+The original measurements don't need to be normal. We only need to check the differences.
 
-![](images/10_02_reading_paired_ttest.png)
+::: {.example title="Example 12.13: Teaching reading, continued"}
 
-The p-value for this paired}t-test is
+![](images/13.png){fig-alt="The flowchart with the branch for paired or matched groups filled in. It leads to the paired t-test."}
+
+*Step 1.* Let $\mu_d$ be the mean difference, new minus standard. $H_0:\mu_d=0$ and $H_a:\mu_d>0$.
+
+*Step 2.* The methods were randomly assigned within each pair, and the pairs are independent. The differences go from 1 to 6, with no extreme outliers. We use a paired $t$ test with $\alpha=0.05$.
+
+*Step 3.* The mean of the differences is $\bar d=4.375$, and the standard deviation is $s_d=1.685$.
+
 $$
-\begin{align*}
-    {P(T<-7.344)<0.0001}
-\end{align*}
+t = \frac{4.375}{1.685/\sqrt8} = \frac{4.375}{0.5957} \approx 7.34
 $$
 
+With 7 degrees of freedom, the p-value is less than 0.0001. Here is the output from JMP.
 
+![](images/10_02_reading_paired_ttest.png){fig-alt="JMP matched pairs output. The mean difference is -4.375, the t ratio is -7.34376 with 7 degrees of freedom, and Prob < t is less than 0.0001. The correlation is 0.97083."}
 
-#### Assumptions
+JMP subtracted in the other order, standard minus new, so its difference and its $t$ are negative. That is why we read *Prob < t* here.
 
-* Observations are paired and differences $d_i$ are independent of one another.
-* The distribution of differences is approximately normal.  If the number of pairs is small ($n < 30$) and the differences are skewed, the t‑test may not be reliable.  
+*Step 4.* We reject $H_0$. There is very strong evidence that the mean score is higher with the new method. The 95% confidence interval for $\mu_d$ is 3.0 to 5.8 points. (The interval in the JMP output is a 90% interval.)
 
+:::
 
+### Why pairing works
 
+The mean difference is 4.375 in both analyses. Only the standard error changed. It was 3.48 when we ignored the pairs, and it is 0.60 when we use them.
 
-### Paired t-test in JMP
+```{r}
+#| echo: false
+#| label: fig-12_ci
+#| fig-cap: Confidence intervals (95%) for the mean difference in reading scores, from the wrong analysis and the right one.
+#| fig-height: 2.2
+tibble(a = factor(c("Independent samples", "Paired"), levels = c("Paired", "Independent samples")),
+       lo = c(t.test(rd$New, rd$Standard)$conf.int[1], t.test(rd$New - rd$Standard)$conf.int[1]),
+       hi = c(t.test(rd$New, rd$Standard)$conf.int[2], t.test(rd$New - rd$Standard)$conf.int[2])) |>
+  ggplot(aes(y = a)) +
+  geom_segment(aes(x = lo, xend = hi, yend = a), color = blue, linewidth = 1.8) +
+  geom_point(x = 4.375, color = orange, size = 3) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "red") +
+  labs(x = "Mean difference (New - Standard)", y = NULL) +
+  theme(panel.grid.minor = element_blank())
+```
 
-JMP users can perform the matched‑pairs t‑test by creating a column for the differences and following the one‑sample mean procedure.  Alternatively, JMP provides a dedicated **Matched Pairs** command in the `Fit Y by X` platform: choose `Analyze → Fit Y by X`, assign the *after* measurement as Y, the *before* measurement as X, then click the red triangle and select **Matched Pairs**.  JMP computes the difference column, reports the t‑statistic, and provides a confidence interval.
+::: {.callout-tip collapse="true" title="For those who want to see the math"}
 
+If $s_1$ and $s_2$ are the standard deviations of the two sets of measurements and $r$ is the correlation between them (we will study correlation in Chapter 14), then
 
+$$
+s_d^2 = s_1^2 + s_2^2 - 2\,r\,s_1s_2
+$$
 
+For the reading scores, $s_1=6.93$, $s_2=7.01$, and $r=0.971$, so
 
+$$
+s_d^2 = 6.93^2 + 7.01^2 - 2(0.971)(6.93)(7.01) \approx 2.8
+$$
+
+The more closely the pairs rise and fall together, the more we subtract. If $r=0$, we subtract nothing, and pairing doesn't reduce the standard error at all.
+
+:::
+
+Pairing isn't free. The independent samples test had about 14 degrees of freedom, and the paired test has only 7. With fewer degrees of freedom, the critical value is larger. If the pairs aren't really alike, we pay that price and get nothing for it. So match on something that is related to the response. Reading level is a good choice here, and shoe size would be a poor one.
+
+### Where pairs come from
+
+* *The same person measured twice:* before and after a treatment, or with each of two treatments.
+* *Natural pairs:* twins, spouses, left and right hands.
+* *Matched pairs:* two similar people, plots of land, or schools that the researcher puts together.
+* *The same item measured in two ways:* one blood sample sent to two labs.
+
+If you aren't sure, ask this: *is there a reason why the first value in one list goes with the first value in the other list?* If you could shuffle one of the lists without losing anything, the samples are independent. Another clue is that paired samples always have the same size. But two independent samples can also have the same size, so that alone doesn't settle it.
+
+::: {.example title="Example 12.14: Student's sleep data"}
+
+```{r}
+#| echo: false
+sl <- tibble(id = 1:10, a = sleep$extra[1:10], b = sleep$extra[11:20]) |> mutate(d = b - a)
+```
+
+When William Gosset ("Student") introduced the $t$ test in 1908, one of his examples used data on 10 patients who each tried two sleeping drugs. The numbers are the extra hours of sleep with each drug, compared with no drug.
+
+| Patient | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Drug 1** | 0.7 | −1.6 | −0.2 | −1.2 | −0.1 | 3.4 | 3.7 | 0.8 | 0.0 | 2.0 |
+| **Drug 2** | 1.9 | 0.8 | 1.1 | 0.1 | −0.1 | 4.4 | 5.5 | 1.6 | 4.6 | 3.4 |
+| **Difference** | 1.2 | 2.4 | 1.3 | 1.3 | 0.0 | 1.0 | 1.8 | 0.8 | 4.6 | 1.4 |
+
+Each patient took both drugs, so the data are paired. The mean difference is 1.58 hours, with a standard deviation of 1.23.
+
+$$
+t = \frac{1.58}{1.23/\sqrt{10}} \approx 4.06
+$$
+
+With 9 degrees of freedom, the two-tailed p-value is 0.003. There is strong evidence that the drugs have different effects. The 95% confidence interval is 0.7 to 2.5 more hours of sleep with drug 2.
+
+If we had ignored the pairs, Welch's test would have given a p-value of 0.079.
+
+But we should also look at a graph of the differences.
+
+```{r}
+#| echo: false
+#| label: fig-12_sleep
+#| fig-cap: Difference in extra hours of sleep (drug 2 minus drug 1) for each of the 10 patients.
+#| fig-height: 1.9
+ggplot(sl, aes(d, 0)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "red") +
+  geom_dotplot(binwidth = 0.1, fill = blue, color = blue, stackdir = "up", dotsize = 1.3) +
+  scale_x_continuous(breaks = 0:5) +
+  labs(x = "Difference (hours)", y = NULL) +
+  theme(panel.grid.minor = element_blank(), panel.grid.major.y = element_blank(), axis.text.y = element_blank())
+```
+
+Patient 9 is an outlier. With only 10 patients, that makes the p-value and the interval a little less trustworthy. In this case, nobody slept less with drug 2, so the conclusion that it works better seems safe.
+
+:::
+
+### Before and after
+
+A before-and-after study is paired, but it has a weakness that no $t$ test can fix.
+
+::: {.example title="Example 12.15: A sleep app"}
+
+Fifty people sign up for a sleep app during the last week of the semester. They record how many hours they sleep that week, and again after using the app for a month. The mean is 1.4 hours higher, with a p-value of less than 0.0001.
+
+Does the app work? We can't tell. Final exams are over, and most of these people would be sleeping more anyway.
+
+:::
+
+The test shows that there was a change. It doesn't show what caused it. In @sec-02_03, we saw two other explanations for a change like this: people often get better with time, and people who were chosen because they were doing badly tend to do better the next time (**regression to the mean**). Without a control group, we can't separate these from the effect of the treatment.
+
+### Things to watch out for
+
+#### Direction
+
+Decide on the order of subtraction, write it down, and make sure that $H_a$ matches it. "Before minus after" is positive if the values go *down*.
+
+#### Counting the sample size
+
+In the reading study, $n=8$ pairs, not 16 children.
+
+#### Order effects
+
+If every patient takes drug 1 first and drug 2 second, the order is mixed up with the drug. Let chance decide the order for each person.
+
+#### Missing values
+
+If one member of a pair is missing, there is no difference, and the pair can't be used. If people dropped out because the treatment didn't work, the ones who are left will make it look better than it is.
+
+#### Pairing after the fact
+
+You can't turn independent samples into pairs by putting both lists in order and matching the smallest with the smallest. The pairs have to come from the design of the study.
+
+### Working in JMP
+
+* Put the two measurements in *separate columns*, with one row for each pair. (This is different from the two-sample test, where all of the responses are in one column.)
+
+* Choose **Analyze → Specialized Modeling → Matched Pairs**. Put both columns in *Y, Paired Response*.
+
+* The report has the mean difference, the confidence interval, and the p-values for all three alternatives. The first lines show the order of subtraction.
+
+* You can also make a new column for the differences and use **Test Mean** in **Analyze → Distribution**, with 0 as the hypothesized mean. The answer is the same, and it is easy to add a normal quantile plot of the differences.
 
 ### Recap
 
-| **Keyword/Concept** | **Definition/Formula** |
-|---|---|
-| **Paired t‑test** | Tests $H_0: \mu_d=0$ using $t=\bar{d}/(s_d/\sqrt{n})$ with $n-1$ df. |
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Paired data** | Data in which each value in one group goes with a particular value in the other group. |
+| **Paired t test** | A one-sample $t$ test on the differences, $t=\dfrac{\bar d}{s_d/\sqrt n}$, with $n-1$ degrees of freedom, where $n$ is the number of pairs. |
+| **Confidence interval for $\mu_d$** | $\bar d\pm t_{\alpha/2}\,s_d/\sqrt n$ |
+| **Regression to the mean** | The tendency of an unusually high or low measurement to be followed by one that is closer to average. |
 
+Here are the tests in this chapter.
 
----
+| Question | Design | Test |
+| --- | --- | --- |
+| Is the mean equal to $\mu_0$? | One sample | One-sample t test |
+| Is the variance equal to $\sigma_0^2$? | One sample | Chi-square test for a variance |
+| Are two means equal? | Independent samples | Welch's t test (or the pooled t test, if the variances are known to be equal) |
+| Are two variances equal? | Independent samples | F test if the data are normal, or Levene's test |
+| Is the mean difference 0? | Pairs | Paired t test |
 
 ### Check your understanding
 
-:::{.callout-note collapse="false" title="Problems"}
+::: {.callout-note collapse="false" title="Problems"}
 
-1. A pharmaceutical company tests a new drug designed to lower systolic blood pressure.  Ten volunteers have their blood pressure measured before and after taking the drug for a month.  The differences (before – after) are: 8, 5, 10, 6, 12, 3, 9, 7, 11, 4 mmHg.  Use the paired t‑test to determine whether the drug reduces blood pressure on average.  Provide a 95% CI for the mean reduction.
+1. Ten volunteers have their blood pressure measured before and after they take a new drug for a month. The differences (before − after) in mmHg are 8, 5, 10, 6, 12, 3, 9, 7, 11, and 4. Test whether the drug is followed by a *lower* mean blood pressure, with $\alpha=0.05$, and find a 95% confidence interval for the mean reduction.
+
+2. In Problem 1, can we conclude that the drug *caused* the reduction? How could the study be improved?
+
+3. Twelve typists try two keyboards, in a random order. The mean difference in speed (B − A) is 1.5 words per minute, with a standard deviation of 1.78. Find the test statistic and the degrees of freedom. The two-tailed p-value is 0.014. What do you conclude? Is the difference large enough to matter?
+
+4. Should you use a paired test or a two-sample test?
+
+    a) The prices of the same 20 textbooks at two stores
+    b) The prices of 20 random textbooks at one store and 20 other random textbooks at another store
+    c) The strength of each person's left and right hand
+    d) The test scores of 15 pairs of twins, where one twin in each pair took a course
+
+5. A paired study has 25 pairs. How many degrees of freedom are there? How many would a pooled test have if somebody ignored the pairs?
+
+6. In a study, the mean of the differences is 3, and the standard deviation of the differences is 0. What does this tell you about the data? Can you calculate $t$?
+
+7. A city puts cameras at the 30 intersections that had the most accidents last year. This year, the mean number of accidents at those intersections is lower, with p = 0.001. Give an explanation that has nothing to do with the cameras.
+
+8. A researcher has paired data but uses Welch's test by mistake, and gets a p-value of 0.20. Would the paired test have a smaller p-value? Explain.
 
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
-1. Compute $\bar{d}=7.5$, $s_d=2.87$ and $n=10$.  The t‑statistic is $t=7.5/(2.87/\sqrt{10})\approx8.25$ with 9 df.  The two‑sided p‑value is $<0.0001$; we reject $H_0$ and conclude the drug lowers blood pressure.  A 95% CI is $7.5 \pm t_{0.025,9}\times2.87/\sqrt{10}=(6.0,9.0)$ mmHg.
+
+1. $H_0:\mu_d=0$ and $H_a:\mu_d>0$, where the differences are before minus after. $\bar d=7.5$, $s_d\approx3.03$, and $t=7.5/(3.03/\sqrt{10})\approx7.83$ with 9 degrees of freedom. The p-value is less than 0.0001. We reject $H_0$. There is very strong evidence that the mean blood pressure is lower after the month. The 95% confidence interval is $7.5\pm2.262(0.957)$, or 5.3 to 9.7 mmHg.
+
+2. No. There was no control group. Blood pressure can go down for other reasons, such as people getting used to being measured, a placebo effect, or regression to the mean. A better study would randomly assign some volunteers to a placebo and compare the reductions in the two groups.
+
+3. $t=1.5/(1.78/\sqrt{12})\approx2.92$ with 11 degrees of freedom. We reject $H_0$ with $\alpha=0.05$. There is good evidence that the mean speeds are different, and that keyboard B is faster. But 1.5 words per minute is a small improvement, and most people wouldn't notice it.
+
+4. (a) Paired. (b) Two-sample. (c) Paired. (d) Paired.
+
+5. 24 for the paired test, and $25+25-2=48$ for the pooled test.
+
+6. Every difference is exactly 3. We can't calculate $t$, because we would have to divide by 0. In real data, this would be a good reason to suspect a mistake, such as one column having been made from the other.
+
+7. Regression to the mean. The intersections were chosen because they had a very bad year. Some of them were just unlucky, and they would probably have fewer accidents the next year with or without cameras. Comparing them with similar intersections that didn't get cameras would help.
+
+8. Usually, but not always. If the pairs are positively correlated, the paired test has a smaller standard error, and the p-value will probably be smaller. If the correlation is near 0 or negative, it won't be. Either way, the paired test is the right one, because it matches the design of the study.
+
 :::
-
-
-

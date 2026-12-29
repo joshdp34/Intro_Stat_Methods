@@ -1,696 +1,806 @@
 # Describing Data with Numbers
 
+```{r}
+#| echo: false
+library(tidyverse)
+theme_set(theme_minimal() + theme(panel.spacing.x = unit(1.4, "lines")))
+
+blue <- "#2c7fb8"
+orange <- "#d95f0e"
+
+# quartiles calculated the way JMP does it
+q_jmp <- function(x, p) unname(quantile(x, p, type = 6))
+
+# one row of boxplot numbers per group, using JMP's quartiles
+box_stats <- function(d) {
+  d |>
+    summarize(q1 = q_jmp(x, 0.25), med = median(x), q3 = q_jmp(x, 0.75),
+              lo = min(x[x >= q1 - 1.5 * (q3 - q1)]),
+              hi = max(x[x <= q3 + 1.5 * (q3 - q1)]), .by = g)
+}
+
+# horizontal boxplots; d has columns g (group) and x (value)
+box_plot <- function(d, xlab, ylab = NULL, fill = "#a6cde3", width = 0.55) {
+  s <- box_stats(d)
+  out <- d |>
+    left_join(s, by = "g") |>
+    filter(x < lo | x > hi)
+  ggplot(s, aes(y = g)) +
+    geom_errorbar(aes(xmin = lo, xmax = hi), width = width / 2, orientation = "y") +
+    geom_boxplot(aes(xmin = lo, xlower = q1, xmiddle = med, xupper = q3, xmax = hi),
+                 stat = "identity", fill = fill, width = width) +
+    geom_point(data = out, aes(x = x), color = orange, size = 2) +
+    labs(x = xlab, y = ylab)
+}
+
+# stacked dots on a number line; d has columns x and (optionally) panel
+stack_dots <- function(d, size = 3) {
+  d |>
+    mutate(stack = row_number(), .by = any_of(c("x", "panel"))) |>
+    ggplot(aes(x, stack)) +
+    geom_point(color = blue, size = size) +
+    theme(axis.text.y = element_blank(), panel.grid.major.y = element_blank(),
+          panel.grid.minor = element_blank())
+}
+```
+
 ## Measures of Center (Mean, Median, Mode) {#sec-measures_of_center}
 
 > "You keep using that word. I do not think it means what you think it means."   - Inigo Montoya
 
+One of the first things we want to know about a quantitative variable is where its center is. When we call a value "typical," we are answering a question: *if we had to describe the whole group with one number, which number would it be?*
 
+There is more than one reasonable answer. In this section we look at three of them: the **mean**, the **median**, and the **mode**. Each one has its own idea of what "typical" means, and they can disagree by a lot. Which one to use depends mostly on the shape of the distribution, so we start there.
 
-One of the first things we usually want to know about a numerical variable is where it *centers*. When we describe a value as “typical,” we are really asking a practical question: *If we had to summarize this entire group with a single number, which number would best represent it?*
+### Shape comes first
 
-In this section, we explore three common measures of center -the **mean**, **median**, and **mode** -and consider when each provides a sensible description of what is typical.
+We met the words for shape in @sec-03_4. Here is a quick review.
 
+A distribution with one main peak is **unimodal**, and one with two peaks is **bimodal**. A distribution is **symmetric** if the left side is roughly a mirror image of the right side. It is **skewed** if one tail[^3] is longer than the other: *skewed to the right* if the right tail is longer, and *skewed to the left* if the left tail is longer.
 
-### What do we mean by “typical”?
+[^3]: The tails of a distribution are the parts at the two ends, where the lowest and highest values are.
 
-A good measure of center should capture the *central tendency* of the data without being overly influenced by extreme values. However, no single summary works best in every situation. The “best” notion of typical depends on the *shape of the distribution*, the presence of *outliers*, and the *context* of the data.
+::: {.example title="Example 4.1: Highway fuel efficiency (one peak)"}
 
-The three most common measures of center, mean, median, and mode, answer the question of “typical” in different ways.
+Below are the highway miles per gallon for 81 models of cars with 4-cylinder engines. (These are real data from 1999 and 2008 models.)
 
+```{r}
+#| echo: false
+#| label: fig-04_hwy4
+#| fig-cap: Highway fuel efficiency of 81 models with 4-cylinder engines.
+#| fig-height: 3.4
+hwy <- ggplot2::mpg
+hwy |>
+  filter(cyl == 4) |>
+  ggplot(aes(hwy)) +
+  geom_histogram(binwidth = 3, center = 30, color = "white", fill = blue) +
+  labs(x = "Highway miles per gallon", y = "Number of models")
+```
 
-### The mean (arithmetic average)
+@fig-04_hwy4 has one main peak at about 26 to 31 miles per gallon. There are three models above 40, which stretch the right side out a little.
 
-The **mean** of a sample, often denoted $\bar{x}$, is the sum of all observations divided by the number of observations. If you imagine placing each data value as a weight on a number line, the mean is the *balance point* -the location where the line would balance perfectly.
+:::
 
-Formally, for sample values $x_1, x_2, \dots, x_n$, the mean is
+A distribution with two peaks often means that two different groups are mixed together.
+
+::: {.example title="Example 4.2: Highway fuel efficiency (two peaks)"}
+
+Now we include all 234 models in the data, no matter how many cylinders they have.
+
+```{r}
+#| echo: false
+#| label: fig-04_hwy_all
+#| fig-cap: Highway fuel efficiency of 234 models, by size of engine.
+#| fig-height: 3.6
+hwy |>
+  mutate(engine = if_else(cyl <= 5, "4 or 5 cylinders", "6 or 8 cylinders") |>
+           fct_relevel("6 or 8 cylinders")) |>
+  ggplot(aes(hwy, fill = engine)) +
+  geom_histogram(binwidth = 3, center = 30, color = "white") +
+  scale_fill_manual(values = c(orange, blue)) +
+  labs(x = "Highway miles per gallon", y = "Number of models", fill = NULL) +
+  theme(legend.position = "top")
+```
+
+@fig-04_hwy_all has one peak near 18 and another near 27, so the distribution is bimodal. The colors show why. Most of the models on the left have large engines, and most of the ones on the right have small engines.
+
+What is the "typical" fuel efficiency here? The mean is `r round(mean(ggplot2::mpg$hwy), 1)`, which falls between the two peaks. It doesn't describe either group very well. Two typical values, one for each group, would be better than one.
+
+:::
+
+Two peaks can also come from opinions that are split. Suppose a city asks people to rate, from 0 to 10, how much they like the idea of using tax money to build a stadium. Fans of the team might mostly answer 9 or 10, people who don't care about sports might mostly answer 0 or 1, and hardly anyone would pick 5. The mean could easily come out to 5, an answer that almost nobody gave.
+
+Mixing two groups doesn't *always* give two peaks. The average heights of men and women differ by about 5 inches, but each group is spread out enough that the two overlap a great deal. A histogram of everyone's height usually has a single wide mound.
+
+### The mean
+
+The **mean** is what most people call the average. Add up all of the values and divide by how many there are. For a sample $x_1, x_2, \dots, x_n$, we write the mean as $\bar{x}$ (read "x-bar"):
+
 $$
-\bar{x} = \frac{1}{n}\sum_{i=1}^n x_i.
+\bar{x} = \frac{x_1 + x_2 + \cdots + x_n}{n} = \frac{1}{n}\sum_{i=1}^n x_i
 $$
 
-Because the mean uses *every observation*, it incorporates all available information and is mathematically convenient. However, this same feature makes the mean *sensitive to outliers*. A single unusually large or small value can pull the mean away from where most of the data lie, making it a poor description of what is typical.
+The symbol $\sum$ just means "add these up." The mean of a whole *population* is written $\mu$ ("mu"). As we saw in @sec-01_02, $\bar{x}$ is a statistic and $\mu$ is a parameter.
 
+::: {.example title="Example 4.3: Scutari data"}
 
-::: {.example title="Example 4.1: Scutari data"}
-
-Florence Nightingale is well known for her work in improving hospital conditions for British soldiers during the Crimean War. One dataset she examined recorded outcomes for soldiers treated in hospitals in Crimea and in Scutari, Turkey[^1].
+Florence Nightingale is well known for her work to improve hospital conditions for British soldiers during the Crimean War. One of the data sets she examined has the outcomes for soldiers treated in hospitals in Crimea and in Scutari, Turkey[^1].
 
 [^1]: Small, H. (2020). *Nightingale's overlooked Scutari statistics*. **Significance**, 17(6), 28–33.
 
-The file *scutari.jmp* contains the number of soldiers hospitalized in various regiments and the number who died. Consider the number of soldiers who died in Scutari for the first five regiments:
+The file *scutari.jmp* contains the number of soldiers hospitalized in various regiments and the number who died. The number of soldiers who died in Scutari for the first five regiments are
 
-```{r}
-#| echo: false
-x <- c(93, 96, 42, 155, 94)
-cat(t(x), sep=", ")
-```
+$$
+93,\ 96,\ 42,\ 155,\ 94
+$$
 
 The mean is
+
 $$
-\begin{aligned}
-\bar{x} &= \frac{1}{5}(93 + 96 + 42 + 155 + 94) \\
-&= \frac{480}{5} \\
-&= 96
-\end{aligned}
+\bar{x} = \frac{93 + 96 + 42 + 155 + 94}{5} = \frac{480}{5} = 96
 $$
 
-At first glance, 96 seems like a reasonable “typical” value for these data.
+For these five regiments, 96 is a reasonable "typical" value.
 
-Now suppose a sixth regiment is added with 500 deaths. The data become:
+Now suppose there were a sixth regiment with 500 deaths. The new mean would be
 
-```{r}
-#| echo: false
-x <- c(93, 96, 42, 155, 94, 500)
-cat(x, sep=", ")
-```
-
-The new mean is
 $$
-\begin{aligned}
-\bar{x} &= \frac{1}{6}(980) \\
-&= 163.3
-\end{aligned}
+\bar{x} = \frac{93 + 96 + 42 + 155 + 94 + 500}{6} = \frac{980}{6} \approx 163.3
 $$
 
-Does 163.3 feel typical for this group? Clearly not. Most regiments had death counts well below 200, but the single extreme value dramatically inflates the mean. This example illustrates how *outliers can make the mean misleading* as a measure of center.
+Is 163.3 typical? It is larger than five of the six values. One extreme regiment has pulled the mean well above the rest.
 
 :::
 
+#### The mean as a balance point
 
-::: {.example title="Example 4.2: Household income"}
+Picture the number line as a seesaw and put a block on it for every observation. The mean is the place where the seesaw balances.
 
-Consider annual household incomes (in thousands of dollars) for a small neighborhood:
+```{r}
+#| echo: false
+#| label: fig-04_balance
+#| fig-cap: The values 2, 3, 3, 4, 5, and 13. The number line balances at the mean, which is 5.
+#| fig-height: 2.3
+stack_dots(tibble(x = c(2, 3, 3, 4, 5, 13)), size = 6) +
+  geom_hline(yintercept = 0.55) +
+  annotate("point", x = 5, y = 0.18, shape = 17, size = 7, color = orange) +
+  scale_x_continuous(breaks = 0:14, limits = c(0, 14)) +
+  scale_y_continuous(limits = c(0, 2.5)) +
+  labs(x = NULL, y = NULL)
+```
+
+In @fig-04_balance, the values below 5 are 3, 2, 2, and 1 units away, for a total of 8. The only value above 5 is 13, and it is 8 units away. The two sides are equal. This is always true: *the distances below the mean add up to the same total as the distances above it.*
+
+It also explains why one far away value has so much pull. A small child at the very end of a seesaw can balance several adults sitting near the middle.
+
+#### The mean is sensitive to outliers
+
+A value far away from the rest is called an **outlier**. (We will be more careful about what "far" means in @sec-04_03 and @sec-04_04.) Because every value goes into the mean, an outlier can move it a long way.
+
+::: {.example title="Example 4.4: Household income"}
+
+Here are the annual incomes, in thousands of dollars, of ten households in a small neighborhood.
 
 $$
-45,\, 48,\, 50,\, 52,\, 55,\, 58,\, 60,\, 62,\, 65,\, 420
+45,\ 48,\ 50,\ 52,\ 55,\ 58,\ 60,\ 62,\ 65,\ 420
 $$
 
-Most households earn between \$45,000 and \$65,000 per year, but one household earns $420,000.
+Nine of the households earn between \$45,000 and \$65,000. The other one earns \$420,000. The mean is
 
-The mean income is
 $$
-\bar{x} = \frac{45 + 48 + 50 + 52 + 55 + 58 + 60 + 62 + 65 + 420}{10}
-= 91.5
+\bar{x} = \frac{45 + 48 + 50 + 52 + 55 + 58 + 60 + 62 + 65 + 420}{10} = \frac{915}{10} = 91.5
 $$
 
-A “typical” income of $91,500 does not reflect the reality for most households in this neighborhood. The single high-income household pulls the mean far above where the majority of incomes lie. This is why average income statistics are often criticized.
+or \$91,500. *Nobody* in this neighborhood earns anything close to that. Nine of the ten households are "below average."
+
+The mean isn't wrong. If all of the income were pooled and split evenly, each household would get \$91,500. That just isn't the question most people have in mind when they ask what a typical household earns.
 
 :::
 
+#### When the total matters
 
-### Adjusting the mean: trimmed means
+The connection with the total is also what makes the mean so useful. Since $\bar{x}$ is the total divided by $n$, we can go backwards:
 
-Because of its sensitivity to extremes, the mean is sometimes modified to reduce the influence of outliers. A **trimmed mean** removes a fixed percentage of the smallest and largest observations before computing the average.
-
-For example, a *10% trimmed mean* drops the lowest 10% and highest 10% of values, then averages the remaining data. This approach provides a compromise: it retains much of the information used by the mean while reducing the impact of extreme values.
-
-Trimmed means are especially useful when data are moderately skewed or when a small number of outliers are present but not of primary interest.
-
-
-#### Key takeaway
-
-The mean is a powerful and widely used measure of center, but it answers the question of “typical” only when extreme values are not overly influential. When outliers are present -or when the distribution is strongly skewed -the mean can give a distorted picture, motivating the use of alternative summaries such as the median or trimmed mean.
-
-
-
-### The median (middle value)
-
-The **median** is the value that lies at the center of an ordered dataset. When the observations are arranged from smallest to largest, the median divides the data into two equal halves: *50% of the observations are at or below the median, and 50% are at or above it*.
-
-How the median is computed depends on whether the number of observations is odd or even:
-
-* For an **odd** number of observations, the median is the single middle value.
-* For an **even** number of observations, the median is the average of the two middle values.
-
-Because the median depends only on the *order* of the data and not on their numerical magnitudes, it is said to be *resistant* to extreme values. Large outliers may change the mean substantially, but they have little or no effect on the median unless they alter the ordering of the central observations.
-
-This resistance makes the median a particularly useful measure of “typical” when distributions are *skewed* or contain *outliers*.
-
-
-:::{.example title="Example 4.3: Scutari data again"}
-
-Recall the Scutari death counts after adding an extreme value:
-
-```{r}
-#| echo: false
-x <- c(93, 96, 42, 155, 94, 500)
-cat(sort(x), sep = ", ")
-```
-
-There are six observations, so the median is the average of the third and fourth values in the ordered list:
 $$
-\text{median} = \frac{94 + 96}{2} = 95.
+\text{total} = n \times \bar{x}
 $$
 
-Unlike the mean, which was pulled upward by the extreme value of 500, the median remains close to where most of the data lie. This robustness is why medians are often preferred for skewed data such as *incomes*, *house prices*, or *medical costs*, where a small number of unusually large values are common.
+If 40 patients stay in a hospital for a mean of 3.5 days, then they used $40 \times 3.5 = 140$ patient-days, and the hospital can plan for beds. A median of 3 days would not tell us the total. For budgets, supplies, and taxes, the mean is often the right choice even when the data are skewed.
+
+### Means in special situations
+
+#### Weighted means
+
+In some data sets, certain values should count more than others. In a **weighted mean**, we multiply each value by its weight, add these up, and divide by the total of the weights.
+
+$$
+\bar{x}_w = \frac{\sum w_i x_i}{\sum w_i}
+$$
+
+::: {.example title="Example 4.5: Grade point average"}
+
+A student takes four courses.
+
+| Course | Credit hours ($w$) | Grade points ($x$) | $w \times x$ |
+| --- | :---: | :---: | :---: |
+| Chemistry | 4 | 3.0 (B) | 12 |
+| History | 3 | 4.0 (A) | 12 |
+| Statistics | 3 | 2.0 (C) | 6 |
+| Chemistry lab | 1 | 4.0 (A) | 4 |
+| **Total** | **11** | | **34** |
+
+The GPA is $34/11 \approx 3.09$. The plain mean of the four grades is $(3 + 4 + 2 + 4)/4 = 3.25$, which is too high because it lets the A in a one-hour lab count as much as the B in a four-hour course.
 
 :::
 
+#### Combining the means of groups
 
-:::{.example title="Example 4.4: Fuel efficiency of cars"}
+You can't average two averages unless the groups are the same size.
 
-Now consider a dataset that contains fuel efficiency (in miles per gallon) for various automobiles tested in the 1970s.
+::: {.example title="Example 4.6: Two sections of a course"}
 
-Suppose we examine the fuel efficiency of the *first 11 cars* in the dataset (an odd number of observations):
+A morning section has 20 students with a mean of 90 on the final. An afternoon section has 80 students with a mean of 70. What is the mean for all 100 students?
 
-```{r}
-#| echo: false
-data(mtcars)
+It is *not* $(90 + 70)/2 = 80$. Go back to the totals. The morning students earned $20 \times 90 = 1800$ points and the afternoon students earned $80 \times 70 = 5600$ points, so the mean is
 
-mpg_vals <- mtcars$mpg[1:11]
-cat(sort(mpg_vals), sep = ", ")
-```
+$$
+\frac{1800 + 5600}{20 + 80} = \frac{7400}{100} = 74
+$$
 
-Because there are 11 observations, the median is the *6th value* in the ordered list:
-
-```{r}
-#| echo: false
-cat(median(mpg_vals))
-```
-
-This value represents the fuel efficiency of a “typical” car in this subset. Even if one of the cars had extremely poor or extremely high fuel efficiency, the median would remain stable unless that extreme value crossed the center of the ordered data.
-
-This example illustrates why the median is often reported for performance measures like fuel economy, commute times, or household expenses -contexts where a few extreme cases should not define what is typical.
+This is a weighted mean, where the weights are the sizes of the groups. The result is closer to 70 because most of the students are in the afternoon section.
 
 :::
 
+#### The mean from a frequency table
 
+If data are given in a frequency table, multiply each value by its frequency.
 
-The median answers the question of “typical” by focusing on *position rather than magnitude*. Its resistance to extreme values makes it a reliable measure of center for skewed distributions and data sets where outliers are common.
+::: {.example title="Example 4.7: Clinic visits"}
 
+A dental clinic records the number of visits made by each of 30 patients over the course of a year.
 
-### The mode (most frequent value)
+| Visits | Number of patients | Visits × patients |
+| :---: | :---: | :---: |
+| 0 | 1 | 0 |
+| 1 | 6 | 6 |
+| 2 | 12 | 24 |
+| 3 | 6 | 18 |
+| 4 | 2 | 8 |
+| 5 | 2 | 10 |
+| 8 | 1 | 8 |
+| **Total** | **30** | **74** |
 
-The **mode** of a dataset is the value that occurs *most frequently*. Unlike the mean and median, which describe the numerical center of a distribution, the mode describes what is *most common*. Because it depends only on frequency, the mode can be used with *categorical*, *ordinal*, and *quantitative* data.
+The 30 patients made 74 visits, so the mean is $74/30 \approx 2.47$ visits.
 
-A dataset may have:
+There are two mistakes that students often make here. One is to average the first column, $(0 + 1 + 2 + 3 + 4 + 5 + 8)/7 = 3.29$, which ignores how many patients there are in each row. The other is to divide 74 by 7, the number of rows. We want visits per *patient*, so we divide by 30.
 
-* **One mode (unimodal)**  - a single most frequent value,
-* **Two modes (bimodal)**  - often indicating two distinct groups,
-* **More than two modes (multimodal)**  - suggesting additional structure or heterogeneity.
-
-The mode is especially useful for *categorical variables* (such as favorite color or blood type) and *discrete quantitative variables* (such as number of visits or number of children), where identifying the most common outcome is meaningful. In these contexts, the mean may not even be defined, and the median may be less informative.
-
-For *continuous variables* measured with fine precision, however, exact ties are uncommon. In such cases, the numerical mode may not be meaningful or may not exist at all. Instead, we often identify the mode visually as the **peak of a histogram**, representing the most densely populated region of the data rather than a single repeated value.
-
-:::{.example title="Example 4.5: Clinic visit counts (discrete data)"}
-
-Suppose a dental clinic records the number of visits made by each of 30 patients over the course of a year. The variable is a *discrete quantitative* count.
-
-```{r}
-#| echo: false
-set.seed(2035)
-visits <- rpois(30, lambda = 3)
-
-cat(sort(visits), sep = ", ")
-```
-
-We can find the mode by identifying the most frequently occurring value.
-
-```{r}
-#| echo: false
-temp = table(visits) 
-
-# Convert to a data frame
-count_df <- as.data.frame(temp)
-
-# Set column names to "Value" and "Count"
-colnames(count_df) <- c("Value", "Count")
-
-# View the result
-print(count_df, row.names = F)
-
-```
-
-In this dataset, the most common number of visits is *2*, making 2 the mode. Interpreted in context, this tells us that the *typical* patient visits the clinic about two times per year -not in the sense of an average, but in the sense of what happens most often.
-
-This is a situation where the mode is particularly informative: patients and administrators may care most about the most common pattern of usage rather than a numerical balance point.
+Nobody can visit 2.47 times, but there is nothing wrong with that. The mean doesn't have to be a possible value of the variable, and it shouldn't be rounded to 2.
 
 :::
 
+If the data are grouped into classes, such as "10 to under 20," we don't know the exact values. We can estimate the mean by treating every observation as if it were at the middle of its class.
 
-:::{.example title="Example 4.6: Highway fuel efficiency (continuous data)"}
+### The median
 
-Now consider a dataset on fuel efficiency measurements for many car models.
+The **median** is the middle value when the data are put in order. At least half of the observations are at or below it, and at least half are at or above it.
 
-We examine *highway miles per gallon* (`hwy`) for a subset of vehicles:
+* If $n$ is odd, there is one value in the middle, and that is the median.
+* If $n$ is even, there are two values in the middle, and the median is their mean.
 
-```{r}
-#| echo: false
-library(ggplot2)
+The middle position is $(n + 1)/2$. With $n = 11$, that is the 6th value. With $n = 6$, it is 3.5, which tells us to go halfway between the 3rd and 4th values. Remember that $(n+1)/2$ is the *position* of the median and not the median itself.
 
-hwy_vals <- mpg$hwy
-```
+::: {.example title="Example 4.8: Scutari data again"}
 
-Because highway fuel efficiency is measured on a continuous scale, exact repeated values are not especially meaningful. Instead, we identify the mode as the **peak of the distribution**, using a histogram.
+Here are the Scutari data with the extra regiment, in order:
 
-```{r}
-#| echo: false
-mpg[mpg$cyl==4,] |> 
-ggplot(aes(x = hwy)) +
-  geom_histogram(binwidth = 3, color = "black", fill = "steelblue") +
-  labs(
-    x = "Highway miles per gallon",
-    y = "Number of vehicles",
-    title = "Distribution of highway fuel efficiency"
-  ) +
-  theme_minimal()
-```
+$$
+42,\ 93,\ 94,\ 96,\ 155,\ 500
+$$
 
-From the histogram, we see that the highest bar occurs around *28-32 mpg*, indicating the modal region of the distribution. Rather than a single numerical value, the mode here represents the *most common range* of highway fuel efficiency among these vehicles.
+There are six values, so the median is halfway between the third and the fourth:
 
-This approach is typical for continuous data: the mode is interpreted as a *region of highest density* rather than a single repeated observation.
+$$
+\text{median} = \frac{94 + 96}{2} = 95
+$$
+
+For the original five regiments, the median was 94. Adding a regiment with 500 deaths moved the median by 1 and the mean by 67.
 
 :::
 
+::: {.example title="Example 4.9: Fuel efficiency of cars"}
 
-### Key takeaway
-
-The mode answers the question: *What value occurs most often?* It is indispensable for categorical data, useful for discrete counts, and informative for continuous data when interpreted through histogram peaks. While it does not use all the information in the data the way the mean does, the mode often aligns closely with how people intuitively think about what is “typical.”
-
-
-### The shape of a distribution
-
-
-When examining a data distribution of a quantitative variable,
-whether portrayed by a frequency table or by a graph such as a histogram, we should look for clear peaks. Does the distribution have a single mound? A distribution of such data is called *unimodal*. 
-
-A distribution with two distinct mounds is
-called *bimodal*. A bimodal distribution can result, for example, when a population
-is polarized on a controversial issue. Suppose each subject is presented with
-ten scenarios in which a person found guilty of murder may be given the death
-penalty. If we count the number of those scenarios in which subjects feel the
-death penalty would be just, many responses would be close to 0 (for subjects
-who oppose the death penalty generally) and many would be close to 10 (for
-subjects who think it’s always or usually warranted for murder).
-
-A bimodal distribution can also result when the observations come from two different groups. For instance, a histogram of the height of students at a university might show two peaks, one for females and one for males. 
-
-
-:::{.example title="Example 4.7: Highway fuel efficiency (bimodal)"}
-
-Below is another subset of vehicles from the data described in Example 4.6. 
+Here is the fuel efficiency, in miles per gallon, of 11 cars tested in the 1970s, in order.
 
 ```{r}
 #| echo: false
-mpg |> 
-ggplot(aes(x = hwy)) +
-  geom_histogram(binwidth = 3, color = "black", fill = "steelblue") +
-  labs(
-    x = "Highway miles per gallon",
-    y = "Number of vehicles",
-    title = "Distribution of highway fuel efficiency"
-  ) +
-  theme_minimal()
+cat(sort(mtcars$mpg[1:11]), sep = ", ")
 ```
 
-
-We see here that there are two peaks thus we call this distribution *bimodal*. In Example 4.6, the subset of vehicles were just 4 cylinder (smaller engine) vehicles. The data in this histogram includes vehicles with 4, 6, and 8 cylinders (larger engines). Vehicles with larger engines tend to have less highway miles per gallon than those with smaller engines. The distributions of both of these groups (small and large engines) are mixed together in this histogram giving us the bimodal shape. 
+The median is the 6th value, 21. There are two cars with 21 miles per gallon, and that is fine. Count both of them.
 
 :::
 
+The most common mistake with the median is forgetting to put the data in order first.
 
-#### Distribution Shapes
+#### The median is resistant
 
-What is the **shape** of the distribution? The shape of the distribution is often described as **symmetric** or **skewed**. 
-
-A distribution is symmetric if the side of the distribution below a central value is
-a mirror image of the side above that central value. The distribution is skewed
-if one side of the distribution stretches out longer than the other side.
-
-To *skew* means to stretch in one direction. A distribution is skewed to the **left** if the left tail[^3] is longer than the right tail. A distribution is skewed to the **right** if the right tail is longer than the left tail.
-
-[^3]: The tails of a distribution are the parts that are for the lowest values and the highest values.
-
-
-### Choosing the right measure
-
-How do you decide which summary to use?  A few guidelines can help:
-
-- Use the **mean** when the distribution is roughly symmetric without outliers.  The mean connects nicely to many statistical models and formulas.
-- Use the **median** when the distribution is skewed or contains outliers.  The median provides a better sense of the typical case when extremes are present.
-- Use the **mode** when describing the most common category or when the data are naturally discrete.  For continuous variables, speak of the “modal class” (the bin with the highest frequency).
-
-You can also look at the relationship among mean, median, and mode to diagnose shape.  In a symmetric distribution these summaries coincide.  In a right‑skewed distribution the mean typically lies to the right of the median, and the mode is the smallest of the three; in a left‑skewed distribution the order reverses.
-
-
-:::{.example title="Example 4.8: Illustration: skewness and the mean–median comparison"}
-
-The following simulates data from a right‑skewed distribution and a symmetric distribution and plots them side by side.  Notice how the mean and median behave.
+A statistic is **resistant** if extreme values have little or no effect on it. The median is resistant, and the mean is not. @fig-04_drag shows five values. From one row to the next, only the largest one changes. The mean follows it to the right, while the median stays where it is.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
+#| label: fig-04_drag
+#| fig-cap: Moving the largest value from 10 to 20 to 40 changes the mean and leaves the median alone.
+#| fig-height: 3.6
+drag <- map_dfr(c(10, 20, 40), \(m) tibble(x = c(4, 6, 7, 8, m), panel = paste("Largest value is", m))) |>
+  mutate(panel = fct_inorder(panel))
+ctr <- drag |>
+  summarize(Mean = mean(x), Median = median(x), .by = panel) |>
+  pivot_longer(-panel)
+ggplot(drag, aes(x, 0)) +
+  geom_vline(data = ctr, aes(xintercept = value, color = name, linetype = name), linewidth = 0.9) +
+  geom_point(size = 3.5, color = blue) +
+  facet_wrap(~ panel, ncol = 1) +
+  scale_color_manual(values = c(Mean = "red", Median = "black")) +
+  scale_linetype_manual(values = c(Mean = "solid", Median = "dashed")) +
+  scale_x_continuous(breaks = seq(0, 40, 5)) +
+  labs(x = NULL, y = NULL, color = NULL, linetype = NULL) +
+  theme(axis.text.y = element_blank(), panel.grid.major.y = element_blank(),
+        panel.grid.minor = element_blank(), legend.position = "top")
+```
+
+This is why you usually hear about *median* incomes and *median* house prices. For the ten households in the neighborhood, the median income is $(55 + 58)/2 = 56.5$, or \$56,500. That is a much better description of a typical household than \$91,500.
+
+#### When the median misleads
+
+It is tempting to think that the median is always the safer choice. It isn't.
+
+Suppose 100 people have car insurance with the same company, and 60 of them had no accidents last year. The median cost of their claims is \$0. If the company set its prices based on the median, it would charge nothing and be bankrupt by the end of the year.
+
+The median also ignores information that we may care about. If the richest household in a town doubles its income, or if everyone in the poorest quarter of the town loses half of theirs, the median income may not move at all.
+
+### The mode
+
+The **mode** is the value that occurs most often. In the clinic data, 12 of the 30 patients had 2 visits, more than any other number, so the mode is 2.
+
+The mode is the only one of the three that works for categorical data. If more people have blood type O than any other type, the mode is type O. It makes no sense to ask for the mean blood type.
+
+A few things can happen with a mode that can't happen with a mean or a median.
+
+* *There can be more than one.* In 1, 2, 2, 3, 5, 5, both 2 and 5 are modes.
+* *There can be none.* If every value occurs once, as with 45, 48, 50, and 52, we say there is no mode. (Don't say that the mode is 0. That would mean that 0 was the most common value.)
+* *It doesn't have to be near the center.* In a survey of how many cigarettes people smoked yesterday, the mode will be 0, which is the smallest possible value.
+
+For continuous data, exact ties are mostly an accident of rounding, so the mode of the raw values doesn't mean much. In that case we describe the tallest part of the histogram, called the **modal class**. In @fig-04_hwy4, it is the class centered at 30, from 28.5 to 31.5 miles per gallon. Keep in mind that the modal class depends on how the classes were chosen.
+
+The words *unimodal* and *bimodal* are about the peaks of a distribution. A distribution with two peaks of different heights is still called bimodal, even though only one of them is the highest.
+
+### Comparing the mean and the median
+
+The mean gets pulled toward the longer tail. The median gets pulled much less.
+
+::: {.example title="Example 4.10: Skewness and the mean"}
+
+@fig-04_shapes shows three sets of simulated data. When the data are skewed to the right, the mean is to the right of the median. When they are skewed to the left, the mean is to the left. When they are symmetric, the two are nearly the same.
+
+```{r}
+#| echo: false
+#| label: fig-04_shapes
+#| fig-cap: The mean and the median for three shapes, with 500 simulated values in each.
+#| fig-height: 2.9
+#| fig-width: 7.5
 set.seed(2401)
-
-# Generate skewed and symmetric data
-n <- 500
-right_skewed <- rgamma(n, shape = 2, rate = 1)    # right skew
-symmetric    <- rnorm(n, mean = 5, sd = 1.5)       # approximately symmetric
-
-# Calculate means and medians
-means   <- c(mean(right_skewed), mean(symmetric))
-medians <- c(median(right_skewed), median(symmetric))
-
-# Plot histograms with mean and median marked
-op <- par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
-hist(right_skewed, breaks = 30, col = "lightgray",
-     xlab = "Value", main = "Right-skewed distribution")
-abline(v = means[1],   lwd = 2, lty = 2)  # mean
-abline(v = medians[1], lwd = 2, lty = 3)  # median
-legend("topright", legend = c("Mean", "Median"), lty = c(2, 3), bty = "n")
-
-hist(symmetric, breaks = 30, col = "lightgray",
-     xlab = "Value", main = "Approximately symmetric distribution")
-abline(v = means[2],   lwd = 2, lty = 2)  # mean
-abline(v = medians[2], lwd = 2, lty = 3)  # median
-legend("topright", legend = c("Mean", "Median"), lty = c(2, 3), bty = "n")
-par(op)
+right <- rgamma(500, shape = 2, rate = 1)
+shapes <- bind_rows(
+  tibble(x = 10 - rgamma(500, shape = 2, rate = 1), panel = "Skewed to the left"),
+  tibble(x = rnorm(500, 5, 1.5), panel = "Symmetric"),
+  tibble(x = right, panel = "Skewed to the right")) |>
+  mutate(panel = fct_inorder(panel))
+shape_ctr <- shapes |>
+  summarize(Mean = mean(x), Median = median(x), .by = panel) |>
+  pivot_longer(-panel)
+ggplot(shapes, aes(x)) +
+  geom_histogram(binwidth = 0.5, boundary = 0, fill = "gray75", color = "white", linewidth = 0.2) +
+  geom_vline(data = shape_ctr, aes(xintercept = value, color = name, linetype = name),
+             linewidth = 0.8) +
+  facet_wrap(~ panel) +
+  scale_x_continuous(breaks = c(0, 5, 10)) +
+  scale_color_manual(values = c(Mean = "red", Median = "black")) +
+  scale_linetype_manual(values = c(Mean = "solid", Median = "dashed")) +
+  labs(x = NULL, y = "Frequency", color = NULL, linetype = NULL) +
+  theme(legend.position = "top")
 ```
 
-In the right‑skewed distribution, the mean lies to the right of the median, reflecting the pull of larger values.  In the nearly symmetric distribution, the mean and median are close together.
+:::
+
+So if a report gives both numbers, you can make a good guess about the shape without seeing the data. If the mean income in a city is \$65,000 and the median is \$45,000, the incomes are probably skewed to the right.
+
+This is a tendency and not a law. You may see a rule that says "in a right-skewed distribution, the mean is greater than the median, and the median is greater than the mode." It holds for smooth distributions with one peak, but there are exceptions, especially for counts with only a few possible values and for distributions with more than one peak. When you have the data, look at a graph.
+
+### Trimmed means
+
+A **trimmed mean** is a compromise. Drop a fixed percentage of the values from *each* end, and take the mean of what is left. For a 10% trimmed mean, drop the lowest 10% and the highest 10%.
+
+For the ten incomes, 10% is one household from each end. Dropping 45 and 420 leaves
+
+$$
+\frac{48 + 50 + 52 + 55 + 58 + 60 + 62 + 65}{8} = \frac{450}{8} = 56.25
+$$
+
+which is very close to the median of 56.5.
+
+Some sports use this idea in scoring. If the highest and lowest of the judges' scores are dropped before averaging, then one judge who loves or hates a performance can't decide the result.
+
+If you use a trimmed mean, say so, and say how much you trimmed. The mean and the median are the two extremes: a 0% trimmed mean is the ordinary mean, and if you trim nearly 50% from each end, only the median is left.
+
+### Which one should you use?
+
+* Use the **mean** when the distribution is roughly symmetric with no outliers, or when the total is what matters.
+* Use the **median** when the distribution is skewed or has outliers and you want to describe a typical case.
+* Use the **mode** for categorical data, or when you want the single most common value.
+
+There is no rule against reporting more than one. If the mean and the median are very different, giving both tells the reader something about the shape.
+
+### Things to watch out for
+
+#### "Average" can mean any of them
+
+In everyday speech, "average" usually is the mean, but not always. A company negotiating salaries can say that its average employee makes \$90,000 (the mean, which includes the executives), while the union says that the average employee makes \$52,000 (the median). Both can be true. Ask which one it is.
+
+#### Half of the people are below average
+
+"Half of all doctors graduated in the bottom half of their class" is true of every group of doctors that has ever existed, however good they are. That is simply how a median works. It doesn't work for the mean, though. In the neighborhood with one very high income, 90% of the households were below the mean. It can go the other way too. The mean number of legs per person is slightly less than 2, so nearly everyone has an above average number of legs.
+
+#### Who is being averaged?
+
+A small college has two classes, one with 10 students and one with 90. The college advertises that its average class size is $(10 + 90)/2 = 50$. But if you ask each *student* how large their class is, 90 of them will say 90 and 10 of them will say 10. The mean of their answers is
+
+$$
+\frac{90 \times 90 + 10 \times 10}{100} = \frac{8200}{100} = 82
+$$
+
+The college averaged over classes, and the students averaged over students. Neither calculation is a mistake. They answer different questions.
+
+#### Averages can go up when nothing improves
+
+::: {.example title="Example 4.11: Moving one student"}
+
+An honors class has three students with scores of 70, 80, and 90, for a mean of 80. The regular class has scores of 40, 50, and 60, for a mean of 50.
+
+The student with the 70 moves from the honors class to the regular class. Now the honors class has a mean of $(80 + 90)/2 = 85$, and the regular class has a mean of $(40 + 50 + 60 + 70)/4 = 55$. Both averages went up by 5 points, and nobody's score changed.
+
+This happens with real data. If doctors get better at finding very small tumors, some patients who would have been called "healthy" are now called "early stage," and some who would have been "early stage" are now "late stage" because a small spread was found. The average survival time can go up in every stage, even if no patient lives a day longer.
 
 :::
+
+#### Average speeds
+
+You drive 60 miles at 60 miles per hour and then drive the same 60 miles back at 30 miles per hour. Your average speed is not 45. The trip took 1 hour out and 2 hours back, so you went 120 miles in 3 hours, which is 40 miles per hour. You spent more *time* going slowly. For a rate like "miles per hour," go back to the total miles and the total hours.
+
+#### Codes that look like numbers
+
+Software will happily tell you that the mean ZIP code is 58,312.4 or that the mean jersey number is 27. Before taking a mean, make sure that adding the values makes sense. Also look for codes that stand for missing data. If a missing age was entered as 999, a few of those will wreck the mean.
 
 ### Working in JMP
 
-JMP makes it easy to compute and compare these summaries.
+* **Analyze → Distribution** gives the mean in the *Summary Statistics* table and the median in the *Quantiles* table (it is the 50% quantile).
 
-- Use **Analyze→Distribution** on a single numeric column.  The report shows the **Mean** and **Median** under the “Summary Statistics” section, and a “Quantiles” table lists the median explicitly.  The bar under the histogram marks the median with a vertical line.
-- To find the **mode**, examine the histogram (bins with the highest bars) or create a **Tabulate** table.  Because continuous measurements rarely tie exactly, the notion of a mode is approximate.
-- For a **trimmed mean**, click the red triangle ▶ next to the variable name in the Distribution platform, choose **Nonparametric→TrimmedMean**, and select the trimming proportion.
+* For a mode or a trimmed mean, click the red triangle ► next to *Summary Statistics* and choose **Customize Summary Statistics**. Check the ones that you want. For the trimmed mean, you will also enter the percentage to trim.
+
+* If your data are in a frequency table, put the column of values in **Y, Columns** and the column of frequencies in **Freq**. For a weighted mean, put the weights in **Weight**.
 
 ### Recap
 
-| **Keyword**            | **Definition**                                                                                                               |
-|------------------------|------------------------------------------------------------------------------------------------------------------------------|
-| **Mean**               | The arithmetic average: sum of all observations divided by the number of observations; sensitive to extreme values.            |
-| **Median**             | The middle value when data are ordered; half the observations are at or below it; resistant to outliers.                     |
-| **Mode**               | The most frequently occurring value (or class) in the data; useful for categorical or discrete variables.                     |
-| **Right-skewed**       | A distribution where the tail extends to the right; typically mean>median>mode.                                         |
-| **Left-skewed**        | A distribution where the tail extends to the left; typically mean<median<mode.                                          |
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Mean** ($\bar{x}$ or $\mu$) | The sum of the values divided by the number of values; the balance point of the data; sensitive to outliers. |
+| **Weighted mean** | A mean in which some values count more than others. |
+| **Median** | The middle value when the data are in order; resistant to outliers. |
+| **Mode** | The value that occurs most often; the only one of the three that works for categorical data. |
+| **Modal class** | The class in a histogram with the highest frequency. |
+| **Trimmed mean** | The mean after dropping a fixed percentage of the values from each end. |
+| **Resistant** | Not affected much by extreme values. |
+| **Skewed to the right** | The longer tail is on the right; the mean is usually greater than the median. |
+| **Skewed to the left** | The longer tail is on the left; the mean is usually less than the median. |
 
 ### Check your understanding
 
 ::: {.callout-note collapse="false" title="Problems"}
 
-1. A sample of commuting times (in minutes) for twelve workers is
-$$
-10,\ 12,\ 12,\ 15,\ 16,\ 17,\ 18,\ 18,\ 18,\ 20,\ 22,\ 90.
-$$
-Use these value for the following:
+1. The commuting times (in minutes) for twelve workers are
+
+    $$
+    10,\ 12,\ 12,\ 15,\ 16,\ 17,\ 18,\ 18,\ 18,\ 20,\ 22,\ 90
+    $$
 
     a) Find the median commuting time.
+    b) Find the mean commuting time. How does the outlier affect it?
+    c) If you were telling a city planner about what most commuters experience, would you report the mean or the median? Why?
 
-    b) Find the mean commuting time.  How does the outlier affect the mean?
+2. For which of these would the mode be more informative than the mean or the median? Explain.
 
-    c) If you were advising a city planner about what most commuters experience, which summary (mean or median) would you report?  Why?
+    a) The test scores (0-100) of 200 students
+    b) The favorite ice cream flavors of 150 customers
+    c) The heights of 30 professional basketball players
 
-2. For which of the following situations would the **mode** be a more informative summary than the mean or median?  Explain your reasoning.
+3. The median of five numbers is 8 and the mean is 10. Four of the numbers are 3, 7, 8, and 20. What is the fifth number?
 
-    a) The test scores (0–100) from a class of 200 students.
+4. Describe a situation in which a trimmed mean would be better than both the mean and the median.
 
-    b) The favorite ice-cream flavors (chocolate, vanilla, strawberry, etc.) of 150 customers.
+5. A store sold 50 shirts at \$20 each, 30 shirts at \$25 each, and 20 shirts at \$40 each. What was the mean price per shirt sold? Why isn't it the mean of \$20, \$25, and \$40?
 
-    c) The heights of 30 professional basketball players.
+6. A class of 24 students has a mean of 78 on a test. A student who was absent takes the test later and gets a 53. What is the new mean?
 
-3. The median of five numbers is 8 and the mean is 10.  If four of the numbers are 3,7,8, and 20, what is the fifth number?  (Hint: Use the definitions of median and mean.)
+7. For each variable, would you expect the mean to be greater than, less than, or about the same as the median?
 
-4. Describe a situation in which the **trimmed mean** would be preferred over both the mean and the median.
+    a) The number of text messages sent in a day by each student at a college
+    b) Scores on a very easy test
+    c) The last digit of the phone numbers of 1,000 people
+
+8. A town has 5,000 households. A football player with an income of \$30 million a year moves in. What happens to the median household income? What happens to the mean?
+
+9. A politician says, "Under my plan, the average family will save \$1,600." It turns out that most families would save less than \$100. How can both statements be true?
 
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
 
+1. (a) There are 12 values, so the median is halfway between the 6th and 7th: $(17 + 18)/2 = 17.5$ minutes. (b) The mean is $268/12 \approx 22.3$ minutes. The 90-minute commute pulls it above all but one of the values. Without it, the mean would be $178/11 \approx 16.2$. (c) The median. It is close to what most of the workers experience, and the mean is not.
 
-1. a)Ordering the commuting times yields 10,12,12,15,16,17,18,18,18,20,22,90.  With 12 observations, the median is the average of the 6th and 7th values: $(17 + 18)/2 = 17.5$ minutes. b)The mean is $(10 + 12 + 12 + 15 + 16 + 17 + 18 + 18 + 18 + 20 + 22 + 90)/12 = 268/12 \approx 22.33$ minutes.  The 90‑minute commute pulls the mean upward by about 5minutes compared to the median. c)For summarizing what most commuters experience, report the **median** (17.5minutes).  It better represents the typical commute and is not inflated by the one long commute.
+2. Only (b). Flavor is categorical, so it has no mean or median. For (a) and (c), the mean or the median describes a typical value, and the most common exact value may be common only by accident.
 
-2. a)**Mean or median.** Test scores on a bounded 0–100 scale often form a roughly bell‑shaped distribution; either mean or median can represent typical performance.  The mode might be less stable because exact scores can vary. b)**Mode.** Favorite flavors are categorical; reporting the most popular flavor (mode) is more meaningful than attempting to average flavors. c)**Mean or median.** Heights are quantitative; the mean or median conveys typical height.  The mode is less useful because exact duplicates are rare and height is nearly continuous.
+3. Since the mean is 10, the total is $5 \times 10 = 50$. The four numbers we know add up to 38, so the fifth number is 12. As a check, the numbers in order are 3, 7, 8, 12, 20, and the median is 8.
 
-3. With five numbers, the median is the third when ordered.  Because the median is 8, the third value (when the numbers are sorted) must be 8.  The numbers we know are 3,7,8,20 and an unknown $x$.  After sorting them, the median (middle value) must be 8, so the sorted list must be 3,7,8,$x$,20 (if $x \leq 20$) or 3,7,8,20,$x$ (if $x \geq 20$).  To satisfy a mean of 10, the sum of all five numbers is 5×10=50.  The known sum is 3+7+8+20=38, so $x = 12$.  Check the ordering: 3,7,8,12,20 has median 8 and mean 10.  Thus the fifth number is **12**.
+4. One example is a panel of judges. Dropping the highest and lowest scores protects against a biased judge, and averaging the rest uses more of the information than the median would.
 
-4. Trimmed means are useful when you expect a few extreme observations in both tails but still want to use most of the data.  For example, in judging gymnastics or diving, a panel of judges gives scores; to guard against unusually high or low scores (perhaps due to bias), competitions often drop the highest and lowest score and average the rest.  A trimmed mean removes these extremes, producing a fairer overall score.
+5. The total was $50(20) + 30(25) + 20(40) = 1000 + 750 + 800 = 2550$ dollars for 100 shirts, so the mean was \$25.50. The mean of the three prices is \$28.33, which treats the three prices as if equal numbers were sold.
+
+6. The total for the first 24 students is $24 \times 78 = 1872$. Adding 53 gives 1925, and $1925/25 = 77$.
+
+7. (a) Greater. A few students send an enormous number of messages, so the distribution is skewed to the right. (b) Less. Most scores are near the top and a few are low, so the distribution is skewed to the left. (c) About the same. All ten digits should be about equally common, which is symmetric.
+
+8. The median will hardly change, because one household out of 5,001 moves the middle position by only half a place. The mean goes up by about \$6,000, since $30{,}000{,}000/5{,}001 \approx 5{,}999$ (minus a very small amount because there is one more household).
+
+9. "Average" is the mean here. If a small number of very rich families save a great deal of money, the mean can be far above what most families save. The median would be under \$100.
 
 :::
 
-
-
-
-
-## Measures of Variability 
+## Measures of Variability {#sec-04_02}
 
 > "In statistics, variation is the name of the game – without it there would be nothing to explain." – David Salsburg
 
+A measure of center tells us what is typical. It doesn't tell us how far from typical the values tend to be. For that we need a measure of **variability**, also called *spread*.
 
-If measures of center describe what is *typical*, measures of **variability** describe how much the data *deviate from that typical value*. Two datasets can share the same mean or median yet behave very differently in practice. One may be tightly clustered around the center, while the other is widely scattered, with values far from typical. Without a measure of spread, a measure of center alone can give a misleading sense of consistency or predictability.
+Suppose two routes to work both take 30 minutes on average. @fig-04_routes shows 200 days on each one. Route A almost always takes between 25 and 35 minutes. Route B might take 15 or it might take 50. If you have to be at work by 8:00, these are not the same at all, even though the means are the same.
 
-Variability provides essential context. Knowing that the average commute time is 30 minutes is far less informative if commute times regularly range from 10 to 90 minutes than if they typically fall between 25 and 35 minutes. Measures of variability quantify this uncertainty and help us understand how much individual observations are likely to differ from the center.
+```{r}
+#| echo: false
+#| label: fig-04_routes
+#| fig-cap: Commute times for two routes with the same mean (simulated).
+#| fig-height: 3.6
+set.seed(2381)
+fix <- function(x, m, s) m + s * (x - mean(x)) / sd(x)
+bind_rows(tibble(x = fix(rnorm(200), 30, 2.2), panel = "Route A"),
+          tibble(x = fix(rnorm(200), 30, 8), panel = "Route B")) |>
+  ggplot(aes(x, fill = panel)) +
+  geom_histogram(binwidth = 2, boundary = 0, color = "white", linewidth = 0.2) +
+  geom_vline(xintercept = 30, color = "red", linewidth = 0.8) +
+  facet_wrap(~ panel, ncol = 1) +
+  scale_fill_manual(values = c(blue, orange)) +
+  labs(x = "Commute time (minutes)", y = "Number of days") +
+  theme(legend.position = "none")
+```
 
+Variability is important in many fields. A factory that makes bolts wants every bolt to be nearly the same size. Two investments with the same average return can have very different risks. And later in this book we will see that the more variable the data are, the harder it is to be sure about a conclusion.
 
-### Why variability matters
-
-Understanding variability is critical for assessing *reliability*, *risk*, and *precision*.
-
-In everyday settings, variability affects decision-making. If daily commute times vary widely, planning becomes difficult and the “typical” commute time offers little reassurance. If test scores in a class are highly variable, a single average score may not accurately reflect most students’ experiences.
-
-In applied settings, variability is often more important than the center. In manufacturing and quality control, low variability in part dimensions indicates a stable and well-controlled process, even if the average dimension is slightly off target. High variability, on the other hand, signals inconsistency and potential defects. Similarly, in finance, two investments with the same average return may carry very different levels of risk if one fluctuates much more than the other.
-
-Variability also lies at the heart of *inferential statistics*. Measures such as variance and standard deviation quantify the natural randomness in data and determine how much confidence we can place in estimates, predictions, and conclusions. Larger variability generally means greater uncertainty, wider confidence intervals, and less precise inferences.
-
-#### Measuring variability
-
-There is no single “best” way to describe spread. Different measures emphasize different aspects of variability and are useful in different contexts. In this section, we will examine four commonly used summaries:
-
-* The **range**, which captures the total spread from the smallest to the largest value,
-* The **interquartile range (IQR)**, which focuses on the spread of the middle 50% of the data and is resistant to outliers,
-* The **variance**, which measures average squared deviation from the mean,
-* The **standard deviation**, which expresses typical deviation from the mean in the original units of the data.
-
-Together, these measures provide a toolkit for describing and comparing variability across datasets and for understanding how much individual observations tend to differ from what is typical.
-
+We will look at four measures of spread: the **range**, the **interquartile range**, the **variance**, and the **standard deviation**.
 
 ### The range
 
-The *range* is the simplest measure of spread: it’s the difference between the largest and smallest values.
+The **range** is the largest value minus the smallest value.
 
 $$
-\text{Range} = \max(x) - \min(x).
+\text{range} = \text{maximum} - \text{minimum}
 $$
 
-The range is easy to compute and understand, but it depends only on two data points -making it very sensitive to outliers.  If one observation is extreme, the range may exaggerate typical variability.
+In everyday speech, people say "the scores ranged from 60 to 90." In statistics, the range is a single number, 30.
 
-Two data sets can
-have the same range and be vastly different with respect to data variation.
+The range is easy to find, but it uses only two of the values, and those are the two most extreme. That causes two problems. One outlier can make the range huge. And the range tells us nothing about the values in between.
 
-For Example, Consider the data set A:
-$$1, 3, 5, 6, 8, 9, 10, 15$$
-and data set B:
-$$1, 5, 5, 5, 5, 5, 5, 5, 5, 5, 15$$
+::: {.example title="Example 4.12: Same range, different spread"}
 
-Both data sets have the same range but are very different in how the data are spread out.
+Consider these two data sets.
 
+* Data set A: 1, 3, 5, 6, 8, 9, 10, 15
+* Data set B: 1, 5, 5, 5, 5, 5, 5, 5, 5, 5, 15
 
-### Quartiles and the interquartile range (IQR)
+```{r}
+#| echo: false
+#| label: fig-04_range
+#| fig-cap: Two data sets with a range of 14.
+#| fig-height: 3.4
+set_a <- c(1, 3, 5, 6, 8, 9, 10, 15)
+set_b <- c(1, rep(5, 9), 15)
+bind_rows(tibble(x = set_a, panel = "Data set A"), tibble(x = set_b, panel = "Data set B")) |>
+  stack_dots(size = 2.6) +
+  facet_wrap(~ panel) +
+  scale_x_continuous(breaks = seq(1, 15, 2)) +
+  scale_y_continuous(limits = c(0.5, 9.5)) +
+  labs(x = NULL, y = NULL)
+```
 
-When describing variability, we often want a measure of spread that is *not overly influenced by extreme values*. One way to achieve this is by focusing on **quantiles**, which divide an ordered dataset into portions containing equal fractions of the data.
+Both have a range of $15 - 1 = 14$. But in A the values are spread out over the whole interval, and in B all but two of them are exactly the same (@fig-04_range). The range can't see the difference.
 
-The **first quartile** ($Q_1$) is the value below which approximately **25%** of the observations fall, and the **third quartile** ($Q_3$) is the value below which approximately **75%** of the observations fall. Recall from @sec-measures_of_center, the median separates the data into two equal halves. Thus, the median is also the **second quartile** ($Q_2$).
+:::
 
-The **interquartile range (IQR)** measures the spread of the middle half of the data and is defined as
+There is another problem that is easy to miss. The range tends to grow as you collect more data, since each new observation has a chance to be the new largest or smallest and can never make the range smaller. So it isn't fair to compare the range of 10 values with the range of 1,000.
+
+### Quartiles and the interquartile range
+
+To avoid the extremes, we can look at the middle half of the data. The **quartiles** divide the ordered data into four parts with about the same number of values in each.
+
+* The **first quartile**, $Q_1$, has about 25% of the data below it.
+* The **second quartile**, $Q_2$, is the median.
+* The **third quartile**, $Q_3$, has about 75% of the data below it.
+
+The **interquartile range**, or **IQR**, is the distance between the first and third quartiles:
+
 $$
-\text{IQR} = Q_3 - Q_1.
+\text{IQR} = Q_3 - Q_1
 $$
 
-Because the IQR depends only on the central 50% of the data, it is a **resistant measure of spread**. Extremely large or small observations in the tails have little effect on it. For this reason, the IQR is especially useful for skewed distributions and data sets that contain outliers.
+It is the width of the middle half of the data. The lowest quarter and the highest quarter don't affect it, so it is resistant to outliers. The IQR goes well with the median.
 
-The IQR plays a central role in boxplots and in common rules for identifying potential outliers, which we will study in the next section.
+#### Finding the quartiles
 
+For the median, everybody agrees on what to do. For the quartiles, unfortunately, they don't. Textbooks, calculators, and software use several slightly different methods. In this book we use the one that JMP uses.
 
-### A note on quartile definitions
+1. Put the $n$ values in order.
+2. $Q_1$ is in position $(n + 1) \times 0.25$, and $Q_3$ is in position $(n + 1) \times 0.75$.
+3. If the position is a whole number, use the value in that position. If it isn't, go that fraction of the way from one value to the next.
 
-Unlike the mean or median, quartiles do not have a single universally accepted method for finding them. Different textbooks, software packages, and statistical traditions use slightly different rules for determining $Q_1$ and $Q_3$, particularly when the sample size is not divisible by four.
+::: {.example title="Example 4.13: Quartiles for ten incomes"}
 
-Some common approaches include:
+The ten household incomes (in thousands) in order are
 
-* Computing quartiles as specific percentiles using interpolation,
-* Defining quartiles as the medians of the lower and upper halves of the data,
-* Using weighted averages when the quartile position falls between two observations.
+$$
+45,\ 48,\ 50,\ 52,\ 55,\ 58,\ 60,\ 62,\ 65,\ 420
+$$
 
-As a result, you may see small numerical differences in reported quartiles depending on the method used. These differences are usually minor and do not change the overall interpretation, but they are important to be aware of when comparing results across software.
+The position of $Q_1$ is $11 \times 0.25 = 2.75$. The 2nd value is 48 and the 3rd is 50, so we go 0.75 of the way from 48 to 50:
+
+$$
+Q_1 = 48 + 0.75(50 - 48) = 49.5
+$$
+
+The position of $Q_3$ is $11 \times 0.75 = 8.25$. The 8th value is 62 and the 9th is 65, so
+
+$$
+Q_3 = 62 + 0.25(65 - 62) = 62.75
+$$
+
+The IQR is $62.75 - 49.5 = 13.25$, so the middle half of the incomes covers about \$13,250. The range is $420 - 45 = 375$, or \$375,000. If the richest household earned \$4 million instead, the range would be about ten times as large, and the IQR would still be 13.25.
+
+:::
+
+There is also a shortcut that works well by hand. Split the ordered data into a lower half and an upper half, leaving out the median itself if $n$ is odd. $Q_1$ is the median of the lower half, and $Q_3$ is the median of the upper half. When $n$ is odd, this gives exactly the same answer as JMP. When $n$ is even, it may be a little different. For the ten incomes, the shortcut gives 50 and 62, instead of 49.5 and 62.75.
+
+Don't worry about small differences like these. They get even smaller as $n$ gets larger, and no sensible conclusion depends on them.
 
 ::: {.callout-tip collapse="true" title="For those who want to see the math:"}
 
-JMP determines quartiles based on the following steps:
+The same method works for any percentile. Here are the full steps that JMP uses.
 
 1. Sort the $n$ values in ascending order.
 
-2. Compute the location index for the $p\text{th}$ percentile as
+2. Compute the location of the $p\text{th}$ percentile as
     $$
     r=(n+1)\frac{p}{100}
     $$
-2. If $r\ge n$, then the $p\text{th}$ percentile is the maximum value in the data.
 
-3. If $r\le 1$, then the $p\text{th}$ percentile is the minimum value in the data.
+3. If $r\ge n$, then the $p\text{th}$ percentile is the maximum value in the data.
 
-4. If $r$ is an integer, then the $p\text{th}$ percentile is the $r\text{th}$ value in the ordered data. 
+4. If $r\le 1$, then the $p\text{th}$ percentile is the minimum value in the data.
 
-5. If $r$ is not an integer, then the $p\text{th}$ percentile is found using the formula
+5. If $r$ is an integer, then the $p\text{th}$ percentile is the $r\text{th}$ value in the ordered data.
+
+6. If $r$ is not an integer, then the $p\text{th}$ percentile is found using the formula
+    $$
+    p\text{th percentile} = (1-f)y_i+(f)y_{i+1}
+    $$
+    where $i$ is the integer part of $r$ and $f$ is the fractional (decimal) part of $r$.
+
+The [JMP documentation](https://www.jmp.com/support/help/en/18.2/#page/jmp/statistical-details-for-quantiles.shtml#ww1685306) provides an example where $n$ is 15 and the 75th and 90th percentiles are found. The value of $r$ for each is
 $$
-p\text{th percentile} = (1-f)y_i+(f)y_{i+1}
-$$
-where $i$ is the integer part of $r$ and $f$ is the fractional (decimal) part of $r$. 
-
-The  [JMP documentation](https://www.jmp.com/support/help/en/18.2/#page/jmp/statistical-details-for-quantiles.shtml#ww1685306) provides an example where $n$ is 15 and the 75th and 90th percentiles are found. The value of $r$ for each is calculated to be
-$$
-\begin{align*}
 r=(15+1)\frac{75}{100}=12\qquad\qquad r=(15+1)\frac{90}{100}=14.4
-\end{align*}
 $$
 
-Since $r$ is an integer, then the 12th value in the sorted dataset is the 75th percentile. 
+Suppose the 15 values, in ascending order, are
 
-Suppose the values are 
 ```{r}
+#| echo: false
 set.seed(1004)
-x=sample(1:100, 15)
-cat(x, sep=", ")
+cat(sort(sample(1:100, 15)), sep = ", ")
 ```
 
-These values are sorted in ascending order:
-```{r}
-cat(sort(x), sep=", ")
-```
+For the 75th percentile, $r$ is an integer, so we use the 12th value, which is 82.
 
-The 12th value in this ordered dataset is 82. Thus the 75th percentile is 82.
-
-For the 90th percentile, the value of $r$ is not an integer. Therefore, the 95th percentile is found by finding $i=14$ (since 14 is the integer part of 14.4) and $f=0.4$ (since 0.4 is the decimal part of 14.4). The 90 percentile is then calculated as
-
+For the 90th percentile, $r$ is not an integer. We have $i=14$ (the integer part of 14.4) and $f=0.4$ (the decimal part), so
 $$
 \begin{align*}
-90\text{th percentile} &= (1-0.4)y_{14}+(0.4)y_{14+1}\\
-&= (0.6)89+(0.4)(100)\\
+90\text{th percentile} &= (1-0.4)y_{14}+(0.4)y_{15}\\
+&= (0.6)(89)+(0.4)(100)\\
 &=93.4
 \end{align*}
 $$
 
 :::
 
-:::{.example title="Example 4.9: Fuel efficiency of cars"}
+::: {.example title="Example 4.14: Fuel efficiency of all 32 cars"}
 
-Consider the fuel efficiency (miles per gallon) of cars first examined in Example 4.4. This time, we will use all 32 observations. 
+Earlier we looked at the fuel efficiency (miles per gallon) of 11 cars. Here are all 32 cars in that data set.
 
 ```{r}
 #| echo: false
-data(mtcars)
-mpg_vals <- mtcars$mpg
-cat(sort(mpg_vals), sep = ", ")
+cat(strwrap(paste(sort(mtcars$mpg), collapse = ", "), 70), sep = "\n")
 ```
 
-We compute the first quartile, third quartile, and IQR using JMP:
+Here is the JMP output:
 
 ![](images/04_mtcars_summary.png)
 
-From the JMP output, we see that $Q_1=15.275$ and $Q_3=22.8$. This leads to an interquartile range of 
+From the *Quantiles* table, $Q_1=15.275$ and $Q_3=22.8$, so
+
 $$
 \text{IQR}=22.8-15.275=7.525
 $$
 
+The middle half of the cars covers about 7.5 miles per gallon.
 
 :::
 
+### Variance and standard deviation
 
-<!-- :::{.example title="Example 4.7: Waiting times at Old Faithful"} -->
+The range and the IQR each use only two numbers from the data. The standard deviation uses all of them. The idea is to measure how far each observation is from the mean and then combine those distances into one number.
 
-<!-- Now consider a second real-world example from the built-in R dataset `faithful`, which records the waiting time (in minutes) between eruptions of the Old Faithful geyser in Yellowstone National Park. -->
+The **deviation** of an observation is its value minus the mean:
 
-<!-- ```{r} -->
-<!-- #| echo: false -->
-<!-- data(faithful) -->
-<!-- wait_vals <- faithful$waiting -->
-<!-- cat(sort(wait_vals)[1:30], "...,", sep = " ") -->
-<!-- ``` -->
-
-<!-- We compute the quartiles and IQR: -->
-
-<!-- ```{r} -->
-<!-- #| echo: false -->
-<!-- quantile(wait_vals) -->
-<!-- IQR(wait_vals) -->
-<!-- ``` -->
-
-<!-- The IQR here describes the variability of typical waiting times between eruptions, ignoring unusually short or long intervals. Because the distribution of waiting times is bimodal and somewhat skewed, the IQR provides a stable summary of spread that is not distorted by the extremes. -->
-
-<!-- This is a setting where the IQR is far more informative than the range, and where small differences in quartile definitions across software have little practical impact. -->
-
-<!-- ::: -->
-
-
-
-### Why the IQR matters
-
-The interquartile range focuses attention on the *core of the distribution*, where most observations lie. Its resistance to outliers makes it a natural companion to the median, particularly for skewed data. Together, the median and IQR provide a robust summary of center and spread that remains meaningful even when extreme values are present.
-
-As we move forward, the IQR will play a key role in graphical summaries and in formal rules for detecting outliers.
-
-
-#### Variance and standard deviation
-
-
-For a different measure of variability,  we can calculate the distance and direction from the mean for each individual measurement. This is known as the *deviation* of the measurement.
 $$
 \text{deviation} = x - \bar x
 $$
 
+It is positive for values above the mean and negative for values below it.
 
+::: {.example title="Example 4.15: Deviations"}
 
-Using these deviations, we can construct a more sensitive (as compared to the range) measure of variation.
+* Data set 1: 1, 2, 3, 4, 5
+* Data set 2: 2, 3, 3, 3, 4
 
-:::{.example title="Example 4.10"}
+Both have a mean of 3. The deviations for data set 1 are $-2, -1, 0, 1, 2$. The deviations for data set 2 are $-1, 0, 0, 0, 1$.
 
-Data set 1:\
-1, 2, 3, 4, 5
+```{r}
+#| echo: false
+#| label: fig-04_dev
+#| fig-cap: Each line is the deviation of one observation from the mean of 3.
+#| fig-height: 2.8
+bind_rows(tibble(x = 1:5, panel = "Data set 1"), tibble(x = c(2, 3, 3, 3, 4), panel = "Data set 2")) |>
+  mutate(obs = row_number(), .by = panel) |>
+  ggplot(aes(x, obs)) +
+  geom_segment(aes(xend = 3, yend = obs), color = orange, linewidth = 1.1) +
+  geom_vline(xintercept = 3, color = "red") +
+  geom_point(color = blue, size = 3) +
+  facet_wrap(~ panel) +
+  scale_y_reverse(breaks = 1:5) +
+  labs(x = "Value", y = "Observation") +
+  theme(panel.grid.minor = element_blank())
+```
 
-Data set 2:\
-2, 3, 3, 3, 4
-
-Both datasets have a mean of 3.
-
-The deviations for data set 1 are:
-$$
-\begin{align*}
-    (1-3), (2-3), (3-3), (4-3), (5-3) \Longrightarrow -2, -1, 0, 1, 2
-\end{align*}
-$$
-
-
-The deviations for data set 2 are:
-$$
-\begin{align*}
-    (2-3), (3-3), (3-3), (3-3), (4-3) \Longrightarrow -1, 0, 0, 0, 1
-\end{align*}
-$$
+In @fig-04_dev, the deviations for data set 1 are longer. Its values are more spread out.
 
 :::
 
-What information do these deviations contain?
-
-If they tend
-to be large in magnitude, as in data set 1, the data are spread out, or highly variable.
-
-
-If the deviations are mostly small, as in data set 2, the data are clustered around the
-mean, $\bar x$ , and therefore do not exhibit much variability.
-
-
-The next step is to condense the information in these distances into a single
-numerical measure of variability.
-
-While not just average these values?
-
-You see from the two example datasets above that some of the values are below the mean making the deviation negative. Other values are above the mean making the deviation positive. The negative deviations cancel out the positive deviations when you sum them up. In fact, the sum of deviations of values from the mean will always be zero.
+Why not just average the deviations? Because the answer is always zero. We saw this with the balance point: the distances below the mean cancel the distances above it.
 
 ::: {.callout-tip collapse="true" title="For those who want to see the math:"}
-
 
 $$
 \begin{align*}
@@ -702,747 +812,1180 @@ $$
 $$
 :::
 
-
-So this won't work. What we can do instead is square the deviations. By doing this and averaging[^4] them out, we will obtain what is known as the sample *variance*.
-
-[^4]: Why do we divide by $n-1$ in the variance and standard deviation instead of $n$? We said that the variance was an average of the $n$ squared deviations, so should we not divide by $n$? Basically it is because the deviations have only $n - 1$ pieces of information about variability: That is, $n - 1$ of the deviations determine the last one, because the deviations sum to 0. For example, suppose we haven $n= 2$ observations and the first observation has deviation $(x - \bar x) = 5$. Then the second observation must have deviation $(x - \bar x) = -5$ because the deviations must add to 0. With $n = 2$, there's only $n - 1 = 1$ nonredundant piece of information about variability. And with $n = 1$, the standard deviation is undefined because with only one observation, it's impossible to get a sense of how much the data vary.
+To keep them from canceling, we square the deviations first. Then we add them up and divide by $n - 1$.[^4] The result is the **sample variance**, $s^2$:
 
 $$
 s^2 = \frac{1}{n-1} \sum_{i=1}^n (x_i - \bar{x})^2
 $$
 
-Because the variance uses the square of the units of measurement for the original data, its square root is easier to interpret. This is called the sample *standard deviation*.
+[^4]: Why divide by $n-1$ and not by $n$? We would really like to measure how far the observations are from the population mean $\mu$, but we don't know $\mu$, so we use $\bar x$ in its place. The sample mean sits right in the middle of its own sample, so the observations are, on the whole, a little closer to $\bar x$ than they are to $\mu$. Dividing by $n$ would therefore give an answer that tends to be too small, and dividing by the slightly smaller number $n-1$ makes up for it. You can see the problem most clearly with a sample of one. Its only observation *is* the mean, so its deviation is 0, but that certainly doesn't show that the population has no variability. One observation tells us nothing about spread, and the formula agrees: with $n = 1$ we would be dividing by zero. The number $n - 1$ is called the *degrees of freedom*, and we will see it again in @sec-09_03.
 
+The units of the variance are squared. If the data are in minutes, the variance is in "square minutes," which is hard to picture. So we take the square root to get back to the original units. This is the **sample standard deviation**, $s$:
 
 $$
-\begin{align*}
-s =& \sqrt{s^2}\\
-=& \sqrt{\frac{1}{n-1} \sum_{i=1}^n (x_i - \bar{x})^2}
-\end{align*}
+s = \sqrt{s^2} = \sqrt{\frac{1}{n-1} \sum_{i=1}^n (x_i - \bar{x})^2}
 $$
 
+::: {.example title="Example 4.16: A standard deviation step by step"}
 
+Five customers waited 2, 4, 4, 5, and 10 minutes. The mean is $25/5 = 5$.
 
+| $x$ | $x - \bar{x}$ | $(x - \bar{x})^2$ |
+| :---: | :---: | :---: |
+| 2 | $-3$ | 9 |
+| 4 | $-1$ | 1 |
+| 4 | $-1$ | 1 |
+| 5 | 0 | 0 |
+| 10 | 5 | 25 |
+| **Total** | 0 | 36 |
 
-Squaring the deviations ensures that positive and negative deviations don’t cancel out and gives more weight to larger deviations.  Taking the square root returns the measure to the original units of the data.  Standard deviation answers the question: on average, how far do observations fall from the mean?
+The deviations add up to 0, which is a good check. The variance is $s^2 = 36/(5 - 1) = 9$ square minutes, and the standard deviation is $s = \sqrt{9} = 3$ minutes.
 
-Unlike the IQR, the standard deviation is *sensitive to outliers*, because every deviation is squared.
-
-
-
-:::{.example title="Example 4.11: Illustration comparing spreads"}
-
-Consider two small sets of exam scores.  Group A scores are tightly clustered, and Group B scores vary widely even though their means are similar.
-
-```{r}
-#| echo: false
-#| message: false
-#| warning: false
-# Exam score examples
-group_a <- c(70, 72, 73, 74, 75, 76, 78)
-group_b <- c(60, 65, 70, 75, 80, 85, 90)
-
-stats <- function(x) {
-  c(
-    mean   = mean(x),
-    range  = diff(range(x)),
-    IQR    = IQR(x),
-    sd     = sd(x)
-  )
-}
-
-stats_a <- stats(group_a)
-stats_b <- stats(group_b)
-
-knitr::kable(rbind(GroupA = group_a, GroupB = group_b), caption = "Exam scores for the two groups")
-
-```
-
-
-We’ll compute the range, IQR, and standard deviation for each group.
-
-```{r}
-#| echo: false
-#| message: false
-#| warning: false
-
-knitr::kable(rbind(Group_A = stats_a, Group_B = stats_b), digits = 2, caption = "Comparing measures of spread for two groups")
-```
-
-In this example, both groups have means around the mid‑70s ($\bar{x}\approx 74$).  However, Group A’s range is 8 points and its IQR is 3 points, while Group B’s range is 30 points and its IQR is 15 points.  The standard deviation for Group B is more than triple that of Group A.  Even without a graph you can see that Group B’s scores are much more spread out.
+Look at how much of the 36 comes from the customer who waited 10 minutes: 25 of it. Squaring gives large deviations a lot of influence.
 
 :::
 
+#### Interpreting the standard deviation
+
+We can think of the standard deviation as a *typical distance from the mean*. In the last example, we would say, "The wait times were typically about 3 minutes away from the mean of 5 minutes."
+
+It is not *exactly* the average distance. The average of the distances 3, 1, 1, 0, and 5 is 2. Because of the squaring, the standard deviation comes out larger than that (or equal to it, but never smaller). "Typical distance" is close enough for most purposes.
+
+Here are some facts about the standard deviation that are useful to know.
+
+* It is never negative.
+* It is 0 only when all of the values are the same.
+* It has the same units as the data.
+* It is *not* resistant. One outlier can make it much larger.
+
+For a whole population, the standard deviation is written $\sigma$ ("sigma") and the variance is written $\sigma^2$. If we have data on every member of the population, we use $\mu$ in place of $\bar x$ and divide by the population size $N$ instead of $n-1$. We hardly ever have the whole population, so software uses $n-1$ unless you tell it otherwise.
+
+::: {.example title="Example 4.17: Comparing spreads"}
+
+Here are the exam scores for two small groups.
+
+* Group A: 70, 72, 73, 74, 75, 76, 78
+* Group B: 60, 65, 70, 75, 80, 85, 90
+
+| | Mean | Range | IQR | Standard deviation |
+| --- | :---: | :---: | :---: | :---: |
+| **Group A** | 74 | 8 | 4 | 2.65 |
+| **Group B** | 75 | 30 | 20 | 10.80 |
+
+The means are nearly the same. By every measure, Group B is much more spread out. Its standard deviation is about four times as large.
+
+A typical score in Group A is only 2 or 3 points from 74, so the mean would be a good guess for any student in that group. For a student in Group B, a guess of 75 would often be off by 10 points or more.
+
+:::
+
+### What happens when you change every value?
+
+Sometimes we add the same number to every observation, or multiply every observation by the same number. We don't have to start over.
+
+**Adding a constant** moves everything over without changing the distances between the values. The mean and the median go up by that constant. The range, IQR, and standard deviation stay the same.
+
+**Multiplying by a constant** stretches the number line. The mean and the median, as well as the range, IQR, and standard deviation, are all multiplied by the constant. (If the constant is negative, the measures of spread are multiplied by its absolute value, since they can't be negative.) The variance is multiplied by the constant *squared*.
+
+::: {.example title="Example 4.18: Curving a test and changing units"}
+
+A teacher adds 5 points to everyone's score on a test with a mean of 68 and a standard deviation of 12. The new mean is 73. The standard deviation is still 12, because everyone moved up together.
+
+The daily high temperatures in a city have a mean of 20 °C and a standard deviation of 5 °C. To convert to Fahrenheit, multiply by 1.8 and add 32. The mean is $1.8(20) + 32 = 68$ °F. The standard deviation is $1.8(5) = 9$ °F. The 32 has no effect on it.
+
+:::
+
+### Comparing spread in different units
+
+Is a standard deviation of 5 large? It depends. It would be a lot for the ages of kindergartners and very little for the weights of trucks. When two variables have different units or very different means, comparing their standard deviations directly isn't helpful.
+
+The **coefficient of variation** (CV) is the standard deviation as a percentage of the mean:
+
+$$
+\text{CV} = \frac{s}{\bar x} \times 100\%
+$$
+
+::: {.example title="Example 4.19: Babies and elephants"}
+
+Suppose newborn babies in a hospital have a mean weight of 7.5 pounds with a standard deviation of 1.1 pounds, and the elephants in a park have a mean weight of 8,000 pounds with a standard deviation of 800 pounds. The elephants have a standard deviation that is more than 700 times as large. But compared to their size,
+
+$$
+\text{CV}_{\text{babies}} = \frac{1.1}{7.5} \approx 14.7\% \qquad \text{CV}_{\text{elephants}} = \frac{800}{8000} = 10\%
+$$
+
+In relative terms, the babies vary more.
+
+:::
+
+The CV only makes sense when the values are positive and zero means "none," as with weight, time, or money. It doesn't work for temperatures in Celsius or Fahrenheit. A mean of 0 °C would make the CV undefined, and converting to Fahrenheit would change the answer.
+
+### Which measure should you use?
+
+* With the mean, use the **standard deviation**. Both work best when the distribution is roughly symmetric with no outliers.
+* With the median, use the **IQR**. Both are resistant, so they work well for skewed data.
+* The **range** is fine as extra information, especially when it is given as the minimum and maximum.
+* The **variance** is mostly used inside other formulas. When you describe data, report the standard deviation.
+
+### Things to watch out for
+
+#### The same standard deviation doesn't mean the same shape
+
+A standard deviation is a single number, and very different distributions can share it. Always look at a graph too.
+
+#### Forgetting the square root
+
+If the standard deviation for a set of exam scores is reported as 144, someone probably gave the variance. The standard deviation would be 12.
+
+A quick check is that the standard deviation can't be much more than half of the range. (It gets that large only when half of the values are at each end.) For large data sets with one mound, it is usually somewhere between one-sixth and one-fourth of the range.
+
+#### Averaging standard deviations
+
+You can't find the standard deviation of a combined group by averaging the standard deviations of its parts. Suppose one class has scores of 50, 50, 50, and 50, and another has 90, 90, 90, and 90. Each has a standard deviation of 0. The combined class certainly doesn't.
+
+#### More variability isn't always bad
+
+Low variability is good for bolts, medicine doses, and airline schedules. In other cases variability is what you want. A test on which everyone gets between 88 and 91 doesn't tell the teacher much about who understands the material.
+
+#### A low spread around the wrong value
+
+A scale that always reads 5 pounds too heavy will give very consistent results. Its measurements have low variability, and they are all wrong. Being consistent is not the same as being right. This is a kind of bias, like the ones in @sec-02_04, and measuring more things on the same scale will not fix it.
+
+#### Rounding too early
+
+Keep several decimal places in your work and round at the end. Rounding the mean before finding the deviations can change the standard deviation by a surprising amount.
+
 ### Working in JMP
 
-To examine variability in JMP:
+* **Analyze → Distribution** shows the standard deviation in the *Summary Statistics* table (labeled *Std Dev*) and the quartiles, minimum, and maximum in the *Quantiles* table.
 
-- **Range and IQR.** In the **Distribution** platform, click the red triangle ▶ next to the variable name and select **Save Quantiles** or **Quantiles** to see $Q_1$, $Q_2$, $Q_3$ and compute the IQR ($Q_3 - Q_1$).  The range is visible from the minimum and maximum shown in the summary.
-- **Variance and standard deviation.** These appear automatically in the “Summary Statistics” section of the Distribution report.  Standard deviation is labeled “Std Dev,” and variance is its square.
-- **Multiple groups.** To compare groups, use **Analyze→Fit Y by X** with a continuous response and a categorical factor.  The side‑by‑side boxplots display medians, quartiles, and potential outliers, and the “Means and Std Dev” table summarizes each group’s mean and standard deviation.
+* To add the variance, range, interquartile range, or coefficient of variation (*CV*), click the red triangle ► next to *Summary Statistics* and choose **Customize Summary Statistics**.
+
+* To compare groups, choose **Analyze → Fit Y by X** with the quantitative variable in **Y, Response** and the grouping variable in **X, Factor**. Then click the red triangle ► and choose **Quantiles** for the quartiles of each group or **Means and Std Dev** for the means and standard deviations.
 
 ### Recap
 
-| **Keyword**                   | **Definition**                                                                                                                       |
-|-------------------------------|---------------------------------------------------------------------------------------------------------------------------------------|
-| **Range**                     | The difference between the maximum and minimum values in a dataset; very sensitive to outliers.                                       |
-| **Quartile**                  | A value that divides ordered data into four equal parts; $Q_1$ is the first quartile (25% mark) and $Q_3$ is the third quartile (75% mark). |
-| **Interquartile range (IQR)** | The difference $Q_3 - Q_1$; measures the spread of the middle half of the data; resistant to outliers.                           |
-| **Variance**                  | The average squared deviation from the mean; units are squared.                      |
-| **Standard deviation**        | The square root of variance; a typical distance from the mean; sensitive to outliers but commonly used in many statistical formulas.  |
-
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Variability (spread)** | How much the values differ from each other. |
+| **Range** | The maximum minus the minimum; very sensitive to outliers. |
+| **Quartiles** | The values that divide the ordered data into four parts of about equal size: $Q_1$ (25%), $Q_2$ (the median), and $Q_3$ (75%). |
+| **Interquartile range (IQR)** | $Q_3 - Q_1$; the width of the middle half of the data; resistant to outliers. |
+| **Deviation** | A value minus the mean, $x - \bar x$; the deviations always add up to 0. |
+| **Variance** ($s^2$ or $\sigma^2$) | The sum of the squared deviations divided by $n-1$; its units are squared. |
+| **Standard deviation** ($s$ or $\sigma$) | The square root of the variance; a typical distance from the mean; sensitive to outliers. |
+| **Coefficient of variation (CV)** | The standard deviation as a percentage of the mean. |
 
 ### Check your understanding
 
 ::: {.callout-note collapse="false" title="Problems"}
 
-1. For the exam score data above (Group A and Group B), interpret the differences in standard deviation.  Which group has more variability and why?
+1. Interpret the standard deviations for Group A (2.65) and Group B (10.80) in the exam score example. Which group has more variability, and how do you know?
 
-2. A dataset of weekly hours spent exercising (in hours) for eight people is 2, 3, 3, 4, 4, 4, 5, 15.
+2. The weekly hours spent exercising for eight people are 2, 3, 3, 4, 4, 4, 5, and 15.
 
-    a) Compute the range, IQR, and standard deviation.
+    a) Find the range, IQR, and standard deviation.
+    b) How does the 15 affect each one?
+    c) To describe the spread for most of the people in this group, which measure would you report?
 
-    b) How does the outlier of 15 hours affect each measure of variability?
+3. Explain in your own words why we square the deviations when computing the variance. What would go wrong if we didn't?
 
-    c) If you wanted to describe the spread for most people in this group, which measure would you report?  Explain.
+4. Two companies both have an average delivery time of 3 days. Company A has a standard deviation of 0.5 days, and Company B has a standard deviation of 2 days. What does this tell you about what customers experience with each one?
 
-3. Explain in your own words why we square deviations when computing variance.  What would go wrong if we didn’t square them?
+5. Without calculating, put these data sets in order from the smallest standard deviation to the largest.
 
-4. Two companies have average delivery times of 3 days.  Company A has a standard deviation of 0.5 days, while Company B has a standard deviation of 2 days.  Describe what this tells you about customer experiences with each company.
+    a) 1, 1, 1, 9, 9, 9
+    b) 5, 5, 5, 5, 5, 5
+    c) 1, 4, 5, 5, 6, 9
+
+6. The salaries at a company have a mean of \$60,000, a median of \$52,000, a standard deviation of \$18,000, and an IQR of \$15,000. Find the new value of each one if
+
+    a) everyone gets a \$2,000 raise.
+    b) everyone gets a 5% raise.
+
+7. A student finds that a data set has a standard deviation of $-4.2$. Another finds that the values 10, 12, 15, and 18 have a standard deviation of 25. How do you know that both are wrong?
+
+8. Find the standard deviation of 3, 7, 7, 8, 10 by hand.
+
+9. A 4 is added to the data set 2, 4, 4, 5, 10. Would you expect the standard deviation to go up or down? What if a 20 were added instead?
 
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
 
-1. GroupB has a standard deviation of about 10.808 points, whereas GroupA’s standard deviation is about 2.65 points (as computed in the example).  The larger standard deviation means GroupB’s scores are more spread out around the mean -students in GroupB vary widely in performance compared to the tight clustering of GroupA.
+1. Scores in Group A are typically about 2.65 points from the mean of 74. Scores in Group B are typically about 10.8 points from the mean of 75. Group B has more variability, since its standard deviation is about four times as large.
 
-2. a)The ordered data are 2,3,3,4,4,4,5,15.  The range is 15−2=13.  $Q_1$ is halfway between the 2nd and 3rd observations (3 and 3), so $Q_1 = 3$; $Q_3$ is halfway between the 6th and 7th observations (4 and 5), so $Q_3 = 4.5$.  The IQR is 4.5−3=1.5 hours.  The mean is $(2+3+3+4+4+4+5+15)/8 = 40/8 = 5$ hours.  The standard deviation (using $n-1=7$ in the denominator) is about 4.14 hours. b) The outlier of 15 hours has a huge impact on the range (it becomes 13) and the standard deviation (4.14), both of which rise substantially.  The IQR remains 1.5 because quartiles ignore the extreme values -so the IQR is more robust. c) To describe the spread for most people, the **IQR** is most appropriate because it captures the middle 50% of values and is not distorted by the one extreme exerciser.
+2. (a) The range is $15 - 2 = 13$. The position of $Q_1$ is $9 \times 0.25 = 2.25$, and the 2nd and 3rd values are both 3, so $Q_1 = 3$. The position of $Q_3$ is $9 \times 0.75 = 6.75$, so $Q_3 = 4 + 0.75(5 - 4) = 4.75$. The IQR is $4.75 - 3 = 1.75$. (The shortcut gives $Q_3 = 4.5$ and an IQR of 1.5.) The mean is $40/8 = 5$ and the squared deviations add up to 120, so $s = \sqrt{120/7} \approx 4.14$. (b) It makes the range and the standard deviation much larger. Without it, the range would be 3 and the standard deviation would be about 0.98. The IQR is hardly affected. (c) The IQR.
 
-3. If we summed deviations from the mean without squaring them, positive and negative deviations would cancel out, giving zero.  Squaring each deviation ensures that all contributions to variability are positive and that larger deviations are weighted more heavily, which reflects their greater contribution to the overall spread.
+3. The deviations always add up to 0, so their average would be 0 for every data set. Squaring makes them all positive (or zero), so they can't cancel.
 
-4. Although the average delivery time is the same for both companies, Company A’s small standard deviation means most deliveries take close to 3 days -customers can expect consistent service.  Company B’s larger standard deviation indicates delivery times vary widely; some packages may arrive much sooner or much later than 3 days.  Customers may perceive Company A as more reliable.
+4. Most of Company A's deliveries arrive in about 3 days, so customers know what to expect. Company B's deliveries often come much earlier or much later than 3 days. If you need something by a certain day, Company A is the better choice.
 
-:::
+5. The order is b, c, a. All of the values in (b) are the same, so its standard deviation is 0. In (c), most of the values are close to the mean of 5. In (a), every value is 4 units away from the mean of 5.
 
+6. (a) The mean is \$62,000 and the median is \$54,000. The standard deviation and IQR don't change. (b) Everything is multiplied by 1.05: the mean is \$63,000, the median is \$54,600, the standard deviation is \$18,900, and the IQR is \$15,750.
 
+7. A standard deviation can't be negative. For the second data set, the range is only 8, so no value can be more than 8 away from the mean, and a typical distance of 25 is impossible. (The student may have made an arithmetic mistake. The variance is 12.25 and the standard deviation is 3.5.)
 
+8. The mean is $35/5 = 7$. The deviations are $-4, 0, 0, 1, 3$, and the squares are 16, 0, 0, 1, 9, which add up to 26. So $s = \sqrt{26/4} = \sqrt{6.5} \approx 2.55$.
 
-## Identifying Outliers
-
-> “Would I rather be feared or loved? Easy, both. I want people to be afraid of how much they love me.” – Michael Scott
-
-In any real dataset, not all observations behave nicely. Some values sit far away from the bulk of the data-much larger or much smaller than what we would consider typical. These observations are called **outliers**. Identifying outliers is a crucial step in data analysis because they can strongly influence summaries, visualizations, and statistical conclusions.
-
-Outliers arise for many reasons. Some are the result of *errors*, such as data entry mistakes (an extra zero added to a value) or instrument malfunctions. Others reflect *rare but legitimate variation*, such as unusually long hospital stays or extremely high incomes. In some cases, outliers are the most *interesting* observations in the dataset, pointing to unusual events, special populations, or meaningful departures from expected behavior.
-
-For these reasons, outliers should never be ignored automatically or removed without justification. Instead, they deserve careful attention. The goal is not simply to label points as “bad,” but to *detect them systematically*, investigate their source, and decide-based on context-how they should be handled in the analysis.
-
-
-### What counts as an outlier?
-
-There is no single, absolute definition of an outlier. What counts as “far away” depends on the scale, shape, and purpose of the data. As a result, statisticians rely on **rules of thumb** that flag *potential* outliers -values that merit closer examination rather than automatic exclusion.
-
-Two of the most commonly used approaches are:
-
-* The **interquartile range (IQR) rule**, which identifies outliers based on their distance from the middle 50% of the data and is resistant to skewness and extreme values.
-* The **z-score rule**, which measures how many standard deviations an observation lies from the mean and is most appropriate for roughly symmetric distributions.
-
-Both methods provide objective criteria for highlighting unusual observations, but neither replaces judgment. In the sections that follow, we will explore how each rule works, when it is appropriate to use, and how to interpret flagged values responsibly.
-
-Ultimately, identifying outliers is as much about *understanding the data-generating process* as it is about applying formulas.
-
-
-#### The IQR rule
-
-One of the most widely used methods for identifying potential outliers is the **interquartile range (IQR) rule**. This approach is based on the idea that the *middle 50%* of the data provides a stable reference for what is typical, even when extreme values are present.
-
-Recall that the **interquartile range** is defined as
-$$
-\text{IQR} = Q_3 - Q_1,
-$$
-where $Q_1$ is the first quartile and $Q_3$ is the third quartile. The IQR measures the spread of the central half of the data and intentionally ignores the tails of the distribution.
-
-The IQR rule defines two cutoff values, often called **fences**, that mark unusually low or unusually high observations:
-
-* The **lower fence**: $Q_1 - 1.5 \times \text{IQR}$,
-* The **upper fence**: $Q_3 + 1.5 \times \text{IQR}$.
-
-Any observation that falls *below the lower fence* or *above the upper fence* is flagged as a **potential outlier**. The factor of 1.5 is a convention rather than a strict law; it represents a balance between being too sensitive (flagging many ordinary values) and too conservative (missing truly unusual observations).
-
-A key advantage of the IQR rule is its resistance. Because $Q_1$ and $Q_3$ are determined by the ranks of the data rather than their magnitudes, extreme values have little influence on the fences themselves. This makes the IQR rule especially effective for **skewed distributions** or datasets with heavy tails, where methods based on the mean and standard deviation can be distorted.
-
-It is important to emphasize that observations identified by the IQR rule are **not automatically errors**. They are simply values that merit closer inspection. In some contexts, these points may reflect data entry mistakes or measurement problems; in others, they may represent rare but meaningful cases that are central to the story the data are telling.
-
-For this reason, the IQR rule is best viewed as a **diagnostic tool**-a systematic way to highlight unusual observations-rather than as a mechanical rule for deleting data.
-
-
-:::{.example title="Example 4.12: Identifying outliers in fuel efficiency"}
-
-Recall in Example 4.9 that we found $Q_1=15.275$, $Q_3=22.8$, and $IQR=7.525$ for the fuel efficiency data. We will use the IQR rule to check whether any cars have unusually low or high fuel efficiency compared to the rest.
-
-We calculate the lower and upper fences as
-$$
-\text{Lower fence} = 15.275 - 1.5 \times 7.525=3.9875, \quad
-\text{Upper fence} = 22.8 + 1.5 \times 7.525=26.5625
-$$
-
-Recall the data in ascending order shown in Example 4.9
-```{r}
-#| echo: false
-data(mtcars)
-mpg_vals <- mtcars$mpg
-cat(sort(mpg_vals), sep = ", ")
-
-```
-
-
-We see there are no vehicles below the lower fence but there are five vehicles above the upper fence. If we were to examine these potential outliers, we would see tht these five vehicles are very light, fuel-efficient cars. These observations are *not errors*-they reflect genuine differences in vehicle design-but they are unusual relative to the bulk of the cars in the dataset.
+9. The mean is 5 and the standard deviation is 3. A 4 is only 1 unit from the mean, much closer than is typical, so the standard deviation goes down (to about 2.71). A 20 is far away, so it goes up (to about 6.69).
 
 :::
 
-
-#### The z‑score rule
-
-We can place individual observations on a *common, unit-free scale* by **standardizing** them. Standardization uses the sample mean $\bar{x}$ and sample standard deviation $s$ to convert each observation $x_i$ into a **z-score**:
-$$
-z = \frac{x_i - \bar{x}}{s}
-$$
-
-A z-score tells us *how far an observation is from the mean*, measured in units of *standard deviations* rather than in the original units of the data. This makes z-scores especially useful for comparing values that come from different scales or contexts.
-
-
-#### Interpreting z-scores
-
-* A **positive** z-score means the observation is **above the mean**.
-* A **negative** z-score means the observation is **below the mean**.
-* A z-score of **0** corresponds exactly to the mean.
-* The **magnitude** of the z-score indicates how unusual the observation is:
-
-  * $z = 1$ means one standard deviation above the mean,
-  * $z = -2$ means two standard deviations below the mean, and so on.
-
-Because standard deviation reflects typical variability in the data, z-scores provide a natural way to judge whether a value is close to typical or unusually far from the center.
-
-
-#### Why standardization is useful
-
-Standardization removes the original units of measurement and rescales the data so that the mean becomes 0 and the standard deviation becomes 1. This has several advantages:
-
-* It allows *fair comparisons* across variables measured on different scales (for example, test scores vs. reaction times).
-* It helps identify *potential outliers*, since values with large absolute z-scores lie far from the mean relative to the overall spread.
-* It forms the basis for many methods in *inferential statistics*, including confidence intervals, hypothesis tests, and normal probability calculations.
-
-
-#### Caution
-
-Z-scores rely on the *mean and standard deviation*, which are sensitive to outliers. As a result, standardization works best for *roughly symmetric distributions* without extreme values. In highly skewed datasets, z-scores may give a misleading impression of how unusual an observation truly is. In those cases, resistant measures such as the median and IQR may be more appropriate for assessing extremeness.
-
-#### The Empirical Rule
-
-For distributions that area approximately bell-shaped,
-
-- about 68% of the observations fall within 1 standard deviation of the mean, that is, between $\bar x -s$ and $\bar x +s$ (denoted $\bar x \pm s$)
-
-- about 95% of the observations fall within 2 standard deviations of the mean $(\bar x \pm 2s)$
-
-- All or nearly all (about 99.7%) observations fall within 3 standard deviations of the mean $(\bar x \pm 3s)$
-
-These results are known as the *Empirical Rule*.
-
-
-
-:::{.example title="Example 4.13: Female heights"}
-
-Many human physical characteristics have bell-shaped distributions. Let's explore height. The file *heights.jmp* contains heights of of 261 female students at the University of Georgia. Below is a histogram and summary statistics for these heights. Note that a height of 92 inches was not included below.
-
-![](images/02_04_histogram_heights.png){}![](images/02_04_summary_heights.png){}
-
-The histogram has approximately a bell shape. From the summary statistics, the mean and median are close, about 65 inches, which reflects an approximately symmetric distribution. The empirical rule is applicable.
-- About 68% of the observations fall between
-$$
-\begin{align*}
-\bar x \pm s &= 65.3 \pm 3.0\\
-& = {(62.3, 68.3)}
-\end{align*}
-$$
-
-- About 95% of the observations fall between
-$$
-\begin{align*}
-\bar x \pm 2s &= 65.3 \pm 2(3.0)\\
-& = {(59.3, 71.3)}
-\end{align*}
-$$
-
-- About 99.7% of the observations fall between
-$$
-\begin{align*}
-\bar x \pm 3s &= 65.3 \pm 3(3.0)\\
-& = {(56.3, 74.3)}
-\end{align*}
-$$
-
-
-
-We can examine the dataset and count how many observations fall in these intervals:
-
-- 187 observations, *72%*, fall within (62.3, 68.3).
-- 248 observations, *95%*, fall within (59.3, 71.3).
-- 258 observations, *99%*, fall within (56.3, 74.3).
-
-In summary, the percentages predicted by the empirical rule are near the actual ones.
-
-:::
-
-
-#### Using the Empirical Rule to find outliers
-
-Based on the Empirical Rule, an observation with $|z| > 3$ might be considered an outlier.  However, this method is *not resistant*-outliers inflate $s$, which can mask their own detection -and it should be used only when the distribution is close to bell-shaped.
-
-### What to do with outliers
-
-Identifying an outlier is not the same as discarding it.  Consider these steps:
-
-1. **Investigate.** Check the raw data entry, measurement units, and collection context.  Could the value be a typo or a mis-recorded unit?  Is there an instrument calibration issue?
-2. **Understand context.** Sometimes extreme values are genuine and carry important information (e.g., rare species sightings, extreme weather events).  Domain knowledge helps decide whether to keep them.
-3. **Report and compare.** It’s often useful to perform analyses both with and without the outlier to see how much it influences results.  If conclusions change dramatically, acknowledge this in reporting.
-4. **Use robust methods.** When outliers are present and valid, robust statistics like the median, IQR, trimmed mean, or non‑parametric tests help mitigate their influence.
-
-
-<!-- :::{.example title="Example 4.14: Illustration: detecting outliers with both rules"} -->
-
-<!-- Consider a small dataset of reaction times (in milliseconds): 240, 250, 255, 260, 265, 270, 275, 280, 450.  One value appears much larger than the others.  We’ll compute the IQR fences, z‑scores, and use a boxplot to visualize. -->
-
-<!-- ```{r} -->
-<!-- #| echo: false -->
-<!-- #| message: false -->
-<!-- #| warning: false -->
-<!-- rt <- c(240, 250, 255, 260, 265, 270, 275, 280, 450) -->
-
-<!-- # Compute quartiles and IQR -->
-<!-- q1 <- quantile(rt, 0.25) -->
-<!-- q3 <- quantile(rt, 0.75) -->
-<!-- iqr <- IQR(rt) -->
-<!-- lower_fence <- q1 - 1.5 * iqr -->
-<!-- upper_fence <- q3 + 1.5 * iqr -->
-
-<!-- # Compute z-scores -->
-<!-- z_scores <- (rt - mean(rt)) / sd(rt) -->
-
-<!-- # Create a table summarizing results -->
-<!-- outlier_table <- data.frame( -->
-<!--   Value = rt, -->
-<!--   z_score = round(z_scores, 2), -->
-<!--   Outlier_IQR = rt < lower_fence | rt > upper_fence, -->
-<!--   Outlier_z_score = abs(z_scores) > 3 -->
-<!-- ) -->
-
-<!-- knitr::kable(outlier_table, caption = "Outlier detection using IQR fences and z-scores") -->
-
-<!-- # # Plot boxplot -->
-<!-- # op <- par(mfrow = c(1, 1), mar = c(4, 4, 2, 1)) -->
-<!-- # boxplot(rt, main = "Boxplot of reaction times", ylab = "Milliseconds") -->
-<!-- # par(op) -->
-<!-- ``` -->
-
-
-
-### Working in JMP
-
-- **Boxplots and outliers.** Use **Graph→GraphBuilder** to create a boxplot.  JMP plots points beyond 1.5×IQR as small circles by default.  Hover over a point to see its value; right‑click to exclude or include it.
-- **Distribution platform.** In **Analyze→Distribution**, the boxplot includes the fences and outlier points.  You can click the red triangle ▶ and choose **Nonparametric→Outlier Box Plot** for additional options.
-- **Exploring z‑scores.** To compute z‑scores in JMP, create a new column and use **Formula→Standardize**.  Then filter rows with |z|>3 to flag potential outliers.
-
-### Recap
-
-| **Keyword**              | **Definition**                                                                                                                        |
-|--------------------------|----------------------------------------------------------------------------------------------------------------------------------------|
-| **IQR rule**             | Points more than 1.5×IQR below $Q_1$ or above $Q_3$ are flagged as potential outliers       |
-| **Lower/Upper fence**    | Thresholds used in the IQR rule: $Q_1 - 1.5 \times \text{IQR}$                                      |
-| **z‑score**              | Standardized value $z = (x - \bar{x})/s$; indicates how many standard deviations a point is from the mean.                            |
-| **Empirical Rule**       | In a normal distribution, about 68% of values lie within 1 standard deviation of the mean, 95% within 2 standard deviations, and 99.7% within 3 standard deviations.                 |
-
-### Check your understanding
-
-::: {.callout-note collapse="false" title="Problems"}
-
-1. For the dataset $3, 4, 5, 6, 7, 8, 9, 100$:
-
-    a) Compute the quartiles, IQR, and the 1.5×IQR fences.
-
-    b) Identify any outliers using the IQR rule.
-
-    c) Compute z‑scores for each observation.  Which values, if any, have |z|>3?
-
-2. Using GroupB’s exam scores from earlier (60, 65, 70, 75, 80, 85, 90), apply the IQR rule to determine whether any scores are outliers.  Explain why or why not.
-
-3. Suppose heights of adult men follow a normal distribution with mean 70 inches and standard deviation 3 inches. Using z‑scores, what heights would be considered extreme outliers (|z|>3)?
-
-4. Describe two different actions you might take after flagging an outlier in a dataset.  When would each be appropriate?
-
-5. Explain why the z‑score rule may fail to detect outliers in skewed distributions.
-
-:::
-
-::: {.callout-tip collapse="true" title="Solutions"}
-
-1. a)Ordering the data gives 3, 4, 5, 6, 7, 8, 9, 100.  There are 8 values, so the median is the average of the 4th and 5th values: $(6 + 7)/2 = 6.5$.  The lower half (3,4,5,6) has median $(4 + 5)/2 = 4.5$, so $Q_1 = 4.5$.  The upper half (7,8,9,100) has median $(8 + 9)/2 = 8.5$, so $Q_3 = 8.5$.  The IQR is 8.5−4.5=4.  The fences are $Q_1 - 1.5\times\text{IQR} = 4.5 - 6 = -1.5$ and $Q_3 + 1.5\times\text{IQR} = 8.5 + 6 = 14.5$. b) Values below −1.5 or above 14.5 would be considered outliers.  In this dataset, 100 > 14.5, so 100 is an outlier.  No value is below −1.5, so there are no lower outliers. c) The mean is $(3+4+5+6+7+8+9+100)/8 = 142/8 = 17.75$ and the standard deviation is about 31.63.  The z‑score for 100 is $(100 - 17.75)/31.63 \approx 2.59$.  Because |2.59| is less than 3, the z‑score rule does not flag 100 as an outlier.  This illustrates how outliers inflate the standard deviation and hide themselves.
-
-2. GroupB’s scores (60, 65, 70, 75, 80, 85, 90) have $Q_1 = 67.5$ and $Q_3 = 82.5$ (see the previous section’s example).  The IQR is 15.  The fences are 67.5−22.5=45 and 82.5+22.5=105.  All scores lie between 45 and 105, so there are *no outliers* under the IQR rule.
-
-3. Heights more than 3 standard deviations from the mean are below 70−9=61inches or above 70+9=79inches.  Thus, heights less than 61inches or greater than 79inches would be considered extreme outliers by the z‑score rule.
-
-4. Possible actions include: (1) **Correcting or removing the outlier** if it is due to a data entry or measurement error.  This is appropriate when you have verified the value is incorrect.  (2) **Reporting results with and without the outlier** and using robust methods.  This is appropriate when the outlier is genuine but influential; you can present both analyses or use methods less sensitive to extreme values.
-
-5. In skewed distributions, the standard deviation can be inflated by the skew, so the threshold of 3 standard deviations may be too high.  Outliers can inflate $s$ and thus produce smaller z‑scores than expected.  The z‑score rule also assumes symmetry; in a skewed distribution the tail on one side is longer, so using a symmetric cutoff like |z| > 3 may miss unusual observations in the longer tail.
-        
-:::
-        
-        
-  
-  
-  
-## The Five‑Number Summary and Boxplots
+## The Five-Number Summary and Boxplots {#sec-04_03}
 
 > "If it’s green or wriggles, it’s biology. If it stinks, it’s chemistry. If it doesn’t work, it’s physics or engineering. If it’s green and wiggles and stinks and still doesn’t work, it’s psychology. If it’s incomprehensible, it’s mathematics. If it puts you to sleep, it’s statistics."  - Anonymous (in Journal of the South African Institute of Mining and Metallurgy (1978))
 
-The **five-number summary** provides a compact yet informative description of a numerical dataset by reducing it to five key values:
+One number can describe the center and another can describe the spread. With five numbers, we can say a surprising amount about an entire distribution, and we can turn those five numbers into a graph.
 
-* the **minimum**,
-* the **first quartile** ($Q_1$),
-* the **median** ($Q_2$),
-* the **third quartile** ($Q_3$), and
-* the **maximum**.
+### Percentiles
 
-Together, these values describe the dataset’s *location*, *spread*, and *extremes*. The minimum and maximum indicate the overall range of the data, while $Q_1$, the median, and $Q_3$ describe how the data are distributed through the middle. In particular, the distance between $Q_1$ and $Q_3$ (the interquartile range) captures the spread of the central 50% of the observations and is resistant to outliers.
+A **percentile** tells us what percentage of the data are below a value. If a baby's weight is at the 80th percentile, then about 80% of babies of the same age weigh less, and about 20% weigh more.
 
-The five-number summary is especially useful because it does not rely on assumptions about the shape of the distribution. It works well for symmetric data, skewed data, and data containing outliers, making it a robust descriptive tool.
+The quartiles are percentiles: $Q_1$ is the 25th, the median is the 50th, and $Q_3$ is the 75th. We saw in @sec-03_03 how to read percentiles from an ogive.
 
+A percentile is a *rank* and not a score. A student at the 90th percentile on an exam did better than about 90% of the people who took it. That student may have answered 60% of the questions correctly, if the exam was hard.
 
-### The Boxplot: A Visual Summary
+Percentiles are also not evenly spaced. In a distribution with one mound, the values are packed together in the middle and spread out at the ends. Going from the 50th to the 60th percentile in height might take less than an inch. Going from the 89th to the 99th takes about three inches.
 
-A **boxplot**, also called a **box-and-whisker plot**, provides a compact graphical summary of a numerical dataset based on the **five-number summary**. Rather than displaying every data point, a boxplot highlights key features of the distribution—center, spread, skewness, and potential outliers—in a clean and interpretable way.
+### The five-number summary
 
-At the heart of the boxplot is the **box**, which spans from the first quartile $Q_1$ to the third quartile $Q_3$. The length of this box is the **interquartile range (IQR)**, representing the spread of the middle 50% of the data. A line drawn inside the box marks the **median**, providing a clear indicator of the dataset’s center.
+The **five-number summary** of a data set consists of
 
-Extending outward from the box are the **whiskers**, which summarize the range of typical values. Under a common and widely used convention, the whiskers extend to the smallest and largest observations that are within $1.5 \times \text{IQR}$ of the quartiles. Observations that fall beyond these limits are not included in the whiskers; instead, they are plotted individually, often as dots or small symbols, and labeled as **potential outliers**. This approach keeps extreme values from distorting the visual scale while still drawing attention to them.
+1. the minimum,
+2. the first quartile, $Q_1$,
+3. the median,
+4. the third quartile, $Q_3$, and
+5. the maximum.
 
-Because a boxplot is built from *quartiles*, it is a *resistant* summary. The positions of the box and the median are largely unaffected by a small number of extreme observations, making boxplots especially useful for skewed distributions or data sets with outliers.
+About one-fourth of the observations fall between each number and the next.
 
-A boxplot also conveys information about the *shape* of the distribution. If the median lies near the center of the box and the whiskers are of similar length, the distribution is roughly symmetric. If the median is closer to one end of the box or if one whisker is noticeably longer than the other, this suggests skewness. While boxplots do not show fine detail, they provide a quick diagnostic view of distributional features.
+::: {.example title="Example 4.20: Five-number summary for the fuel efficiency data"}
 
-One of the greatest strengths of boxplots is their ability to facilitate *comparisons across groups*. By placing multiple boxplots side by side on a common scale, you can quickly compare centers, variability, skewness, and the presence of outliers across different populations or experimental conditions. For this reason, boxplots are a staple of exploratory data analysis and an essential tool for comparing numerical data across categories.
+From the JMP output for the 32 cars, the five-number summary is
 
+$$
+10.4, \quad 15.275, \quad 19.2, \quad 22.8, \quad 33.9
+$$
 
-:::{.example title="Example 4.14: Illustration: boxplots for two groups"}
-
-Let’s revisit the exam score groups from the previous section.  We’ll compute their five‑number summaries and draw side‑by‑side boxplots.
-
-```{r}
-#| echo: false
-#| message: false
-#| warning: false
-group_a <- c(70, 72, 73, 74, 75, 76, 78)
-group_b <- c(60, 65, 70, 75, 80, 85, 90)
-
-# Compute five-number summaries using fivenum
-fn_a <- fivenum(group_a)
-fn_b <- fivenum(group_b)
-
-# Create a data frame for display
-five_num <- data.frame(
-Statistic = c("Min", "Q1", "Median", "Q3", "Max"),
-Group_A = fn_a,
-Group_B = fn_b
-)
-
-knitr::kable(five_num, digits = 1, caption = "Five-number summaries for Groups A and B")
-
-# Draw boxplots
-op <- par(mfrow = c(1, 1), mar = c(4, 4, 2, 1))
-boxplot(group_a, group_b, names = c("Group A", "Group B"),
-      main = "Side-by-side boxplots of exam scores", ylab = "Score")
-par(op)
-```
-
-From the table you can see that Group A’s scores run from 70 to 78 with a median of 74, while Group B’s scores run from 60 to 90 with a median of 75.  The much longer whiskers and broader box of Group B reveal its greater variability.
+A lot can be read from these. The middle half of the cars get between about 15 and 23 miles per gallon. The top quarter of the cars are spread over 11 miles per gallon (from 22.8 to 33.9), while the bottom quarter are spread over only 5 (from 10.4 to 15.275). The long upper part suggests that the distribution is skewed to the right.
 
 :::
 
+### The 1.5 × IQR rule
+
+An outlier is a value far away from the rest of the data. How far is "far"? The most widely used rule compares the distance to the IQR. We calculate two **fences**:
+
+$$
+\text{lower fence} = Q_1 - 1.5 \times \text{IQR} \qquad\qquad \text{upper fence} = Q_3 + 1.5 \times \text{IQR}
+$$
+
+Any observation below the lower fence or above the upper fence is flagged as a **potential outlier**. This is called the **1.5 × IQR rule**.
+
+The quartiles are resistant, so an extreme value can't move the fences very much. That makes this a good rule even when the data have outliers in them already.
+
+There is nothing magic about 1.5. It is a convention that works well in practice. A smaller number would flag too many ordinary values, and a larger one would miss some unusual ones.
+
+::: {.example title="Example 4.21: Outliers in the income data"}
+
+For the ten household incomes, we found $Q_1 = 49.5$, $Q_3 = 62.75$, and an IQR of 13.25. The fences are
+
+$$
+\begin{align*}
+\text{lower fence} &= 49.5 - 1.5(13.25) = 29.625\\
+\text{upper fence} &= 62.75 + 1.5(13.25) = 82.625
+\end{align*}
+$$
+
+No income is below 29.625. The income of 420 is far above 82.625, so it is flagged. The other nine are all inside the fences.
+
+:::
+
+::: {.example title="Example 4.22: Outliers in the fuel efficiency data"}
+
+For the 32 cars, $Q_1=15.275$, $Q_3=22.8$, and the IQR is 7.525. The fences are
+
+$$
+\begin{align*}
+\text{lower fence} &= 15.275 - 1.5(7.525) = 3.9875\\
+\text{upper fence} &= 22.8 + 1.5(7.525) = 34.0875
+\end{align*}
+$$
+
+The lowest value is 10.4 and the highest is 33.9. Both are inside the fences, so there are no potential outliers. The most efficient car just missed.
+
+Be careful to measure from the correct quartile. The upper fence starts from $Q_3$. If we had added $1.5 \times \text{IQR}$ to $Q_1$ by mistake, we would have gotten 26.56 and flagged five cars that aren't outliers.
+
+:::
+
+### Boxplots
+
+A **boxplot** (or *box-and-whisker plot*) is a graph of the five-number summary with the potential outliers marked. @fig-04_anatomy shows its parts.
+
+```{r}
+#| echo: false
+#| label: fig-04_anatomy
+#| fig-cap: The parts of a boxplot. The dashed lines show where the fences are. They are not drawn on an actual boxplot.
+#| fig-height: 3.4
+an <- tibble(g = "a", x = c(12, 20, 24, 27, 29, 30, 32, 34, 36, 38, 41, 44, 56, 74, 78))
+s <- box_stats(an)
+f <- c(s$q1 - 1.5 * (s$q3 - s$q1), s$q3 + 1.5 * (s$q3 - s$q1))
+lab <- tibble(x = c(s$lo, s$q1, s$med, s$q3, s$hi),
+              t = c("smallest value\ninside the fences", "Q1", "median", "Q3",
+                    "largest value\ninside the fences"))
+box_plot(an, NULL, width = 0.5) +
+  geom_vline(xintercept = f, linetype = "dashed", color = "gray50") +
+  annotate("text", x = f, y = 1.72, label = c("lower fence", "upper fence"), size = 3.3,
+           color = "gray35") +
+  geom_text(data = lab, aes(x, 0.52, label = t), size = 3.3, lineheight = 0.9, vjust = 1) +
+  annotate("text", x = 76, y = 0.72, label = "potential\noutliers", lineheight = 0.9, size = 3.3, color = orange) +
+  annotate("segment", x = s$q1, xend = s$q3, y = 1.4, yend = 1.4,
+           arrow = arrow(ends = "both", length = unit(0.07, "in"))) +
+  annotate("text", x = (s$q1 + s$q3) / 2, y = 1.52, label = "IQR", size = 3.3) +
+  scale_x_continuous(limits = c(-4, 82), breaks = seq(0, 80, 10)) +
+  coord_cartesian(ylim = c(0.2, 1.8)) +
+  theme(axis.text.y = element_blank(), panel.grid.major.y = element_blank())
+```
+
+#### Constructing a boxplot
+
+1. Find the five-number summary and the fences.
+
+2. Draw a number line, and draw a box from $Q_1$ to $Q_3$. Draw a line across the box at the median.
+
+3. Draw a line (a **whisker**) from the box down to the smallest observation that is *not* below the lower fence. Draw another one up to the largest observation that is *not* above the upper fence.
+
+4. Plot each potential outlier as its own point.
+
+The whiskers stop at actual observations. A very common mistake is to draw them all the way to the fences.
+
+::: {.example title="Example 4.23: Drawing a boxplot by hand"}
+
+The resting heart rates of nine athletes, in order, are
+
+$$
+40,\ 42,\ 44,\ 45,\ 48,\ 50,\ 51,\ 52,\ 90
+$$
+
+The median is the 5th value, 48. The position of $Q_1$ is $10 \times 0.25 = 2.5$, so $Q_1 = 43$. The position of $Q_3$ is $10 \times 0.75 = 7.5$, so $Q_3 = 51.5$. The five-number summary is 40, 43, 48, 51.5, 90.
+
+The IQR is 8.5, and $1.5 \times 8.5 = 12.75$. The fences are $43 - 12.75 = 30.25$ and $51.5 + 12.75 = 64.25$.
+
+The box goes from 43 to 51.5 with a line at 48. The lower whisker goes down to 40. The upper whisker goes up to 52, the largest value that isn't above 64.25. The 90 gets its own point.
+
+```{r}
+#| echo: false
+#| label: fig-04_byhand
+#| fig-cap: Resting heart rates of nine athletes.
+#| fig-height: 1.9
+box_plot(tibble(g = "a", x = c(40, 42, 44, 45, 48, 50, 51, 52, 90)),
+         "Resting heart rate (beats per minute)") +
+  scale_x_continuous(breaks = seq(40, 90, 10)) +
+  theme(axis.text.y = element_blank(), panel.grid.major.y = element_blank())
+```
+
+The upper whisker in @fig-04_byhand is very short, because 52 is only half a beat above $Q_3$. That looks odd, but it is correct.
+
+:::
+
+Boxplots can be drawn horizontally or vertically. Some simple versions run the whiskers all the way to the minimum and maximum and don't mark outliers. If you see a boxplot with no separate points, you may not be able to tell which kind it is.
+
+### Reading the shape from a boxplot
+
+@fig-04_histbox shows three histograms, each with its boxplot underneath.
+
+```{r}
+#| echo: false
+#| label: fig-04_histbox
+#| fig-cap: Histograms and boxplots of the same data for three shapes (300 simulated values each).
+#| fig-height: 3
+#| fig-width: 7.5
+hist_box <- function(d, binwidth, boundary = 0, drop = 0.16) {
+  counts <- d |>
+    count(panel, b = floor((x - boundary) / binwidth))
+  top <- max(counts$n)
+  s <- box_stats(mutate(d, g = panel)) |> rename(panel = g)
+  out <- d |>
+    left_join(s, by = "panel") |>
+    filter(x < lo | x > hi)
+  y0 <- -drop * top
+  h <- drop * top * 0.32
+  ggplot(d, aes(x)) +
+    geom_histogram(binwidth = binwidth, boundary = boundary, fill = "gray75", color = "white",
+                   linewidth = 0.2) +
+    geom_segment(data = s, aes(x = lo, xend = hi, y = y0, yend = y0)) +
+    geom_rect(data = s, aes(xmin = q1, xmax = q3, ymin = y0 - h, ymax = y0 + h),
+              inherit.aes = FALSE, fill = "#a6cde3", color = "black", linewidth = 0.4) +
+    geom_segment(data = s, aes(x = med, xend = med, y = y0 - h, yend = y0 + h), linewidth = 1) +
+    geom_point(data = out, aes(y = y0), color = orange, size = 1.1) +
+    scale_y_continuous(breaks = scales::breaks_extended(5, only.loose = FALSE)(c(0, top))) +
+    facet_wrap(~ panel)
+}
+set.seed(4303)
+bind_rows(
+  tibble(x = 10 - rgamma(300, shape = 2, rate = 0.9), panel = "Skewed to the left"),
+  tibble(x = rnorm(300, 5, 1.6), panel = "Symmetric"),
+  tibble(x = rgamma(300, shape = 2, rate = 0.9), panel = "Skewed to the right")) |>
+  mutate(panel = fct_inorder(panel)) |>
+  hist_box(binwidth = 0.5) +
+  scale_x_continuous(breaks = c(0, 5, 10)) +
+  labs(x = NULL, y = "Frequency")
+```
+
+* If the distribution is **symmetric**, the median is near the middle of the box, and the whiskers are about the same length.
+* If it is **skewed to the right**, the right whisker is longer, the right part of the box is usually wider, and the potential outliers tend to be on the right.
+* If it is **skewed to the left**, all of this is reversed.
+
+The parts of the box can fool you. *A longer part of a boxplot does not have more data in it.* Each part has about one-fourth of the observations. A long part means that those observations are more spread out.
+
+### Comparing groups
+
+Boxplots are at their best when there are several groups to compare. Several histograms take up a lot of room. Several boxplots fit easily on one graph.
+
+::: {.example title="Example 4.24: Boxplots for two groups of exam scores"}
+
+Here are the exam scores from @sec-04_02 again, with their five-number summaries.
+
+| | Minimum | $Q_1$ | Median | $Q_3$ | Maximum |
+| --- | :---: | :---: | :---: | :---: | :---: |
+| **Group A** | 70 | 72 | 74 | 76 | 78 |
+| **Group B** | 60 | 65 | 75 | 85 | 90 |
+
+```{r}
+#| echo: false
+#| label: fig-04_exam
+#| fig-cap: Exam scores for two groups.
+#| fig-height: 2.4
+bind_rows(tibble(g = "Group A", x = c(70, 72, 73, 74, 75, 76, 78)),
+          tibble(g = "Group B", x = c(60, 65, 70, 75, 80, 85, 90))) |>
+  mutate(g = fct_rev(g)) |>
+  box_plot("Exam score")
+```
+
+In @fig-04_exam, the medians are almost the same, but Group B is much more spread out. Even the highest score in Group A is lower than the third quartile of Group B.
+
+:::
+
+::: {.example title="Example 4.25: Fuel efficiency by type of vehicle"}
+
+@fig-04_class shows the highway fuel efficiency of the 234 models from @sec-measures_of_center, by type of vehicle.
+
+```{r}
+#| echo: false
+#| label: fig-04_class
+#| fig-cap: Highway fuel efficiency by type of vehicle.
+#| fig-height: 4
+ggplot2::mpg |>
+  transmute(g = fct_reorder(class, hwy, median), x = hwy) |>
+  box_plot("Highway miles per gallon")
+```
+
+A lot can be seen in one graph.
+
+* *Center:* Pickups and SUVs have the lowest medians, 17 and 17.5. Compact and midsize cars have the highest, 27.
+* *Spread:* Subcompacts vary the most. Some of them get only 20 miles per gallon, and others get more than 40. SUVs have a narrow box, but a long string of potential outliers.
+* *Overlap:* Three-fourths of the pickups get 18.5 or less. No compact car gets less than 23.
+* *Potential outliers:* One minivan gets only 17 miles per gallon, which is unusual for a minivan. It would be perfectly ordinary for a pickup. Whether a value is an outlier depends on the group it is compared with.
+
+What this graph doesn't show is how many vehicles are in each group. There are 62 SUVs and only 5 two-seaters. With 5 values, the five-number summary is just the data.
+
+:::
+
+When you compare boxplots, talk about both center and spread, and use the context. "SUVs typically get about 10 fewer miles per gallon than compact cars" is more useful than "the box is lower."
+
+### What boxplots hide
+
+A boxplot uses only a few numbers, so it has to leave something out. The most important thing it leaves out is the number of peaks.
+
+::: {.example title="Example 4.26: Waiting for Old Faithful"}
+
+We looked at how long the eruptions of Old Faithful last in @sec-03_4. The same data set has the time *between* eruptions, which is how long a visitor has to wait.
+
+```{r}
+#| echo: false
+#| label: fig-04_faithful
+#| fig-cap: Time between eruptions of Old Faithful, with 272 waiting times.
+#| fig-height: 3.8
+tibble(x = faithful$waiting, panel = "") |>
+  hist_box(binwidth = 5) +
+  labs(x = "Waiting time (minutes)", y = "Number of eruptions") +
+  theme(strip.text = element_blank())
+```
+
+Look only at the boxplot at the bottom of @fig-04_faithful. The box goes from 58 to 82 with a median of 76. It looks like an ordinary distribution that is skewed to the left.
+
+The histogram tells a different story. There are two groups, one of about 50 to 60 minutes and another of about 75 to 85 minutes. Waits of 65 to 70 minutes are rare, and they are right in the middle of the box. Most people would look at the box and guess that those waits are the most common.
+
+:::
+
+Draw a histogram or a dotplot at least once before relying on a boxplot.
+
+### Things to watch out for
+
+#### A flagged value is only a *potential* outlier
+
+The rule tells you where to look. It doesn't tell you that a value is wrong, and it doesn't give you permission to delete it. We will discuss what to do about outliers in @sec-04_04.
+
+#### Large data sets always have some
+
+Even when the data come from a perfectly bell-shaped distribution, about 7 out of every 1,000 observations will be flagged. In a data set with 100,000 rows, a few hundred points beyond the whiskers is what you should expect. For skewed data there will be many more on the side with the long tail.
+
+#### An IQR of zero
+
+If more than half of the values are the same, $Q_1$ and $Q_3$ may be equal. Suppose 80 out of 100 patients had 0 falls last year. Then $Q_1 = Q_3 = 0$, the IQR is 0, both fences are 0, and every patient who fell even once is flagged. The rule isn't useful for data like these.
+
+#### Very small groups
+
+A boxplot of 4 or 5 observations looks just as solid as a boxplot of 5,000. When the groups are small, plot the individual points.
+
+#### Different software, different boxes
+
+Since programs find quartiles in different ways, the same data can give slightly different boxplots. With a small data set, a point might be flagged by one program and not by another.
 
 ### Working in JMP
 
-You can build boxplots quickly in JMP:
+* **Analyze → Distribution** draws a boxplot next to the histogram and gives the five-number summary in the *Quantiles* table (the 100%, 75%, 50%, 25%, and 0% rows). Points beyond the whiskers are potential outliers. Hold the pointer over one to see which row it is.
 
-- Open **Graph→Graph Builder** and drag your variable to the **Y** axis.  Drag a grouping variable (if any) to the **X** axis.  From the gallery of plots, select the boxplot icon (a box with whiskers) to overlay a boxplot on the graph.  JMP uses the 1.5×IQR rule to draw whiskers and will display outliers as separate points.
-- The five‑number summary is visible in the **Analyze→Distribution** output.  Click the red triangle ▶ next to the variable and choose **Nonparametric→Quantiles** to list the quartiles.  JMP labels the minimum and maximum directly in the summary.
-- Right‑click on the boxplot to toggle “Show Outliers” or adjust the whisker definition if needed.
+* JMP adds two things to this boxplot. The diamond shows the mean and an interval around it that we will learn about in @sec-09_03. The red bracket marks the shortest interval that contains half of the data. You can ignore both for now. They are visible in the JMP output for the fuel efficiency data in @sec-04_02.
+
+* For side-by-side boxplots, choose **Graph → Graph Builder**, drag the quantitative variable to the **Y** zone and the grouping variable to the **X** zone, and click the boxplot icon at the top.
+
+* You can also use **Analyze → Fit Y by X**, click the red triangle ►, and choose **Quantiles**. This gives boxplots along with a table of quantiles for each group.
 
 ### Recap
 
-| **Keyword**               | **Definition**                                                                                                                         |
-|---------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
-| **Five‑number summary**    | The five values $\min, Q_1, Q_2, Q_3, \max$ summarizing the distribution’s location and spread.                                           |
-| **Boxplot**               | A graphical display of the five‑number summary: a box from $Q_1$ to $Q_3$ with a line at the median, and whiskers extending to the min/max (or to 1.5×IQR). |
-| **Whisker**               | The line segment extending from the box to the smallest or largest non‑outlier value.                                                   |
-                                |
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Percentile** | The $p$th percentile is a value with about $p$% of the data below it. |
+| **Five-number summary** | The minimum, $Q_1$, median, $Q_3$, and maximum. |
+| **1.5 × IQR rule** | Values more than $1.5 \times \text{IQR}$ below $Q_1$ or above $Q_3$ are potential outliers. |
+| **Fences** | The cutoffs for the rule: $Q_1 - 1.5 \times \text{IQR}$ and $Q_3 + 1.5 \times \text{IQR}$. |
+| **Boxplot** | A graph with a box from $Q_1$ to $Q_3$, a line at the median, whiskers, and separate points for the potential outliers. |
+| **Whisker** | The line from the box to the smallest or largest observation inside the fences. |
 
 ### Check your understanding
 
 ::: {.callout-note collapse="false" title="Problems"}
 
-1. Consider the dataset $5, 7, 8, 10, 12, 15, 18, 20, 25$.
+1. Consider the data set 5, 7, 8, 10, 12, 15, 18, 20, 25.
 
-  a) Compute the five‑number summary (min, $Q_1$, median, $Q_3$, max).
+    a) Find the five-number summary.
+    b) Find the fences. Are there any potential outliers?
+    c) Draw the boxplot and describe the shape.
 
-  b) Construct the corresponding boxplot.  Describe its shape.  Is the distribution symmetric or skewed?
+2. A boxplot has $Q_1 = 60$, a median of 75, and $Q_3 = 90$. The whiskers end at 50 and 130. There are separate points at 140 and 155.
 
-2. A boxplot shows $Q_1 = 60$, $Q_2 = 75$, $Q_3 = 90$ with minimum 50 and maximum 120.  The right whisker is much longer than the left whisker, and there are several points plotted individually above 105.
+    a) What does the long right whisker tell you about the shape?
+    b) Find the fences and check that the two points should have been plotted separately.
+    c) What is the maximum of the data?
 
-  a) What does the long right whisker indicate about the distribution’s skewness?
+3. Use the 1.5 × IQR rule to check the scores in Group B (60, 65, 70, 75, 80, 85, 90) for potential outliers.
 
-  b) Using the 1.5×IQR rule, which observations (approximately) would be considered outliers?
+4. Why are boxplots useful for comparing several groups? What can you compare quickly?
 
-3. For the dataset $40, 42, 44, 45, 48, 50, 51, 52, 90$:
+5. Describe at least one limitation of boxplots. When could they hide something important?
 
-  a) Compute the five‑number summary.
+6. In a boxplot of house prices, the part of the box to the right of the median is three times as wide as the part to the left. A student says that three times as many houses are in the right part. What is wrong?
 
-  b) Calculate the IQR and determine the lower and upper fences for outliers (using 1.5×IQR).
+7. A child's height is at the 30th percentile at age 5 and at the 30th percentile at age 10. Did the child grow? A parent is worried that 30 is a failing grade. What would you say?
 
-  c) Identify any outliers and explain how they would appear on a boxplot.
-
-4. Explain why boxplots are particularly useful for comparing multiple groups on the same scale.  What aspects of the distributions can you quickly compare?
-
-5. Describe at least one limitation of boxplots.  When might they hide important features of the data?
+8. Two data sets both have a five-number summary of 0, 10, 20, 30, 40. Do they have to have the same histogram? Do they have to have the same mean?
 
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
 
-1. a)Ordering the data gives 5,7,8,10,12,15,18,20,25.  The minimum is 5 and the maximum is 25.  The median (the fifth value) is 12.  The lower half (5,7,8,10) has median $(7 + 8)/2 = 7.5$, so $Q_1 = 7.5$.  The upper half (15,18,20,25) has median $(18 + 20)/2 = 19$, so $Q_3 = 19$.  The five‑number summary is (5, 7.5, 12, 19, 25). b) The box would span from 7.5 to 19 with a line at 12.  The whiskers would extend to 5 and 25.  The distribution is slightly right‑skewed because the upper whisker (19→25) is longer than the lower whisker (7.5→5).
+1. (a) The median is the 5th value, 12. The position of $Q_1$ is $10 \times 0.25 = 2.5$, so $Q_1 = 7.5$. The position of $Q_3$ is 7.5, so $Q_3 = 19$. The five-number summary is 5, 7.5, 12, 19, 25. (b) The IQR is 11.5, so the fences are $7.5 - 17.25 = -9.75$ and $19 + 17.25 = 36.25$. There are no potential outliers. (c) The box goes from 7.5 to 19 with a line at 12, and the whiskers go to 5 and 25. The right side of the box and the right whisker are both longer, so the data are somewhat skewed to the right.
 
-2. a)A long right whisker suggests a right‑skewed distribution—there are some relatively high values pulling the upper tail outward. b) The IQR is $Q_3 - Q_1 = 90 - 60 = 30$.  The upper fence is $Q_3 + 1.5\times\text{IQR} = 90 + 45 = 135$.  Any observation above 135 would be considered an outlier.  Since the maximum is 120 (below 135), the individual points above 105 are unusual but do not meet the 1.5×IQR rule; they are “mild” outliers by some conventions.  If the maximum were above 135, those values would be flagged as outliers.
+2. (a) The distribution is skewed to the right. (b) The IQR is 30, so the fences are $60 - 45 = 15$ and $90 + 45 = 135$. Both 140 and 155 are above 135. (c) 155. The potential outliers are still part of the data.
 
-3. a)The ordered data are 40,42,44,45,48,50,51,52,90.  The minimum is 40 and the maximum is 90.  The median (the fifth value) is 48.  The lower half (40,42,44,45) has median $(42 + 44)/2 = 43$, so $Q_1 = 43$.  The upper half (50,51,52,90) has median $(51 + 52)/2 = 51.5$, so $Q_3 = 51.5$.  The five‑number summary is (40, 43, 48, 51.5, 90). b) The IQR is 51.5−43=8.5.  The lower fence is $Q_1 - 1.5 \times \text{IQR} = 43 - 12.75 = 30.25$.  The upper fence is $Q_3 + 1.5 \times \text{IQR} = 51.5 + 12.75 = 64.25$. c) Any observation below 30.25 or above 64.25 would be flagged as an outlier.  In this dataset, only 90 exceeds 64.25, so 90 is an outlier.  On a boxplot, the upper whisker would extend to 52 (the largest non‑outlier), and the value 90 would appear as a separate point above the whisker.
+3. The position of $Q_1$ is $8 \times 0.25 = 2$, so $Q_1 = 65$. The position of $Q_3$ is 6, so $Q_3 = 85$. The IQR is 20, and the fences are $65 - 30 = 35$ and $85 + 30 = 115$. All of the scores are inside, so there are no potential outliers.
 
-4. Boxplots align multiple groups on the same axis, allowing you to compare medians, the spread of the middle half (box length), the overall range (whisker length), and skewness (relative whisker lengths) at a glance.  This makes it easy to see which group has a higher central tendency, more variability, or more extreme values.
+4. Many boxplots fit on one graph with one scale. You can quickly compare the medians, the spread of the middle half (the width of the boxes), the overall spread, the skewness, and the potential outliers.
 
-5. Boxplots summarize distributions succinctly but omit details like multimodality or the exact shape of the tails.  Two very different distributions can share the same five‑number summary.  When the sample size is small or when you need to see the full distribution (e.g., to spot bimodality), a histogram or dotplot may be more informative.
+5. A boxplot doesn't show the number of peaks, so a bimodal distribution can look as if it has a single mound. It also doesn't show how many observations there are. Use a histogram or a dotplot to see these.
+
+6. Each part of the box has about one-fourth of the houses. The right part is wider because those prices are more spread out. The distribution is probably skewed to the right.
+
+7. Yes, the child grew. The percentile compares the child to other children of the same age, and they all grew too. A percentile is not a grade. It means that about 30% of children that age are shorter, which is perfectly normal.
+
+8. No to both. The summary tells us that about one-fourth of the values are in each interval, but not where they are inside the interval. They could be bunched near one end in one data set and spread evenly in the other, which would change both the histogram and the mean.
 
 :::
 
+## Z-scores and the Empirical Rule {#sec-04_04}
 
+> “Would I rather be feared or loved? Easy, both. I want people to be afraid of how much they love me.” – Michael Scott
 
+In the last section we used the IQR to flag potential outliers. In this section we look at a second method, which uses the mean and standard deviation. Then we turn to the harder question of what to do once we have found one.
 
+Outliers happen for different reasons. Some are *mistakes*: someone typed an extra zero, or a machine wasn't working. Some are *real but rare*, such as a very long hospital stay or a very high income. And some come from a case that *doesn't belong* with the others, like a professional runner in a survey of people who jog for fun. Sometimes the outlier is the most interesting observation in the whole data set.
 
-## Choosing Appropriate Summary Statistics
+### z-scores
 
-> "It is not known how many office robberies occur every second because there is no Wikipedia entry for office robbery statistics." -Michael Scott
+A **z-score** tells us how many standard deviations a value is from the mean:
 
-
-
-Not all variables are created equal, and as a result, *no single summary statistic is universally appropriate*. The usefulness of a summary depends on two key features of the data: the *type of variable* being measured and the *shape of its distribution*. Choosing summaries that ignore these features can lead to misleading or meaningless conclusions.
-
-
-### Categorical and binary data
-
-For *categorical variables* the values represent labels or group membership rather than numerical magnitude. Because the categories have no inherent numerical meaning, arithmetic operations such as addition or averaging are not meaningful. As a result, summaries like the mean or standard deviation do not make sense for categorical data.
-
-Instead, categorical variables are best summarized using **counts** (frequencies), **proportions** (or percentages), and the **mode**, which identifies the most common category. These summaries answer natural questions such as *How many?*, *What fraction?*, and *Which category occurs most often?*
-
-For example, if we record people’s favorite ice-cream flavors, a sensible summary would list how many respondents chose chocolate, vanilla, strawberry, and other flavors, along with the corresponding percentages. Reporting a “mean flavor” would be meaningless, because the categories do not lie on a numerical scale.
-
-Graphical displays for categorical data—such as **bar charts** or **pie charts**—are built directly from these counts or proportions and reinforce the idea that categorical data are about group membership rather than numerical measurement.
-
-A **binary variable** is a special case of a categorical variable with exactly **two categories**, such as yes/no, success/failure, pass/fail, or disease/no disease. Binary variables are common in practice and often arise as outcomes of interest.
-
-It is common to **code** binary categories numerically, typically using 1 for “yes” or “success” and 0 for “no” or “failure.” While this coding does not turn the variable into a truly quantitative one, it allows for convenient calculation of proportions. In particular, the *mean of a 0/1-coded binary variable equals the proportion of observations coded as 1*.
-
-For example, suppose 30 out of 100 students pass an exam. If we code “pass” as 1 and “fail” as 0, the mean of this variable is
 $$
-\frac{30 \times 1 + 70 \times 0}{100} = 0.30,
+z = \frac{x - \bar{x}}{s}
 $$
-which is exactly the *pass rate*. In this context, the mean has a clear and useful interpretation—not as an average score, but as a proportion.
 
-This dual interpretation makes binary variables especially important in statistics. While they are fundamentally categorical, their proportions can be analyzed using tools that resemble those for quantitative data.
+(If we know the population mean and standard deviation, we use $z = (x - \mu)/\sigma$.) Changing a value to its z-score is called **standardizing**.
 
+* A positive z-score means that the value is above the mean.
+* A negative z-score means that the value is below the mean.
+* A z-score of 0 means that the value is equal to the mean.
 
-### Ordinal data
+For example, $z = 1.5$ means one and a half standard deviations above the mean, and $z = -2$ means two standard deviations below it.
 
-**Ordinal variables** consist of categories that have a *natural order*, but where the *distances between categories are not known or not equal*. Common examples include Likert-scale responses (such as *Strongly disagree* to *Strongly agree*), education levels, class ranks, or satisfaction ratings. The ordering conveys meaningful information—one category is clearly higher or lower than another—but the scale itself does not support precise numerical differences.
+A z-score has no units. If $x$ is in inches, then $x - \bar x$ and $s$ are in inches too, and the units cancel. That lets us compare values that were measured on different scales.
 
-Because the spacing between categories is undefined, arithmetic operations can be problematic. For instance, consider a five-point Likert scale. While *Agree* is higher than *Neutral*, it is not clear that the “distance” from *Neutral* to *Agree* is the same as from *Disagree* to *Neutral*. As a result, computing a **mean** can be misleading, since it implicitly assumes equal spacing between levels.
+::: {.example title="Example 4.27: Comparing scores on two tests"}
 
-A safer and more interpretable approach is to summarize ordinal data using the *mode*, which identifies the most common response, along with the *distribution of responses*. Reporting counts or percentages for each category preserves the ordering without imposing questionable numerical assumptions. Bar charts are especially effective for visualizing ordinal data because they clearly show how responses are spread across the ordered categories.
+Ana got a 1250 on the SAT, and Ben got a 29 on the ACT. Who did better, compared to the others who took the same test? Suppose the SAT scores have a mean of 1050 and a standard deviation of 200, and the ACT scores have a mean of 20 and a standard deviation of 6.
 
-In some contexts, researchers also report the *median* for ordinal data, since it depends only on order rather than numerical distance. This can be useful when the categories represent a clear progression. However, even then, the interpretation should remain tied to category labels rather than numerical values.
+$$
+z_{\text{Ana}} = \frac{1250 - 1050}{200} = 1.0 \qquad\qquad z_{\text{Ben}} = \frac{29 - 20}{6} = 1.5
+$$
 
-In practice, ordinal data require careful handling. Treating them as purely categorical ignores their ordering, while treating them as fully quantitative risks overstating precision. Thoughtful summaries—focused on modes, medians, and response distributions—strike a balance that respects the structure of the data and communicates results honestly.
+Ana is 1 standard deviation above the mean, and Ben is 1.5 above. Ben did better compared to the others who took his test.
 
-
-### Quantitative data: symmetric vs. skewed
-
-For **quantitative variables**, the choice of summary statistics depends critically on the *shape of the distribution* and the presence (or absence) of *outliers*. Unlike categorical or ordinal data, quantitative data support a wide range of numerical summaries—but not all summaries are equally informative in every situation. The same dataset can tell very different stories depending on whether the center and spread are described using non-resistant or resistant measures.
-
-A good first step is always to *examine the distribution*—using a histogram, dotplot, or boxplot—before deciding how to summarize it.
-
-
-#### Symmetric distributions with no outliers
-
-When a distribution is approximately *symmetric* and does not contain extreme values, the *mean* and *standard deviation* provide an efficient and interpretable summary.
-
-* The *mean* captures the balance point of the distribution and represents a natural notion of “typical.”
-* The *standard deviation* (or variance) describes the typical distance of observations from the mean.
-
-In this setting, the mean and median are usually close, and no single observation dominates the summary. Because the standard deviation measures variability relative to the mean, it is most meaningful when the mean itself is representative of the data.
-
-
-#### Skewed distributions or data with outliers
-
-When a distribution is *skewed* or contains *outliers*, non-resistant measures like the mean and standard deviation can be misleading. A few extreme values may pull the mean far away from where most observations lie and inflate the standard deviation.
-
-In these situations, *resistant summaries* are preferred:
-
-* The *median* provides a more stable description of a typical value because it depends only on order, not magnitude.
-* The *interquartile range (IQR)* summarizes variability in the middle 50% of the data and is not affected by extreme observations.
-* A *trimmed mean* (such as a 10% trimmed mean) offers a compromise: it removes the most extreme values before averaging, reducing the influence of outliers while still using much of the data.
-
-
-
-#### Quantitative counts (discrete variables)
-
-Quantitative *count data*—such as the number of doctor visits, customer complaints, or emails received per day—occupy a middle ground. While counts are numerical and support means, they are often *skewed*, with many small values and a few large ones.
-
-For count data, it is especially important to:
-
-* Examine the distribution’s shape,
-* Be cautious about relying solely on the mean,
-* Consider reporting the *median* and *IQR* alongside or instead of the mean.
-
-
-#### A guiding principle
-
-For quantitative data, there is no one-size-fits-all summary.
-
-* *Symmetric, well-behaved data → mean and standard deviation*
-* *Skewed data or data with outliers → median and IQR (or trimmed mean)*
-
-Choosing summaries that align with the distribution ensures that reported statistics are both meaningful and honest representations of the data.
-
-:::{.example title="Example 4.15: Illustration: incomes vs. test scores vs. Likert responses"}
-
-The following compares summary statistics for three small datasets: incomes (right‑skewed), test scores (symmetric), and Likert ratings (ordinal on a 1–5 scale).  We compute the mean, median, IQR, standard deviation, and mode where appropriate.
-
-Here are the values:
-
-```{r}
-#| echo: false
-#| message: false
-#| warning: false
-library(dplyr)
-
-# Sample data
-incomes    <- c(25, 28, 30, 32, 35, 40, 45, 50, 120)          # thousands of dollars
-test_scores <- c(70, 72, 73, 75, 76, 77, 78, 80, 82)
-likert     <- factor(c("Strongly disagree", "Disagree", "Disagree", "Neutral", "Neutral", "Neutral", "Agree", "Agree", "Strongly agree"), levels = c("Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree"), ordered = TRUE)
-likert2     <- c("Strongly disagree", "Disagree", "Disagree", "Neutral", "Neutral", "Neutral", "Agree", "Agree", "Strongly agree")
-
-knitr::kable(rbind(Incomes = incomes, Test_scores = test_scores, Likert_ratings=likert2))
-
-
-
-```
-
-
-```{r}
-#| echo: false
-#| message: false
-#| warning: false
-library(dplyr)
-
-# Sample data
-incomes    <- c(25, 28, 30, 32, 35, 40, 45, 50, 120)          # thousands of dollars
-test_scores <- c(70, 72, 73, 75, 76, 77, 78, 80, 82)
-likert     <- factor(c(1, 2, 2, 3, 3, 3, 4, 4, 5), levels = 1:5, ordered = TRUE)
-
-# Function to compute summaries
-mode_value <- function(x) {
-ux <- unique(x)
-ux[which.max(tabulate(match(x, ux)))]
-}
-
-summaries <- tibble(
-Dataset = c("Incomes", "Test Scores", "Likert Ratings"),
-Mean    = c(mean(incomes), mean(test_scores), NA),
-Median  = c(median(incomes), median(test_scores), NA),
-IQR     = c(IQR(incomes), IQR(test_scores), NA),
-SD      = c(sd(incomes), sd(test_scores), NA),
-Mode    = c(mode_value(incomes), mode_value(test_scores), "Neutral")
-)
-
-knitr::kable(summaries, digits = 2, caption = "Summary statistics for different data types")
-```
-
-Interpretation:
-
-- **Incomes.** The mean income (\$45k) is much higher than the median (\$35k) because of the 120k outlier.  The IQR (15k) shows that the middle half of incomes lies between \$30k and \$45k.  For skewed data like this, report the median and IQR rather than the mean and standard deviation.
-- **Test scores.** The mean (75.89) and median (76) are similar, and the distribution is narrow (SD = 4.03).  Here, the mean and standard deviation are appropriate summaries.
-- **Likert ratings.** The mode is 3.  Reporting the distribution of responses conveys the typical sentiment without implying equal spacing.
+This assumes that the groups of people who take the two tests are similar. If stronger students tended to take one of the tests, the comparison would not be fair.
 
 :::
+
+A higher z-score isn't always better. In a race, the winner has the *lowest* time, so the best runners have negative z-scores.
+
+We can also go from a z-score back to the original value:
+
+$$
+x = \bar x + z s
+$$
+
+An SAT score with $z = -0.5$ would be $1050 - 0.5(200) = 950$.
+
+If we standardize every value in a data set, the new values have a mean of 0 and a standard deviation of 1. The *shape* doesn't change. Skewed data are still skewed after standardizing.
+
+### The Empirical Rule
+
+How unusual is a value that is 2 standard deviations from the mean? For distributions that are roughly **bell-shaped** (symmetric with one mound in the middle), there is a simple answer, called the **Empirical Rule** or the *68-95-99.7 rule*:
+
+* About **68%** of the observations are within 1 standard deviation of the mean.
+* About **95%** are within 2 standard deviations of the mean.
+* About **99.7%** (nearly all) are within 3 standard deviations of the mean.
+
+```{r}
+#| echo: false
+#| label: fig-04_empirical
+#| fig-cap: The Empirical Rule for a bell-shaped distribution.
+#| fig-height: 3.8
+curve_dat <- tibble(z = seq(-3.6, 3.6, 0.01), y = dnorm(z),
+                    band = case_when(abs(z) <= 1 ~ "1", abs(z) <= 2 ~ "2",
+                                     abs(z) <= 3 ~ "3", TRUE ~ "4"),
+                    piece = paste(band, z > 0))
+br <- tibble(k = 1:3, y = c(-0.035, -0.08, -0.125), t = c("about 68%", "about 95%", "about 99.7%"))
+ggplot(curve_dat, aes(z, y)) +
+  geom_area(data = ~ filter(.x, band == "1"), fill = blue) +
+  geom_area(data = ~ filter(.x, band == "2"), aes(group = piece), fill = "#7fb8dd") +
+  geom_area(data = ~ filter(.x, band == "3"), aes(group = piece), fill = "#cfe4f2") +
+  geom_line() +
+  geom_segment(data = br, aes(x = -k, xend = k, y = y, yend = y),
+               arrow = arrow(ends = "both", length = unit(0.08, "in"))) +
+  geom_label(data = br, aes(0, y, label = t), size = 3.4, linewidth = 0, fill = "white") +
+  scale_x_continuous(breaks = -3:3, labels = c("mean\n- 3 SD", "mean\n- 2 SD", "mean\n- 1 SD",
+                                               "mean", "mean\n+ 1 SD", "mean\n+ 2 SD", "mean\n+ 3 SD")) +
+  labs(x = NULL, y = NULL) +
+  theme(axis.text.y = element_blank(), panel.grid = element_blank())
+```
+
+::: {.example title="Example 4.28: Female heights"}
+
+Heights are a good place to try out the rule, since the heights of adults of one sex are usually close to bell-shaped. The file *heights.jmp* has the heights, in inches, of 261 women who were students at the University of Georgia. (One more height, recorded as 92 inches, has been left out. We will come back to it.) Here are the histogram and summary statistics from JMP.
+
+![](images/02_04_histogram_heights.png){}![](images/02_04_summary_heights.png){}
+
+There is a single mound, the two sides are similar, and the mean (65.3) is close to the median (65). The rule should work well here. Rounding the standard deviation to 3.0 inches, we can compare what the rule predicts with what is in the data.
+
+| Interval | Heights | Empirical Rule | Actual count | Actual percentage |
+| --- | :---: | :---: | :---: | :---: |
+| $\bar x \pm s$ | 62.3 to 68.3 | 68% | 187 of 261 | 72% |
+| $\bar x \pm 2s$ | 59.3 to 71.3 | 95% | 248 of 261 | 95% |
+| $\bar x \pm 3s$ | 56.3 to 74.3 | 99.7% | 258 of 261 | 99% |
+
+The match isn't perfect, but it is close. With only two numbers, 65.3 and 3.0, we can give a good description of all 261 heights.
+
+:::
+
+Because a bell-shaped distribution is symmetric, we can split these percentages in half. About 34% of the observations are between the mean and 1 standard deviation above it. About 2.5% are more than 2 standard deviations above the mean (the 5% that are outside, divided by two).
+
+::: {.example title="Example 4.29: Using the Empirical Rule"}
+
+Scores on a large exam are bell-shaped with a mean of 70 and a standard deviation of 8.
+
+*About what percentage of the scores are above 86?* A score of 86 is $(86 - 70)/8 = 2$ standard deviations above the mean. About 5% of the scores are more than 2 standard deviations away, and half of those are on the high side, so the answer is about 2.5%.
+
+*About what percentage are between 62 and 86?* This goes from 1 standard deviation below the mean to 2 above it. The lower part has half of 68%, which is 34%. The upper part has half of 95%, which is 47.5%. Altogether that is about 81.5%.
+
+*What about a score of 75?* It is 0.625 standard deviations above the mean, and the Empirical Rule only covers 1, 2, and 3. We will be able to handle values in between in @sec-07_04.
+
+:::
+
+#### When the Empirical Rule doesn't work
+
+The rule is only for bell-shaped distributions. @fig-04_skewrule shows 1,000 (simulated) waiting times that are strongly skewed to the right, with a mean of about 20 minutes and a standard deviation of about 20 minutes.
+
+```{r}
+#| echo: false
+#| label: fig-04_skewrule
+#| fig-cap: Waiting times for 1,000 customers (simulated). The dashed lines are 1, 2, and 3 standard deviations from the mean.
+#| fig-height: 3.4
+set.seed(2381)
+wait <- rexp(1000, 1 / 20)
+wm <- mean(wait)
+wsd <- sd(wait)
+ggplot(tibble(wait), aes(wait)) +
+  geom_histogram(binwidth = 5, boundary = 0, fill = "gray75", color = "white", linewidth = 0.2) +
+  geom_vline(xintercept = wm, color = "red", linewidth = 0.8) +
+  geom_vline(xintercept = wm + c(-3, -2, -1, 1, 2, 3) * wsd, linetype = "dashed", color = blue) +
+  labs(x = "Waiting time (minutes)", y = "Number of customers")
+```
+
+The rule says that 68% of the times should be within 1 standard deviation of the mean. The actual percentage is `r round(100 * mean(abs(wait - wm) < wsd))`%. The rule also says that about 2.5% should be more than 2 standard deviations *below* the mean. That would be a wait of less than $20 - 2(20) = -20$ minutes, which is impossible. All of the unusual waits are on the right.
+
+This gives us a handy check. If the values can't be negative and the standard deviation is more than about half of the mean, then the distribution can't be bell-shaped.
+
+::: {.callout-tip collapse="true" title="Is there a rule that works for every shape?"}
+
+Yes, but it says less. **Chebyshev's inequality** says that for *any* data set, at least $1 - 1/k^2$ of the observations are within $k$ standard deviations of the mean, for any $k > 1$. For $k = 2$ this is at least 75%, and for $k = 3$ it is at least 89%.
+
+Compare this with 95% and 99.7% for bell-shaped data. Knowing the shape lets us say a lot more.
+
+:::
+
+### Using z-scores to find outliers
+
+In a bell-shaped distribution, only about 3 observations in 1,000 are more than 3 standard deviations from the mean. So a second rule for outliers is to flag any observation with $z > 3$ or $z < -3$, which we can write as $|z| > 3$.
+
+For the women's heights, the value of 92 inches that was left out has a z-score of
+
+$$
+z = \frac{92 - 65.3}{3.0} = 8.9
+$$
+
+A woman 92 inches tall would be 7 feet 8 inches, taller than almost any woman who has ever lived. It is almost certainly a mistake. It might have been 62 inches, but we can't be sure.
+
+#### Outliers can hide themselves
+
+There is a serious weakness in the z-score rule. The mean and the standard deviation are not resistant, so an outlier pulls the mean toward itself and makes the standard deviation larger. Both of these make its own z-score *smaller*.
+
+::: {.example title="Example 4.30: One data set, two rules"}
+
+Here are the reaction times, in milliseconds, of nine people.
+
+$$
+240,\ 250,\ 255,\ 260,\ 265,\ 270,\ 275,\ 280,\ 450
+$$
+
+One of these is clearly different from the others.
+
+*The 1.5 × IQR rule.* $Q_1 = 252.5$, $Q_3 = 277.5$, and the IQR is 25. The fences are 215 and 315, so 450 is flagged.
+
+*The z-score rule.* The mean is 282.8 and the standard deviation is 63.9. The z-score of 450 is $(450 - 282.8)/63.9 \approx 2.62$, so it is *not* flagged.
+
+```{r}
+#| echo: false
+#| label: fig-04_tworules
+#| fig-cap: Nine reaction times. The bar shows the values that each rule accepts.
+#| fig-height: 2.7
+rt <- c(240, 250, 255, 260, 265, 270, 275, 280, 450)
+rules <- tibble(rule = c("1.5 × IQR rule", "z-score rule"),
+                lo = c(215, mean(rt) - 3 * sd(rt)), hi = c(315, mean(rt) + 3 * sd(rt)))
+ggplot() +
+  geom_rect(data = rules, aes(xmin = lo, xmax = hi, ymin = -0.35, ymax = 0.35), fill = "#cfe4f2") +
+  geom_point(data = crossing(rules, x = rt), aes(x, 0, color = x < lo | x > hi), size = 2.6) +
+  facet_wrap(~ rule, ncol = 1) +
+  scale_color_manual(values = c(`FALSE` = blue, `TRUE` = orange)) +
+  scale_y_continuous(limits = c(-0.6, 0.6)) +
+  labs(x = "Reaction time (milliseconds)", y = NULL) +
+  theme(legend.position = "none", axis.text.y = element_blank(),
+        panel.grid.major.y = element_blank(), panel.grid.minor = element_blank())
+```
+
+@fig-04_tworules shows why. The 450 has stretched the standard deviation so much that anything from 91 to 475 looks acceptable. Without it, the other eight times have a mean of 261.9 and a standard deviation of 13.3, and 450 would be 14 standard deviations away.
+
+:::
+
+It gets worse. In a sample of $n$ observations, no z-score can be larger than $(n - 1)/\sqrt{n}$, no matter how extreme the value is. For $n = 10$ this is 2.85. So *with 10 or fewer observations, the $|z| > 3$ rule can never flag anything.* You could replace the 450 with a million, and it would still pass.
+
+#### Which rule should you use?
+
+| | 1.5 × IQR rule | z-score rule |
+| --- | --- | --- |
+| Based on | Quartiles | Mean and standard deviation |
+| Resistant? | Yes | No |
+| Works best for | Most data, including small samples and data with several outliers | Bell-shaped data with a large sample |
+| Weakness | Flags many values in skewed or very large data sets | Outliers can hide themselves |
+
+If you aren't sure, use the 1.5 × IQR rule and look at a graph.
+
+### What to do with an outlier
+
+Finding an outlier is the easy part. Here is a reasonable way to go on.
+
+1. **Check for a mistake.** Look at the original records. Is there a typing error, or was something recorded in the wrong units? If you can find the correct value, fix it. If the value is impossible and can't be corrected, remove it and say so.
+
+2. **Ask whether it belongs.** If the study is about adults and one person turns out to be 9 years old, that person should not be in the data. The reason has to be about who was meant to be studied. "It doesn't fit the pattern" is not a reason.
+
+3. **If it is real and belongs, keep it.** Use summaries that can handle it, such as the median and IQR.
+
+4. **Try it both ways.** Do the analysis with and without the outlier. If the conclusion is the same, there is nothing to worry about. If the conclusion changes, tell the reader. It means that your result depends on a single observation.
+
+Whatever you decide, write it down and report it.
+
+::: {.example title="Example 4.31: What would you do?"}
+
+*A patient's body temperature is recorded as 986.* This is almost certainly 98.6 °F with the decimal point missing. Check the record, and correct it.
+
+*In a survey about sleep, one person says they sleep 25 hours a day.* This is impossible, and we can't know what the person meant. Remove the value, and report that one response was left out.
+
+*In a study of hospital costs, one patient's bill is \$1.2 million, and it has been verified.* It is real, and patients like this are a large part of what hospitals spend. Keep it. Report the median for a typical patient, and the mean if the total cost is of interest.
+
+*In a trial of a new drug, one patient got much worse, and the other 49 improved.* Keep it, and look into it right away. That patient may be the most important one in the study.
+
+:::
+
+### Things to watch out for
+
+#### Removing outliers until you like the answer
+
+If you remove the largest value, the quartiles and the standard deviation change, and new values may be flagged. If you remove those too, there may be more. You can go on like this until there isn't much data left. Decide on a rule before you look at the results, and apply it once.
+
+Be especially suspicious if every removed value was one that hurt the conclusion you were hoping for.
+
+#### A value can be unusual without being extreme
+
+A high temperature of 78 °F is not unusual in a city where summer days are often warmer than that. But on January 20 it would be very strange. In @fig-04_context, neither rule would flag the marked day, because 78 is an ordinary value when we ignore the date.
+
+```{r}
+#| echo: false
+#| label: fig-04_context
+#| fig-cap: Daily high temperatures in a city for one year (simulated), with one unusual day in January.
+#| fig-height: 3.4
+set.seed(2381)
+temps <- tibble(day = 1:365, t = 62 - 26 * cos(2 * pi * (day - 18) / 365) + rnorm(365, 0, 4.5)) |>
+  mutate(t = if_else(day == 20, 78, t))
+ggplot(temps, aes(day, t)) +
+  geom_point(color = "gray60", size = 1) +
+  geom_point(data = filter(temps, day == 20), color = orange, size = 3) +
+  annotate("text", x = 28, y = 79, label = "January 20", hjust = 0, color = orange, size = 3.6) +
+  scale_x_continuous(breaks = c(1, 91, 182, 274, 365), labels = c("Jan", "Apr", "Jul", "Oct", "Jan")) +
+  labs(x = NULL, y = "High temperature (°F)")
+```
+
+In the same way, a height of 5 feet is not unusual and a weight of 250 pounds is not unusual, but a person with both is. To find values like these, you have to look at two variables together.
+
+#### Several outliers at once
+
+One outlier can hide another. If two people out of ten have very high incomes, the standard deviation will be so large that neither one stands out. The IQR rule handles this better, as long as fewer than about one-fourth of the values on that side are extreme.
+
+#### An outlier in one group may be normal in another
+
+We saw this with the minivan in @sec-04_03. If your data contain more than one group, check each group separately.
+
+#### "Within 2 standard deviations" is not a definition of healthy
+
+Many medical tests define the "normal range" as the middle 95% of healthy people. By that definition, 1 healthy person in 20 will fall outside of it. If you have 20 different blood tests, it would not be surprising for one of them to be out of range even if nothing is wrong.
 
 ### Working in JMP
 
-JMP encourages choosing appropriate summaries by making you specify each column’s **modeling type** (Continuous, Nominal, Ordinal):
+* In **Analyze → Distribution**, potential outliers from the 1.5 × IQR rule appear as separate points beyond the whiskers of the boxplot. Click on a point to select its row in the data table.
 
-- **Nominal variables** are summarized with counts and proportions.  The Distribution platform shows frequency tables and bar charts; the mode is evident from the highest bar.  Means are not computed.
-- **Ordinal variables** can display medians and quartiles.  In the Distribution platform, the **Quantiles** option lists $Q_1$, median, and $Q_3$.  A *Box Plot* shows the spread without relying on means.
-- **Continuous variables** get means and standard deviations by default.  If the distribution is skewed, use the red triangle ▶ **Transform** options (e.g., **Log**) or the **Nonparametric** menu to request median and IQR.  You can also save robust statistics using **Save Summaries**.
+* To save the z-scores, click the red triangle ► next to the variable's name and choose **Save → Standardized**. JMP adds a new column to the data table. Look for values above 3 or below $-3$.
 
-In JMP’s Graph Builder, dragging a categorical variable to the X axis and a continuous variable to Y will create boxplots by default, highlighting medians and quartiles rather than means.
+* To see your results without an outlier, select its row in the data table, right-click, and choose **Exclude/Unexclude**. Then run the analysis again. This doesn't delete anything, and you can undo it the same way.
 
+### Recap
+
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Outlier** | An observation that is far away from the rest of the data. |
+| **z-score** | $z = (x - \bar x)/s$; the number of standard deviations a value is above (positive) or below (negative) the mean. |
+| **Standardizing** | Changing values to z-scores. |
+| **Bell-shaped** | Symmetric, with a single mound in the middle. |
+| **Empirical Rule** | For bell-shaped distributions, about 68%, 95%, and 99.7% of the observations are within 1, 2, and 3 standard deviations of the mean. |
+| **z-score rule** | Flag values with $\lvert z \rvert > 3$ as potential outliers; best for large, bell-shaped data sets. |
 
 ### Check your understanding
 
-:::{.callout-note collapse="false" title="Problems"}
+::: {.callout-note collapse="false" title="Problems"}
 
-1. A health‑care researcher records the number of emergency room visits last year for 50 individuals.  The data are right‑skewed, with most people having 0–2 visits and a few having 5 or more.  Which measure of center and spread would you report?  Explain why.
+1. For the data set 3, 4, 5, 6, 7, 8, 9, 100:
 
-2. A survey asks respondents to rate their satisfaction on a 1–5 Likert scale (1 = Very dissatisfied, 5 = Very satisfied).  For 300 respondents, the sample mean is 3.9, the median is 4, and the mode is 4.  Which statistic(s) would you use to describe typical satisfaction?  Why might the mean be misleading?
+    a) Find the quartiles, the IQR, and the fences.
+    b) Which values are flagged by the 1.5 × IQR rule?
+    c) Find the z-score of 100. Is it flagged by the z-score rule? Explain what happened.
 
-3. For a dataset of annual household incomes in a city, the mean is \$65,000, the median is \$45,000, the standard deviation is \$40,000, and the IQR is \$20,000.
+2. The heights of adult men in a population are bell-shaped with a mean of 70 inches and a standard deviation of 3 inches.
 
-  a) What does the large gap between the mean and the median tell you about the distribution?
+    a) Which heights would be flagged by the z-score rule?
+    b) About what percentage of the men are between 67 and 73 inches tall?
+    c) About what percentage are taller than 76 inches?
 
-  b) Which measure(s) of center and spread would you report?  Justify your choice.
+3. Describe two different things you might do after finding an outlier. When would each be appropriate?
 
-4. A manufacturer tracks the number of defective items per batch (a count variable).  The mean number of defects per batch is 2.3 and the median is 1.  What does this tell you about the distribution?  Which summary statistic is more informative here?
+4. Why might the z-score rule fail to find outliers in a skewed distribution?
 
-5. Explain why it doesn’t make sense to compute a mean for ZIP codes or product serial numbers.  How would you summarize such data instead?
+5. Maria ran a 5K in 24 minutes. The runners in her race had a mean of 30 minutes and a standard deviation of 4 minutes. Leah ran a 10K in 50 minutes. The runners in her race had a mean of 62 minutes and a standard deviation of 10 minutes. Who did better compared to the other runners?
+
+6. The amounts that customers spend at a store have a mean of \$40 and a standard deviation of \$45. Can the distribution be bell-shaped? Explain.
+
+7. A researcher has reaction times for 6 people, and one of them is ten times as long as the others. The researcher reports, "No outliers were found, using $|z| > 3$." What is the problem?
+
+8. A company changes the salaries of all of its employees to z-scores. An employee has $z = -0.4$. Is this employee's salary below the median?
 
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
 
-1. Counts of emergency room visits are discrete and skewed to the right.  The *median* number of visits and the *IQR* are appropriate measures.  The mean would be pulled upward by a few high counts and would not represent the typical person.
+1. (a) The position of $Q_1$ is $9 \times 0.25 = 2.25$, so $Q_1 = 4 + 0.25(1) = 4.25$. The position of $Q_3$ is 6.75, so $Q_3 = 8 + 0.75(1) = 8.75$. The IQR is 4.5, and the fences are $4.25 - 6.75 = -2.5$ and $8.75 + 6.75 = 15.5$. (b) Only 100. (c) The mean is 17.75 and the standard deviation is about 33.29, so $z = (100 - 17.75)/33.29 \approx 2.47$. It isn't flagged. The 100 made the standard deviation so large that it hid itself. With $n = 8$, no z-score can be above $7/\sqrt{8} \approx 2.47$.
 
-2. For Likert responses, the *mode* (4) best describe typical satisfaction.  A mean of 3.9 suggests “almost 4,” but interpreting fractional satisfaction levels can be misleading because the scale’s steps are not necessarily evenly spaced.  Reporting the distribution of responses (e.g., “60% rated 4 or 5”) provides context.
+2. (a) Heights below $70 - 9 = 61$ inches or above $70 + 9 = 79$ inches. (b) These are 1 standard deviation from the mean, so about 68%. (c) 76 is 2 standard deviations above the mean, so about 2.5%.
 
-3. a)The mean (\$65k) is much higher than the median (\$45k), indicating a right‑skewed distribution with some very high incomes.  The large standard deviation (\$40k) and moderate IQR (\$20k) reinforce that incomes vary widely, especially in the upper tail. b) Report the *median* and *IQR* as primary summaries because they better reflect the typical household and are less affected by very high incomes.  You could also mention the mean and SD to provide a sense of the overall level and variability, but note their sensitivity to outliers.
+3. You might correct or remove the value if you have verified that it is a mistake. You might keep it, and report the results with and without it, if it is real but has a large effect on the results.
 
-4. A mean of 2.3 and a median of 1 suggest that most batches have 1 or 2 defects, but some batches have many more, creating a right‑skewed distribution.  The *median* is more informative because it reflects what happens in a typical batch.  The mean is inflated by the few batches with many defects.
+4. The long tail makes the standard deviation larger, so the values in it have smaller z-scores. The rule also uses the same distance on both sides, even though the data are spread out much more on one side. An unusual value on the short side may never reach 3 standard deviations.
 
-5. ZIP codes and serial numbers are *identifiers*, not quantities.  Arithmetic on them (like averaging) has no meaning.  They should be summarized by *counts* or *modes* if you need to know which codes occur most often.  Other summaries (like proportions of orders by ZIP code) can answer meaningful questions.
+5. Maria's z-score is $(24 - 30)/4 = -1.5$, and Leah's is $(50 - 62)/10 = -1.2$. A lower time is better, so Maria did better compared to the runners in her race.
+
+6. No. If it were bell-shaped, about 16% of the customers would be more than 1 standard deviation below the mean, which means that they spent less than $-\$5$. The distribution is probably skewed to the right.
+
+7. With 6 observations, no z-score can be larger than $5/\sqrt{6} \approx 2.04$. The rule could not have found an outlier. The researcher should have used the 1.5 × IQR rule or a graph.
+
+8. We can't tell. The salary is below the *mean*. Salaries are usually skewed to the right, so the mean is above the median, and a salary a little below the mean could easily be above the median.
 
 :::
 
-  
-  
-  
-  
-  
-  
-  
-  
-  
-        
+## Choosing Appropriate Summary Statistics {#sec-04_05}
+
+> "It is not known how many office robberies occur every second because there is no Wikipedia entry for office robbery statistics." -Michael Scott
+
+Software will calculate any statistic you ask for, whether it makes sense or not. Choosing the right one is up to you. The choice depends on two things: the *type of variable* and, if it is quantitative, the *shape* of its distribution.
+
+| Type of variable | Center | Spread | Graph |
+| --- | --- | --- | --- |
+| Categorical (nominal) | Mode | (none; give the percentages) | Bar chart |
+| Categorical (ordinal) | Median or mode | (none; give the percentages) | Bar chart, in order |
+| Quantitative, roughly symmetric | Mean | Standard deviation | Histogram or boxplot |
+| Quantitative, skewed or with outliers | Median | IQR | Histogram or boxplot |
+| Quantitative, bimodal | Describe each group separately | Describe each group separately | Histogram |
+
+The rest of this section goes through these one at a time.
+
+### Categorical variables
+
+For a **categorical** variable, the values are labels. We can count them, but we can't add them or average them. Use counts, percentages, and the mode.
+
+If we ask people for their favorite ice cream flavor, we can report that 40% chose chocolate, 35% chose vanilla, and 25% chose something else. There is no "mean flavor."
+
+Sometimes the labels are numbers. ZIP codes, phone numbers, and jersey numbers are still labels. You could calculate a mean ZIP code, but it would tell you nothing about the people who live there.
+
+#### Variables with two categories
+
+A **binary** variable has exactly two categories, such as yes/no, pass/fail, or sick/healthy. These are often coded as 1 and 0, where 1 means "yes."
+
+This is the one case in which the mean of a categorical variable is useful. If 30 out of 100 students pass an exam and we code pass as 1 and fail as 0, the mean is
+
+$$
+\bar x = \frac{30(1) + 70(0)}{100} = 0.30
+$$
+
+which is the *proportion* who passed. A proportion is a mean of 0s and 1s. We will use this fact when we get to the sampling distribution of a proportion.
+
+It works only with codes of 0 and 1. If the software uses 1 for "fail" and 2 for "pass," the mean is 1.30. (You can still recover the proportion by subtracting 1, but most readers won't know to do that.)
+
+### Ordinal variables
+
+An **ordinal** variable has categories with a natural order. A common example is a question with the answers *strongly disagree*, *disagree*, *neutral*, *agree*, and *strongly agree* (called a Likert scale).
+
+We know that *agree* is higher than *neutral*, but we don't know how much higher. Is the distance from *neutral* to *agree* the same as the distance from *agree* to *strongly agree*? If we code the answers as 1 to 5 and take the mean, we are assuming that it is.
+
+The safest summary is the percentage in each category. The mode works, and so does the median, since the median only needs the values to be in order.
+
+You will see means of ordinal variables all of the time. Product reviews ("4.3 stars") and student evaluations of professors are two examples. A mean is convenient for comparing many products at once, and for many questions it does no harm. Just keep in mind that it can hide a lot.
+
+::: {.example title="Example 4.32: Two products with 3 stars"}
+
+Two products each have 100 reviews and a mean rating of 3.0 stars.
+
+```{r}
+#| echo: false
+#| label: fig-04_stars
+#| fig-cap: Reviews for two products with the same mean rating.
+#| fig-height: 2.9
+stars <- tibble(product = rep(c("Product A", "Product B"), each = 5), rating = rep(1:5, 2),
+                n = c(5, 20, 50, 20, 5, 45, 4, 2, 4, 45))
+ggplot(stars, aes(factor(rating), n)) +
+  geom_col(fill = blue, width = 0.7) +
+  facet_wrap(~ product) +
+  labs(x = "Stars", y = "Number of reviews")
+```
+
+Most of the people who bought Product A thought it was all right. With Product B, people either loved it or hated it. Perhaps half of them came broken. The mean and the median are both 3 for each product, and only the graph in @fig-04_stars shows the difference.
+
+:::
+
+### Quantitative variables
+
+For a **quantitative** variable, look at a graph first.
+
+**If the distribution is roughly symmetric with no outliers**, use the mean and standard deviation. They use all of the data, and if the distribution is bell-shaped, the Empirical Rule tells the reader even more.
+
+**If the distribution is skewed or has outliers**, use the median and IQR. If the total is important, give the mean as well.
+
+Keep the pairs together. The standard deviation measures distance from the *mean*, so it doesn't make much sense next to a median.
+
+**If the distribution is bimodal**, no single center will do. Try to find out what the groups are, and summarize each one. If you can't tell what they are, describe the two peaks.
+
+**Counts**, such as the number of doctor visits in a year, are quantitative, but they are often skewed to the right with many zeros. The median may be 0 or 1, which is true but not very informative. It can help to give the percentage of zeros too: "62% had no visits. Among those who had at least one, the median was 2."
+
+::: {.example title="Example 4.33: Incomes, test scores, and opinions"}
+
+Here are three small data sets, each with nine observations.
+
+* **Incomes** (thousands of dollars): 25, 28, 30, 32, 35, 40, 45, 50, 120
+* **Test scores**: 70, 72, 73, 75, 76, 77, 78, 80, 82
+* **Opinions**: Strongly disagree, Disagree, Disagree, Neutral, Neutral, Neutral, Agree, Agree, Strongly agree
+
+| | Mean | Median | Standard deviation | IQR | Mode |
+| --- | :---: | :---: | :---: | :---: | :---: |
+| **Incomes** | 45 | 35 | 29.28 | 18.5 | none |
+| **Test scores** | 75.89 | 76 | 3.86 | 6.5 | none |
+| **Opinions** | | Neutral | | | Neutral |
+
+*Incomes.* The mean is \$10,000 more than the median because of the household that earns \$120,000. The fences are 1.25 and 75.25, so that household is a potential outlier. Report the median and the IQR.
+
+*Test scores.* The mean and the median are nearly the same, and there are no outliers. Report the mean and the standard deviation.
+
+*Opinions.* This variable is ordinal, so we can use the median or the mode, and they are both "Neutral." The percentages in each category would be better than either one.
+
+No income or test score occurs more than once, so neither of those has a mode.
+
+:::
+
+### Reading other people's summaries
+
+You will read many more summaries than you write. Here are a few that deserve a second look.
+
+::: {.example title="Example 4.34: What is missing?"}
+
+*"The average household in the city has a net worth of \$850,000."* Net worth is strongly skewed to the right. If this is the mean, a small number of very rich households could account for most of it. Ask for the median.
+
+*"The median price of a house sold here went up by 10% this year."* This doesn't have to mean that any house became more valuable. If fewer small houses were sold this year than last year, the median would go up even if every house had the same value as before.
+
+*"Patients stay in the hospital for an average of 5 days."* There is no measure of spread. Does nearly everyone stay for 4 to 6 days, or do most people go home after 1 day while a few stay for a month?
+
+*"Our graduates earn an average of \$95,000."* Graduates in which year? How many of them answered the survey? Did the ones without a job count as \$0, or were they left out? A summary can't be better than the data behind it.
+
+*"The mean satisfaction score rose from 4.1 to 4.2."* On a scale of 1 to 5, that is a small change. We would need to know how many people answered and how much the score usually moves around.
+
+:::
+
+### Writing a summary
+
+A good summary has a measure of center, a measure of spread, the number of observations, and the units, all in the context of the problem. Mention the shape and anything unusual.
+
+* *Weak:* "The mean is 34.2 and the standard deviation is 6.1."
+* *Better:* "The 85 patients waited a mean of 34.2 minutes (SD = 6.1 minutes). The distribution was roughly symmetric with no outliers."
+
+Don't give more decimal places than the data can support. If times were recorded to the nearest minute, reporting a mean of 34.2174 minutes suggests a precision that isn't there. One more decimal place than the data is a good rule.
+
+### Things to watch out for
+
+#### Summaries can't replace a graph
+
+It is possible to make data sets that look completely different and have the same mean, standard deviation, and median. If you could do only one thing with a new data set, it should be a graph.
+
+#### Your software doesn't know what the numbers mean
+
+If categories are stored as numbers (1 = single, 2 = married, 3 = divorced), most software will treat the column as quantitative and report a "mean marital status." You have to tell it what kind of variable it is.
+
+#### Dropping the zeros
+
+"People who gave to the charity gave an average of \$50" and "people gave an average of \$2" can both describe the same data. The first leaves out everyone who gave nothing. Check who was included.
+
+#### Comparing a mean with a median
+
+If one report gives the *mean* salary for one city and another gives the *median* salary for a second city, you can't compare them. For skewed data, the mean will be larger even if the two cities are exactly the same.
+
+### Working in JMP
+
+* JMP chooses its output based on the **modeling type** of each column. Look at the small icon next to the column's name in the *Columns* panel on the left side of the data table. Click on it to change the type to *Continuous*, *Ordinal*, or *Nominal*.
+
+* For **nominal** and **ordinal** columns, **Analyze → Distribution** gives a bar chart and a table of frequencies. It doesn't give a mean or a median.
+
+* For **continuous** columns, it gives a histogram, a boxplot, quantiles, and summary statistics.
+
+* To get the median of an ordinal variable that is coded with numbers, change its modeling type to *Continuous* first and read it from the *Quantiles* table. (Ignore the mean and standard deviation.)
+
+### Recap
+
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Binary variable** | A categorical variable with exactly two categories; if coded as 0 and 1, its mean is the proportion of 1s. |
+| **Likert scale** | An ordinal scale of agreement or satisfaction, such as *strongly disagree* to *strongly agree*. |
+| **Mean and standard deviation** | Use together for quantitative data that are roughly symmetric with no outliers. |
+| **Median and IQR** | Use together for quantitative data that are skewed or have outliers. |
+| **Percentages and mode** | Use for categorical data. |
+| **Modeling type** | JMP's name for the type of a variable: continuous, ordinal, or nominal. |
+
+### Check your understanding
+
+::: {.callout-note collapse="false" title="Problems"}
+
+1. A health care researcher records the number of emergency room visits last year for 50 people. Most had 0 to 2 visits, and a few had 5 or more. Which measures of center and spread would you report? Why?
+
+2. A survey asks 300 people to rate their satisfaction from 1 (very dissatisfied) to 5 (very satisfied). The mean is 3.9, the median is 4, and the mode is 4. Which would you use to describe typical satisfaction? Why might the mean be misleading?
+
+3. For the household incomes in a city, the mean is \$65,000, the median is \$45,000, the standard deviation is \$40,000, and the IQR is \$20,000.
+
+    a) What does the difference between the mean and the median tell you about the distribution?
+    b) Which measures of center and spread would you report? Why?
+
+4. A manufacturer tracks the number of defective items in each batch. The mean is 2.3 and the median is 1. What does this tell you about the distribution? Which one would you use to describe a typical batch? Which one would you use to predict the total number of defective items in the next 500 batches?
+
+5. Why doesn't it make sense to find the mean of ZIP codes or serial numbers? How could you summarize them?
+
+6. For each variable, name a good measure of center, a good measure of spread (if there is one), and a good graph.
+
+    a) The type of car driven by each of 200 commuters
+    b) The birth weights of 500 full-term babies
+    c) The number of followers of 1,000 social media accounts
+    d) The highest level of education completed by 300 adults
+
+7. A gym reports that the mean age of its members is 45. A histogram shows one peak at about 22 and another at about 67. Write a better summary.
+
+8. In a data set, 1 means that a patient smokes and 0 means that they don't. The mean of this column is 0.18. What does that tell you?
+
+9. Rewrite this summary so that it is more useful: "Average = 12.48291, n is large."
+
+:::
+
+::: {.callout-tip collapse="true" title="Solutions"}
+
+1. The median and IQR. The counts are skewed to the right, and the few people with many visits would pull the mean above what is typical.
+
+2. The median or the mode, both of which are 4. The variable is ordinal, and the mean assumes that the steps between the ratings are all equal. Giving the percentage for each rating would be best.
+
+3. (a) The mean is much larger, so the distribution is probably skewed to the right, with a few very high incomes. (b) The median and IQR, because they describe typical households and aren't affected much by the highest incomes.
+
+4. The distribution is probably skewed to the right: many batches have 0 or 1 defective items, and a few have a lot. The median describes a typical batch. For a total, use the mean: $500 \times 2.3 = 1150$ defective items.
+
+5. They are labels, not amounts, so adding them has no meaning. You could give the number or percentage of cases for each ZIP code, or the most common ones.
+
+6. (a) Mode, no measure of spread, bar chart. (b) Birth weights of full-term babies are close to bell-shaped, so use the mean and standard deviation with a histogram. (c) A few accounts have an enormous number of followers, so use the median and IQR with a histogram or boxplot. (d) Ordinal, so use the median or mode with a bar chart in the natural order.
+
+7. Something like this: "The members fall into two age groups, one centered at about 22 and the other at about 67. Few members are near the mean of 45." The percentage of members in each group would also be helpful.
+
+8. The proportion of patients who smoke is 0.18, or 18%.
+
+9. There are many good answers, but any of them need the units, the context, the actual number of observations, a measure of spread, and sensible rounding. For example: "The 2,400 customers spent a mean of \$12.48 (SD = \$3.10)."
+
+:::

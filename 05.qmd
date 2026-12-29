@@ -1,784 +1,1615 @@
 # Probability Concepts
 
+```{r}
+#| echo: false
+library(tidyverse)
+theme_set(theme_minimal() + theme(panel.spacing.x = unit(1.4, "lines")))
+
+blue <- "#2c7fb8"
+orange <- "#d95f0e"
+
+# shaded Venn diagrams: rule(a, b) says which points to shade
+venn <- function(panels, labels = c("A", "B")) {
+  rad <- \(p) if (is.null(p[["r"]])) 1 else p[["r"]]
+  grid <- expand_grid(x = seq(-2, 2, 0.01), y = seq(-1.35, 1.35, 0.01))
+  th <- seq(0, 2 * pi, length.out = 200)
+  shade <- imap_dfr(panels, \(p, nm) {
+    a <- (grid$x - p$xa)^2 + grid$y^2 <= rad(p)^2
+    b <- if (is.null(p$xb)) rep(FALSE, nrow(grid)) else (grid$x - p$xb)^2 + grid$y^2 <= rad(p)^2
+    grid[p$rule(a, b), ] |> mutate(panel = nm)
+  })
+  circ <- imap_dfr(panels, \(p, nm) {
+    ctr <- c(p$xa, p$xb)
+    map_dfr(seq_along(ctr), \(i) tibble(x = ctr[i] + rad(p) * cos(th), y = rad(p) * sin(th), id = i, panel = nm))
+  })
+  labs <- imap_dfr(panels, \(p, nm) {
+    ctr <- c(p$xa, p$xb)
+    off <- if (length(ctr) == 1 || rad(p) < 1) 0 else c(-0.45, 0.45)
+    tibble(x = ctr + off, y = 0, t = labels[seq_along(ctr)], panel = nm)
+  })
+  lev <- names(panels)
+  f <- \(d) mutate(d, panel = factor(panel, levels = lev))
+  ggplot() +
+    geom_raster(data = f(shade), aes(x, y), fill = "#a6cde3") +
+    geom_path(data = f(circ), aes(x, y, group = id)) +
+    geom_text(data = f(labs), aes(x, y, label = t), size = 5) +
+    annotate("rect", xmin = -2, xmax = 2, ymin = -1.35, ymax = 1.35, fill = NA, color = "gray40") +
+    facet_wrap(~ panel, nrow = 1) +
+    coord_equal() +
+    theme_void() +
+    theme(strip.text = element_text(size = 11, margin = margin(b = 5)),
+          panel.spacing.x = unit(1, "lines"))
+}
+
+# two-stage tree diagram
+tree_plot <- function(n1, p1, n2, p2, out, col = c(orange, blue)) {
+  y1 <- c(1.5, -1.5)
+  y2 <- c(2.2, 0.8, -0.8, -2.2)
+  seg <- tibble(x = c(0, 0, 1, 1, 1, 1), y = c(0, 0, 1.5, 1.5, -1.5, -1.5),
+                xe = c(1, 1, 2, 2, 2, 2), ye = c(y1, y2), p = c(p1, p2))
+  ggplot() +
+    geom_segment(data = seg, aes(x, y, xend = xe, yend = ye), color = "gray50") +
+    geom_label(data = seg, aes((x + xe) / 2, (y + ye) / 2, label = p), size = 3.6, linewidth = 0, fill = "white") +
+    geom_label(aes(1, y1, label = n1), fill = col, color = "white", size = 3.8) +
+    geom_label(aes(2, y2, label = n2), fill = rep(col, 2), color = "white", size = 3.8) +
+    geom_text(aes(2.32, y2, label = out), hjust = 0, size = 3.7) +
+    scale_x_continuous(limits = c(-0.05, 3.75)) +
+    scale_y_continuous(limits = c(-2.5, 2.5)) +
+    theme_void()
+}
+```
+
 ## Basic Probability Rules {#sec-05_01}
 
 > "The theory of probabilities is at bottom nothing but common sense reduced to calculus." – Pierre‑Simon Laplace
 
+In @sec-01_01, somebody claimed to have a coin that lands on heads 90% of the time. To decide whether to believe it, we asked how likely the flips we saw would be if the coin were fair. That is a question about probability, and nearly every method in the second half of this book asks a question like it.
 
-When people say “there’s a 70 percent chance of rain” or that a team has “even odds” of winning, they’re using probability to express how likely an outcome seems.  In statistics, we give that vague notion a precise meaning.  A **probability** is a number between 0 and 1 that measures how often we expect an event to occur in the long run.  
+A **probability** is a number between 0 and 1 that measures how likely something is to happen. A probability of 0 means that it can't happen, and a probability of 1 means that it is certain. We can write a probability as a decimal (0.25), a fraction (1/4), or a percentage (25%).
 
-A probability of 0 means the event can never happen, a probability of 1 means it is certain, and values in between describe varying degrees of likelihood.
+### Experiments, outcomes, and events
 
-### Experiments, outcomes and sample spaces
+In probability, an **experiment** is anything with a result that we can't know in advance. (This is a much broader meaning than in @sec-02_02, where an experiment had to have treatments.) Flipping a coin is an experiment. So is waiting to see how many customers come into a store tomorrow.
 
-Probability always starts with an **experiment**—a repeatable situation whose result is not predetermined.  
+Each possible result is an **outcome**. The set of all possible outcomes is the **sample space**, written $S$.
 
-Flipping a coin, rolling a die or drawing a card are familiar examples.  Each trial produces an *outcome*, and the set of all possible outcomes is called the **sample space**.  
+* Flip a coin: $S=\{\text{H},\text{T}\}$
+* Roll a six-sided die: $S=\{1,2,3,4,5,6\}$
+* Count the customers tomorrow: $S=\{0,1,2,3,\ldots\}$
+* Measure tomorrow's high temperature: $S$ is a whole interval of numbers
 
-We often use $S$ to denote the sample space.  For instance, when you flip one fair coin, the sample space is $S=\{\text{H},\text{T}\}$; when you roll a six‑sided die, $S=\{1,2,3,4,5,6\}$.
+An **event** is a set of outcomes from the sample space. We usually name events with capital letters. For one roll of a die, let $A$ be the event that the roll is even. Then $A=\{2,4,6\}$. We say that $A$ *occurs* if the outcome is any one of these. The probability that $A$ occurs is written $P(A)$.
 
-It is essential to describe the sample space clearly because the probability of any event is computed relative to it.  In practice, the sample space can be finite (like the faces of a die) or infinite (like all possible real‑valued measurements of temperature).  Identifying $S$ helps us keep track of what outcomes are possible before we assign probabilities.
+### Equally likely outcomes
 
-### Events and interpretations of probability
-
-An **event** is any subset of the sample space.  Events can be simple (containing one outcome) or compound (containing several outcomes).  
-
-Let $A$ be the event that a die roll is even.  Then $A=\{2,4,6\}$, which contains three outcomes from the sample space $S=\{1,2,3,4,5,6\}$.  
-
-The *probability* of an event $A$, written **$P(A)$**, quantifies how likely $A$ is to occur. 
-
-When the outcomes in $S$ are equally likely (as with a fair die or fair coin), the *classical* probability of $A$ is
+If all of the outcomes in the sample space are equally likely, we can find probabilities by counting:
 
 $$
-P(A) = \frac{\text{number of outcomes in }A}{\text{number of outcomes in }S}\,.
+P(A) = \frac{\text{number of outcomes in }A}{\text{number of outcomes in }S}
 $$
 
-In the die example above, there are three even numbers out of six, so $P(A)=3/6=0.5$.  This agrees with our intuition that even and odd numbers are equally likely on a fair die.
+For a fair die, three of the six outcomes are even, so $P(\text{even})=3/6=0.5$.
 
-Probability has several interpretations.  In the **frequentist** view, $P(A)$ is the *long‑run relative frequency* of $A$—the fraction of times $A$ occurs if we repeat the experiment many times under identical conditions.  For example, the probability of flipping a head on a fair coin is 0.5 because, in the long run, about half of the flips will show heads.  
+This formula works *only* when the outcomes are equally likely. That is true for fair coins, fair dice, well-shuffled cards, and people chosen by a simple random sample. It isn't true for most other things. Tomorrow it will either rain or not rain. That is two outcomes, but it doesn't make the chance of rain 50%.
 
-:::{.example title="Example 5.1: Rolling a six-sided die"}
+::: {.example title="Example 5.1: The sum of two dice"}
 
-Suppose we rolled a six-sided die 20 times. Using the idea of equally likely outcomes, the probability of rolling a six is
-$$
-\begin{align}
-P(6)=&\frac{1}{6}\\
-\approx& 0.167
-\end{align}
-$$
-Let's see how many times we get a six when rolling the die 20 times.
+Roll two dice and add them. The sum can be anything from 2 to 12, which is 11 possible values. Is the probability of getting a 7 equal to 1/11?
 
+No, because the 11 sums aren't equally likely. To use the counting formula, we need a sample space in which the outcomes *are* equally likely. Imagine that one die is red and the other is white. There are 6 results for the red die and 6 for the white die, which gives 36 equally likely pairs. @fig-05_twodice shows the sum for each pair.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
-
-
-set.seed(1004)
-rolls = sample(1:6, 20, replace=T)
-
-knitr::kable(t(rolls))
-
+#| label: fig-05_twodice
+#| fig-cap: The 36 equally likely outcomes for two dice. The number in each square is the sum.
+#| fig-height: 3.8
+expand_grid(red = 1:6, white = 1:6) |>
+  mutate(s = red + white, seven = s == 7) |>
+  ggplot(aes(red, white, fill = seven)) +
+  geom_tile(color = "white", linewidth = 1.2) +
+  geom_text(aes(label = s, color = seven), size = 4.5) +
+  scale_fill_manual(values = c("#dcebf5", orange)) +
+  scale_color_manual(values = c("black", "white")) +
+  scale_x_continuous(breaks = 1:6) +
+  scale_y_continuous(breaks = 1:6) +
+  coord_equal() +
+  labs(x = "Red die", y = "White die") +
+  theme(legend.position = "none", panel.grid = element_blank())
 ```
 
-We see that we rolled a six 2 out of the 20 times. The relative frequency is thus
-$$
-\frac{\text{number of sixes}}{\text{number of rolls}}=\frac{2}{20}=0.1
-$$
+Six of the 36 squares have a sum of 7, so $P(7) = 6/36 = 1/6$. Only one has a sum of 2, so $P(2) = 1/36$. A sum of 7 is six times as likely as a sum of 2.
 
-Let's look at a bar chart for all of the rolls:
-```{r}
-#| echo: false
-
-
-library(tidyverse)
-
-x = tibble(rolls = rolls)
-
-ggplot(x, aes(x=rolls))+
-  geom_bar()+
-  xlab("value rolled")+
-  ggtitle("Number of each values when rolling die 20 times")
-
-```
-
-Let's now roll the die 1,000 times:
-
-```{r}
-#| echo: false
-
-
-library(tidyverse)
-set.seed(1004)
-rolls = sample(1:6, 1000, replace=T)
-x = tibble(rolls = rolls)
-
-prop6 = sum(rolls==6)
-
-ggplot(x, aes(x=rolls))+
-  geom_bar()+
-  xlab("value rolled")+
-  ggtitle("Number of each values when rolling die 1,000 times")
-
-```
-
-
-The number of times we rolled each value is a little more even. Focusing only on six, we have
-$$
-\frac{\text{number of sixes}}{\text{number of rolls}}=\frac{`r prop6`}{1000}=`r prop6/1000`
-$$
-which is close to the theoretical proportion of $1/6\approx 0.167$
-
-We can keep increasing the number of times we roll the die and we will see the number of each value "even out" across all values:
-```{r}
-#| echo: false
-
-library(tidyverse)
-set.seed(1004)
-rolls = sample(1:6, 1000000, replace=T)
-x = tibble(rolls = rolls)
-
-prop6 = sum(rolls==6)
-
-ggplot(x, aes(x=rolls))+
-  geom_bar()+
-  xlab("value rolled")+
-  ggtitle("Number of each values when rolling die 1,000,000 times")
-
-```
-
-Each value will converge to the theoretical value of $1/6$.
-
+What if the dice are the same color? The dice don't know what color they are. A red 3 with a white 4 and a red 4 with a white 3 are still two different ways to get a 7, whether or not you can tell them apart.
 
 :::
 
-:::{.example title="Example 5.2: Flipping a coin"}
+### Probability in the long run
 
+What does it mean to say that the probability of rolling a six is 1/6? It doesn't mean that every six rolls will have exactly one six. It tells us what happens over a very large number of rolls.
 
-Suppose we flip a coin many times and track the proportion of heads over time.  Early on, the proportion jumps around; as the number of flips grows, it tends to settle near the true probability of 0.5.  
+::: {.example title="Example 5.2: Rolling a six-sided die"}
+
+We rolled a die 20 times (on a computer). Here are the results.
 
 ```{r}
 #| echo: false
-#| message: false
-#| warning: false
+set.seed(1004)
+cat(sample(1:6, 20, replace = TRUE), sep = ", ")
+```
 
+There are 2 sixes in 20 rolls. The relative frequency is $2/20 = 0.10$, which is not very close to $1/6 \approx 0.167$. There were also 6 threes and only one 4.
 
+Then we did it with 1,000 rolls, and again with 1,000,000 rolls.
+
+```{r}
+#| echo: false
+#| label: fig-05_die
+#| fig-cap: Proportion of rolls that gave each value. The dashed line is at 1/6.
+#| fig-height: 3
+#| fig-width: 7.5
+die <- map_dfr(c(20, 1000, 1e6), \(n) {
+  set.seed(1004)
+  tibble(roll = sample(1:6, n, replace = TRUE)) |>
+    count(roll) |>
+    mutate(p = n / sum(n), panel = paste(format(sum(n), big.mark = ",", scientific = FALSE), "rolls"))
+}) |>
+  mutate(panel = fct_inorder(panel))
+ggplot(die, aes(roll, p)) +
+  geom_col(fill = blue, width = 0.75) +
+  geom_hline(yintercept = 1 / 6, linetype = "dashed", color = "red") +
+  facet_wrap(~ panel) +
+  scale_x_continuous(breaks = 1:6) +
+  labs(x = "Value rolled", y = "Proportion of rolls")
+```
+
+With 1,000 rolls there were 160 sixes, for a proportion of 0.160. With 1,000,000 rolls the proportion was 0.1673. In @fig-05_die, the bars get closer and closer to 1/6.
+
+:::
+
+::: {.example title="Example 5.3: Flipping a coin"}
+
+@fig-05_coin follows the proportion of heads as a coin is flipped 2,000 times. At first it jumps around, because each flip is a large part of the total. After 10 flips, one more head can move the proportion by several percentage points. After 1,000 flips, one more head hardly moves it at all. The proportion settles down near 0.5.
+
+```{r}
+#| echo: false
+#| label: fig-05_coin
+#| fig-cap: The proportion of heads after each of 2,000 flips of a fair coin (simulated).
+#| fig-height: 3.4
 set.seed(100641)
-n_flips <- 2000
-results <- sample(c("H","T"), size = n_flips, replace = TRUE)
-cum_heads <- cumsum(results == "H")
-prop_heads <- cum_heads / seq_along(results)
-library(ggplot2)
-ggplot(data.frame(trial = 1:n_flips, prop_heads = prop_heads), aes(x = trial, y = prop_heads)) +
-  geom_line(color = "#2c7fb8") +
-  geom_hline(yintercept = 0.5, linetype = 2) +
-  labs(x = "Number of flips", y = "Proportion of heads", title = "Convergence of the proportion of heads to 0.5") +
-  theme_minimal()+
-  ylim(0,1)
+flips <- tibble(trial = 1:2000, head = sample(c("H", "T"), 2000, replace = TRUE) == "H") |>
+  mutate(prop = cumsum(head) / trial)
+ggplot(flips, aes(trial, prop)) +
+  geom_line(color = blue) +
+  geom_hline(yintercept = 0.5, linetype = "dashed", color = "red") +
+  scale_y_continuous(limits = c(0, 1)) +
+  scale_x_continuous(labels = scales::comma) +
+  labs(x = "Number of flips", y = "Proportion of heads")
 ```
 
 :::
 
-### Law of Large Numbers
+#### The Law of Large Numbers
 
-In 1689, the Swiss mathematician Jacob Bernoulli proved that as the number of trials increases, the proportion of occurrences of any given outcome approaches a particular number (such as 1/6 or 1/2) in the long run. 
+What we saw in these two examples is not a coincidence. It is a theorem, called the **Law of Large Numbers**:
 
-To show this, he assumed that the outcome of any one trial does not depend on the outcome of any other trial. Bernoulli's result is known as the **Law of Large Numbers**. 
+If the same experiment is repeated many times, and the repetitions don't affect each other, then the proportion of times that an event occurs gets closer and closer to its probability.
 
-We will interpret the probability of an outcome to represent long-run results. This is the frequentist approach to probability.  
+Jacob Bernoulli, a member of a famous family of Swiss mathematicians, worked on the proof for some twenty years. It was published in 1713, eight years after he died.
 
+The Law of Large Numbers gives us a way to *define* probability. Under the **frequentist** interpretation, the probability of an event is the proportion of times it would occur in the long run. This is the interpretation we use in this book. It also gives us a way to *estimate* probabilities that we can't work out by counting. If 312 out of 10,000 flights were canceled, we can estimate that the probability of a cancellation is about 0.031.
 
+::: {.callout-note collapse="true" title="Is there another way to think about probability?"}
 
+Some events can't be repeated. What is the probability that a certain person wins the next election, or that there was once life on Mars? There is no long run for these.
 
-::: {.callout-note collapse="true" title="Frequentist and Subjective probability"}
-Probability can be defined in different ways:
+Under the **subjective** interpretation, a probability measures how strongly a person believes something, based on the information they have. Two reasonable people can have different probabilities for the same event.
 
-* **Frequentist (long‑run relative frequency).** For repeatable experiments, $P(A)$ is the limit of the proportion of times $A$ occurs in a large number of trials.
-* **Subjective.** Probability reflects a personal belief based on available information; two people may assign different probabilities to the same event.
+Both kinds of probability follow the same rules, so everything in this chapter works for either one.
 
-No matter how you interpret it, probability values lie between 0 and 1 and follow certain algebraic rules.
 :::
 
+#### What the Law of Large Numbers doesn't say
 
-### Complements and the complement rule
+Suppose a fair coin has landed on heads five times in a row. Many people feel that tails is now "due." It isn't. The coin has no memory, and the probability of tails on the next flip is still 0.5. The belief that past results have to be balanced out is called the **gambler's fallacy**.
 
-If $A$ is an event, the **complement** of $A$ (denoted $A^c$) consists of all outcomes in $S$ that are **not** in $A$.  In everyday terms, either $A$ happens or it doesn’t, so the probabilities of $A$ and its complement must sum to 1.  This leads to the *complement rule*:
+In a famous night at a casino in Monte Carlo in 1913, a roulette ball landed on black 26 times in a row. As the streak went on, people bet more and more money on red, sure that it had to come soon. They lost millions.
+
+But if the coin doesn't make up for its early heads, how can the proportion get back to 0.5? The early flips don't get *canceled*. They get *swamped*. An extra 5 heads is a lot in 10 flips and almost nothing in 100,000.
+
+```{r}
+#| echo: false
+#| label: fig-05_gap
+#| fig-cap: The same 100,000 flips of a fair coin (simulated), shown two ways.
+#| fig-height: 3.2
+#| fig-width: 7.5
+set.seed(17)
+gap <- tibble(trial = 1:100000, head = rbinom(100000, 1, 0.5)) |>
+  mutate(heads = cumsum(head), `Proportion of heads` = heads / trial,
+         `Heads minus half of the flips` = heads - trial / 2)
+gap |>
+  filter(trial %in% unique(round(exp(seq(log(10), log(1e5), length.out = 1500))))) |>
+  pivot_longer(c(`Proportion of heads`, `Heads minus half of the flips`)) |>
+  mutate(name = fct_inorder(name)) |>
+  ggplot(aes(trial, value)) +
+  geom_line(color = blue) +
+  geom_hline(data = tibble(name = fct_inorder(c("Proportion of heads", "Heads minus half of the flips")),
+                           h = c(0.5, 0)), aes(yintercept = h), linetype = "dashed", color = "red") +
+  facet_wrap(~ name, scales = "free_y") +
+  scale_x_log10(labels = scales::comma) +
+  labs(x = "Number of flips", y = NULL)
+```
+
+In @fig-05_gap, the proportion (left) goes to 0.5. The *count* (right) doesn't settle down at all. It tends to drift farther from an even split as the flips go on. We can see the same thing with the die. After 1,000 rolls, the most common value had come up 56 more times than the least common one. After 1,000,000 rolls, the difference was 1,237. The proportions got closer together while the counts got farther apart.
+
+### Rules for probabilities
+
+Whatever the experiment is, probabilities have to follow two rules.
+
+1. Every probability is between 0 and 1.
+2. The probabilities of all of the outcomes in the sample space add up to 1.
+
+If someone tells you that a probability is 1.3 or $-0.2$, there is a mistake somewhere.
+
+::: {.example title="Example 5.4: Blood types"}
+
+In a (made-up) population, the probabilities for the blood type of a randomly chosen person are
+
+| Type | O | A | B | AB |
+| --- | :---: | :---: | :---: | :---: |
+| **Probability** | 0.45 | 0.40 | 0.11 | ? |
+
+What is the probability of type AB? The four probabilities have to add to 1, so it is $1 - (0.45 + 0.40 + 0.11) = 0.04$.
+
+The outcomes here are not equally likely, so we can't find the probability of an event by counting. Instead, *add the probabilities of the outcomes in the event*. The probability that a person has type A or type B is $0.40 + 0.11 = 0.51$.
+
+:::
+
+### Complements
+
+The **complement** of an event $A$, written $A^c$, is the event that $A$ does *not* occur. Either $A$ occurs or it doesn't, so $P(A) + P(A^c) = 1$. This gives us the **complement rule**:
 
 $$
 P(A^c) = 1 - P(A)
 $$
 
-The complement rule is especially handy for “at least one” problems.  Suppose you toss a fair coin three times and want the probability of getting *at least one head*.  Let $A$ be the event “at least one head” and $A^c$ be “no heads” (all tails). There are eight possible equally likely outcomes in the sample space
-$$
-S=\left\{HHH, HHT, HTH, HTT, THH, THT, TTH, TTT\right\}
-$$
+The rule is simple, but it is one of the most useful in this chapter. Sometimes the probability we want is hard to find, and the probability of its complement is easy. This happens a lot when a problem says "at least one."
 
+::: {.example title="Example 5.5: At least one head"}
 
-There is only one outcome with no heads—TTT—so $P(A^c)=1/8$.  
+Flip a fair coin three times. What is the probability of getting at least one head?
 
-By the complement rule, $P(A)=1-1/8=7/8$.
-
-
-### Unions, intersections and the addition rule
-
-When you combine events, you need to think about unions and intersections.  The **union** of two events $A$ and $B$ (written $A\cup B$) contains outcomes that are in $A$ or in $B$ (or in both).  
-
-The **intersection** of $A$ and $B$ (written $A\cap B$) contains outcomes that are in *both* $A$ and $B$.  The probability of the union is given by the *general additive rule*:
+There are eight equally likely outcomes:
 
 $$
-P(A\cup B) = P(A) + P(B) - P(A\cap B)\,.
+S=\{HHH, HHT, HTH, HTT, THH, THT, TTH, TTT\}
 $$
 
-::: {.example title = "Example 5.3: Additive rule"}
-
-Imagine a survey of 200 students about their beverage preferences:
-
-* 120 students like *coffee*.
-* 90 students like *tea*.
-* 60 students like *both* coffee and tea.
-
-Define event $C$ = “student likes coffee” and event $T$ = “student likes tea.”  Then
-
-* $P(C) = 120/200 = 0.60$
-* $P(T) = 90/200 = 0.45$
-* $P(C\cap T) = 60/200 = 0.30$
-
-The probability that a randomly chosen student likes *either coffee or tea (or both)* is
+"At least one head" includes one, two, or three heads. Its complement is "no heads," which is only one outcome, TTT. So
 
 $$
-\begin{align*}
-P(C\cup T) =& P(C) + P(T) - P(C\cap T)\\
-           =& 0.60 + 0.45 - 0.30\\
-           =& 0.75
-\end{align*}
-$$
-
-So 75% of students like at least one of the two beverages.
-
-Notice that this formula counts how many like coffee ($P(C)$). Then it adds how many like tea ($P(T)$). When these two are added together, the students who like both coffee and tea are added twice: once in $P(C)$ and again in $P(T)$. Therefore, those students must be subtracted off one time. That is why we subtract off the intersection $P(C\cap T)$. 
-
-:::
-
-
-
-### Mutually Exclusive
-
-If $A$ and $B$ are **mutually exclusive** (also called disjoint)—meaning they have no outcomes in common—then $P(A\cap B)=0$ and the rule simplifies to $P(A\cup B)=P(A)+P(B)$.  A simple example involves rolling a die.  Let $A$ be “rolling a 2” and $B$ be “rolling an odd number.”  These events are disjoint because 2 is even, so 
-$$
-P(A\cup B)=P(\text{2})+P(\text{odd})=1/6+3/6=2/3
-$$
-
-
-::: {.example title="Example 5.4: Hospital patients"}
-
-Hospital records show that 12% of all patients are admitted for surgical treatment,
-16% are admitted for obstetrics, and 2% receive both obstetrics and surgical
-treatment. 
-
-If a new patient is admitted to the hospital, what is the probability that the
-patient will be admitted for surgery, for obstetrics, or for both?
-
-Let $A=\{\text{A patient admitted to the hospital receives surgical treatment.}\}$ \
-and $B=\{\text{A patient admitted to the hospital receives obstetrics treatment.}\}$
-
-We have
-$$
-P(A) = 0.12\qquad P(B) = 0.16\qquad P(A\cap B) = 0.02
-$$
-Since some patients receives both surgical and obstetrics treatments, these events are *not* mutually exclusive.  The general addition rule gives
-
-$$
-\begin{align*}
-P(A\cup B) &= P(A) +  P(B) -P(A\cap B) \\
-& = 0.12+.016-.02\\
-& = 0.26
-\end{align*}
-$$
-
-Thus, 26% of all patients admitted to the hospital receive either surgical treatment,
-obstetrics treatment, or both.
-
-:::
-
-
-### Probability from contingency tables
-
-Given a contingency table where the data is displayed by two categorical variables, we can estimate the probabilities by using the frequencies in the cells. 
-
-:::{.example title="Example 5.5: PE blood test"}
-
-The table below involves diagnosing **pulmonary embolism (PE)** using a *D‑dimer* blood test.  In a group of 10,000 patients suspected of PE, a perfusion scan was used as the gold‑standard diagnostic.  Of the 1000 individuals who actually had PE, the D‑dimer test was positive in 700 cases (and negative in 300); of the 9000 individuals without PE, the test was negative in 7700 cases (and positive in 1300).  Thus 2000 people had a positive D‑dimer test result, but only 700 of them truly had PE.
-
-| Pulmonary‐embolism status  | D‑dimer positive    | D‑dimer negative   | Total |
-| ----------------------------------------- | ------------------- | ------------------ | ----- |
-| Pulmonary embolism present           | 700    | 300  | 1000    |
-| Pulmonary embolism absent             | 1300  | 7700  | 9000    |
-| Total                                 | 2000                  | 8000                 | 10000   |
-
-We can estimate probabilities by taking the frequencies in the cells and dividing by the total number of patients (10,000). For example, the probability that a patient had a pulmonary embolism is 
-$$
-P(PE)=\frac{1000}{10000}=0.1
-$$
-
-
-The probability that a patient pas a pulmonary embolism and is D-dimer positive is
-$$
-P(PE\cap \text{D-dimer positive})=\frac{700}{10000}=0.07
-$$
-
-
-For an union, we can apply the additive rule. For example, the probaility that a patient has a pulmonary embolism or has a D-dimer positive result is
-$$
-\begin{align*}
-P(PE\cup \text{D-dimer positive})=&P(PE)+P(\text{D-dimer positive})-P(PE\cap \text{D-dimer positive})\\
-=&\frac{1000}{10000}+\frac{2000}{10000}-\frac{700}{10000}\\
-=&\frac{2300}{10000}\\
-=& 0.23
-\end{align*}
+P(\text{at least one head})=1-P(\text{no heads}) = 1 - \frac{1}{8} = \frac{7}{8}
 $$
 
 :::
 
+Be careful to find the right complement. The complement of "at least one" is "none." It is not "all," and it is not "exactly one." The complement of "more than 3" is "3 or fewer."
+
+### Combining events
+
+There are two ways to combine two events $A$ and $B$.
+
+* The **intersection**, $A\cap B$, is the event that *both* $A$ and $B$ occur. We read it as "$A$ and $B$."
+* The **union**, $A\cup B$, is the event that $A$ occurs, or $B$ occurs, or both do. We read it as "$A$ or $B$."
+
+In a **Venn diagram**, the box is the sample space and each circle is an event. @fig-05_venn shows the events we have seen so far.
+
+```{r}
+#| echo: false
+#| label: fig-05_venn
+#| fig-cap: Venn diagrams for a complement, an intersection, and a union.
+#| fig-height: 2.2
+#| fig-width: 7.5
+venn(list("Complement: not A" = list(xa = 0, xb = NULL, rule = \(a, b) !a),
+          "Intersection: A and B" = list(xa = -0.55, xb = 0.55, rule = \(a, b) a & b),
+          "Union: A or B" = list(xa = -0.55, xb = 0.55, rule = \(a, b) a | b)))
+```
+
+In everyday English, "or" sometimes means one or the other but not both ("soup or salad"). In probability, "or" always includes both.
+
+### The addition rule
+
+The probability of a union is given by the **addition rule**:
+
+$$
+P(A\cup B) = P(A) + P(B) - P(A\cap B)
+$$
+
+::: {.example title="Example 5.6: Coffee and tea"}
+
+In a survey of 200 students, 120 like coffee, 90 like tea, and 60 like both. If we choose one of these students at random, what is the probability that the student likes coffee or tea?
+
+Let $C$ be the event that the student likes coffee and $T$ be the event that the student likes tea. Then
+
+$$
+P(C) = \frac{120}{200} = 0.60 \qquad P(T) = \frac{90}{200} = 0.45 \qquad P(C\cap T) = \frac{60}{200} = 0.30
+$$
+
+and
+
+$$
+P(C\cup T) = 0.60 + 0.45 - 0.30 = 0.75
+$$
+
+Why do we subtract? If we only add 0.60 and 0.45, we get 1.05, which can't be a probability. The 60 students who like both were counted twice, once with the coffee drinkers and once with the tea drinkers. Subtracting 0.30 takes out the extra count.
+
+```{r}
+#| echo: false
+#| label: fig-05_coffee
+#| fig-cap: Drink preferences of 200 students.
+#| fig-height: 2.8
+th <- seq(0, 2 * pi, length.out = 200)
+ggplot() +
+  geom_polygon(aes(-0.55 + cos(th), sin(th)), fill = blue, alpha = 0.35, color = "black") +
+  geom_polygon(aes(0.55 + cos(th), sin(th)), fill = orange, alpha = 0.35, color = "black") +
+  annotate("rect", xmin = -2.1, xmax = 2.1, ymin = -1.4, ymax = 1.4, fill = NA, color = "gray40") +
+  annotate("text", x = c(-1, 0, 1, 1.8), y = c(0, 0, 0, -1.15), label = c(60, 60, 30, 50), size = 5) +
+  annotate("text", x = c(-1.35, 1.35), y = 1.15, label = c("Coffee", "Tea"), size = 4.5) +
+  coord_equal() +
+  theme_void()
+```
+
+In @fig-05_coffee, the students are split into groups that don't overlap. Start from the middle when you fill in a diagram like this. There are 60 who like both, so $120 - 60 = 60$ like only coffee and $90 - 60 = 30$ like only tea. That makes 150 who like at least one, and $150/200 = 0.75$, the same answer as before. The other 50 like neither.
+
+:::
+
+::: {.example title="Example 5.7: Airline extras"}
+
+An airline finds that 30% of its passengers pay to check a bag, 22% pay to board early, and 9% pay for both. What is the probability that a randomly chosen passenger pays for at least one of these? What is the probability that a passenger pays for neither?
+
+Let $B$ be the event that the passenger checks a bag and $E$ be the event that the passenger boards early.
+
+$$
+P(B \cup E) = 0.30 + 0.22 - 0.09 = 0.43
+$$
+
+So 43% of passengers pay for at least one of the extras. "Neither" is the complement of "at least one," so its probability is $1 - 0.43 = 0.57$.
+
+:::
+
+### Mutually exclusive events
+
+Two events are **mutually exclusive** (or *disjoint*) if they can't both occur. In a Venn diagram, their circles don't overlap (@fig-05_disjoint).
+
+```{r}
+#| echo: false
+#| label: fig-05_disjoint
+#| fig-cap: Mutually exclusive events have no outcomes in common.
+#| fig-height: 2
+#| fig-width: 5
+venn(list("Mutually exclusive" = list(xa = -0.95, xb = 0.95, r = 0.8, rule = \(a, b) a | b),
+          "Not mutually exclusive" = list(xa = -0.55, xb = 0.55, rule = \(a, b) a | b)))
+```
+
+If $A$ and $B$ are mutually exclusive, then $P(A\cap B)=0$, and the addition rule becomes
+
+$$
+P(A\cup B)=P(A)+P(B)
+$$
+
+For one roll of a die, "rolling a 2" and "rolling an odd number" are mutually exclusive, since 2 is even. So
+
+$$
+P(2 \text{ or odd})=\frac{1}{6}+\frac{3}{6}=\frac{4}{6} = \frac{2}{3}
+$$
+
+The simple version works for more than two events, as long as *no two* of them can happen together. This is what we did when we added the probabilities for blood types A and B.
+
+If you aren't sure whether two events are mutually exclusive, use the full addition rule. It always works. If the events turn out to be mutually exclusive, you will just be subtracting 0.
+
+### Probabilities from two-way tables
+
+A two-way table (@sec-03_01) gives us counts for two categorical variables. If we choose one of the cases at random, we can read the probabilities from the table.
+
+::: {.example title="Example 5.8: A blood test for pulmonary embolism"}
+
+A **pulmonary embolism (PE)** is a blood clot in the lungs. A D-dimer blood test can help to find one. The table shows the results for 10,000 patients who were suspected of having a PE. Whether they really had one was determined later by a more accurate scan. (These numbers are for illustration.)
+
+| | D-dimer positive | D-dimer negative | Total |
+| --- | :---: | :---: | :---: |
+| **PE present** | 700 | 300 | 1,000 |
+| **PE absent** | 1,300 | 7,700 | 9,000 |
+| **Total** | 2,000 | 8,000 | 10,000 |
+
+Choose one of these patients at random. The probability that the patient has a PE uses a *row total*:
+
+$$
+P(\text{PE})=\frac{1000}{10000}=0.10
+$$
+
+The probability that the patient has a PE *and* tests positive uses a single *cell*:
+
+$$
+P(\text{PE}\cap \text{positive})=\frac{700}{10000}=0.07
+$$
+
+The probability that the patient has a PE *or* tests positive uses the addition rule:
+
+$$
+P(\text{PE}\cup \text{positive})=\frac{1000}{10000}+\frac{2000}{10000}-\frac{700}{10000}=\frac{2300}{10000} = 0.23
+$$
+
+We can check this by adding the three cells that qualify: $700 + 300 + 1300 = 2300$.
+
+:::
+
+These are exact probabilities for choosing one of the 10,000 patients in the table. If we want to use them as estimates for *other* patients, then these patients have to represent the ones we care about. This group was already suspected of having a PE. The 0.10 would be far too high for people walking down the street.
+
+### Things to watch out for
+
+#### "And" can't be more likely than its parts
+
+The probability that $A$ and $B$ both occur can never be larger than $P(A)$ or $P(B)$, because every time both occur, each one does. Yet our intuition often gets this wrong.
+
+Suppose Dana is quiet, loves books, and is very organized. Which is more likely: that Dana is a salesperson, or that Dana is a salesperson who belongs to a book club? Many people choose the second one because it fits the description better. It can't be. Everyone who is a salesperson in a book club is also a salesperson.
+
+#### Adding when events overlap
+
+If the chance of rain is 60% on Saturday and 60% on Sunday, the chance of rain this weekend is not 120%. It could rain on both days. We need $P(\text{Saturday and Sunday})$ before we can go any further.
+
+#### "50-50 because there are two possibilities"
+
+You either win the lottery or you don't. Having two outcomes doesn't make them equally likely. Before you use the counting formula, ask why the outcomes should be equally likely.
+
+#### Unlikely things happen all of the time
+
+An event with a probability of one in a million isn't likely to happen to *you* today. In a country of 330 million people, it will happen to about 330 people. After something strange has happened, it is easy to be amazed that it happened. Remember to ask how many chances it had.
+
+#### Odds and probabilities
+
+Gamblers often use **odds** in place of probabilities. If the odds *against* a horse are "4 to 1," the horse is expected to lose 4 times for every time it wins. That is 1 win in 5 races, so the probability of winning is $1/5 = 0.20$, not 1/4. "Even odds" are 1 to 1, a probability of 0.5.
+
+#### A probability can't be proved wrong by one result
+
+If a forecast says that there is a 70% chance of rain and it stays dry, the forecast wasn't necessarily wrong. An event with a probability of 0.3 happens fairly often. To judge the forecaster, look at all of the days with a 70% forecast. It should have rained on about 70% of them.
 
 ### Working in JMP
 
-Although this book emphasizes concepts, it’s worth noting how you can explore probability in JMP.  The **Distribution Calculator** (under **Help → Probability Calculator**) lets you compute probabilities and quantiles for many distributions without writing formulas.  For custom experiments like coin tosses or die rolls, you can simulate data by adding a column of random values: use **Rows → Add Rows** to create the desired number of trials, add a column with a formula such as `Random Integer(1,6)` for die rolls, and then use **Analyze → Distribution** to summarise the results.  This empirical approach reinforces the frequentist idea that probabilities emerge from long‑run relative frequencies.
+* To find probabilities for many of the distributions we will use later, open the calculator under **Student → Applets → Distribution Calculator** (in the Student Edition). We will use it in Chapters 6 and 7.
+
+* To simulate rolls of a die, make a new data table. Choose **Rows → Add Rows** and enter the number of rolls. Then right-click the column heading, choose **Formula**, and enter `Random Integer(1, 6)`. Use **Analyze → Distribution** to see the results. (Set the modeling type to *Nominal* to get a bar chart with the proportion for each value.)
+
+* Try it with 20 rows, and then with 10,000 rows, to see the Law of Large Numbers for yourself.
 
 ### Recap
 
-| **Keyword**                       | **Definition**                                                                                                      |
-|-----------------------------------|---------------------------------------------------------------------------------------------------------------------|
-| **Probability**                   | A number between 0 and 1 measuring how likely an event is to occur.                        |
-| **Experiment**                    | A repeatable process with uncertain outcome (e.g., flipping a coin, rolling a die).                                |
-| **Outcome**                       | A single possible result of an experiment; elements of the sample space.                                           |
-| **Sample space**                  | The set of all possible outcomes of an experiment.                                       |
-| **Event**                         | A subset of the sample space; may include one or many outcomes.                          |
-| **Frequentist interpretation**    | Defines probability as the long‑run relative frequency of an event in repeated trial.   |
-
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Probability** | A number between 0 and 1 that measures how likely an event is. |
+| **Experiment** | Anything with a result that can't be known in advance. |
+| **Outcome** | A single possible result of an experiment. |
+| **Sample space ($S$)** | The set of all possible outcomes. |
+| **Event** | A set of outcomes. |
+| **Law of Large Numbers** | As an experiment is repeated, the proportion of times an event occurs gets closer to its probability. |
+| **Frequentist interpretation** | A probability is a long-run proportion. |
+| **Subjective interpretation** | A probability is a degree of belief. |
+| **Gambler's fallacy** | The mistaken belief that past results of a random process must be balanced out. |
+| **Complement ($A^c$)** | The event that $A$ does not occur; $P(A^c) = 1 - P(A)$. |
+| **Intersection ($A \cap B$)** | The event that both $A$ and $B$ occur. |
+| **Union ($A \cup B$)** | The event that $A$ occurs, or $B$ occurs, or both. |
+| **Addition rule** | $P(A\cup B) = P(A) + P(B) - P(A\cap B)$ |
+| **Mutually exclusive** | Unable to occur together; $P(A \cap B) = 0$. |
 
 ### Check your understanding
 
-:::{.callout-note collapse="false" title="Problems"}
+::: {.callout-note collapse="false" title="Problems"}
 
-1. **Describe the parts of a probability model.** In your own words, explain the difference between an outcome, an event and a sample space.  Use the experiment of rolling a six‑sided die as an example.
+1. In your own words, explain the difference between an outcome, an event, and a sample space. Use a roll of a six-sided die as an example.
 
-2. **Equally likely probability.** If you roll a fair die, what is the probability of getting a number greater than 4?  Explain how you arrive at your answer.
+2. If you roll a fair die, what is the probability of getting a number greater than 4?
 
-3. **Complement rule in practice.** You toss a fair coin four times.  What is the probability of getting at least one tail?  Use the complement rule to find the answer.
+3. You toss a fair coin four times. What is the probability of getting at least one tail?
+
+4. Use @fig-05_twodice to find each probability for two dice.
+
+    a) The sum is 5.
+    b) The sum is at least 10.
+    c) At least one of the dice is a 6. (Why isn't it 12/36?)
+
+5. In a neighborhood, 45% of households have a dog, 35% have a cat, and 15% have both.
+
+    a) What is the probability that a randomly chosen household has a dog or a cat?
+    b) What is the probability that it has neither?
+    c) What is the probability that it has a dog but not a cat?
+
+6. For each pair, say whether the events are mutually exclusive.
+
+    a) A student is a freshman; the same student is a junior.
+    b) A student is a freshman; the same student is a biology major.
+    c) One card is drawn: it is a heart; it is a king.
+
+7. A basketball player who makes 80% of her free throws has missed three in a row. A fan says that she is bound to make the next one. Another says that she is having a bad night and will miss. What does the Law of Large Numbers say?
+
+8. A student says, "A probability model for the number of pets in a household is $P(0) = 0.4$, $P(1) = 0.3$, $P(2) = 0.2$, and $P(3 \text{ or more}) = 0.2$." What is wrong?
 
 :::
-
 
 ::: {.callout-tip collapse="true" title="Solutions"}
 
-1. **Parts of a probability model.** A *sample space* is the set of all possible outcomes—for a six‑sided die, $S=\{1,2,3,4,5,6\}$.  An *outcome* is one specific element of $S$, such as rolling a 4.  An *event* is any subset of $S$; it might contain one outcome (e.g., $\{6\}$, “rolling a six”) or several (e.g., $\{2,4,6\}$, “rolling an even number”).  We assign probabilities to events based on the rules discussed above.
+1. The sample space is the set of all possible results, $S=\{1,2,3,4,5,6\}$. An outcome is one of them, such as a 4. An event is any set of outcomes, such as "an even number," which is $\{2,4,6\}$.
 
-2. **Probability of a number greater than 4.** The event $A$ of rolling greater than 4 corresponds to outcomes $\{5,6\}$.  There are two favorable outcomes and six outcomes in total, so by the equally likely events $P(A)=2/6=1/3$.
+2. Two of the six equally likely outcomes, 5 and 6, are greater than 4, so the probability is $2/6=1/3$.
 
-3. **At least one tail in four tosses.** Let $A$ be “at least one tail.”  The complement $A^c$ is “no tails,” which means getting all heads (HHHH).  Since the probability of all heads is $(1/2)^4=1/16$, the complement rule gives $P(A)=1-1/16=15/16$.
+3. The complement is "no tails," which means all heads. There are $2 \times 2 \times 2 \times 2 = 16$ equally likely outcomes, and only one is HHHH. The probability is $1-1/16=15/16$.
 
+4. (a) Four squares have a sum of 5, so the probability is $4/36 = 1/9$. (b) There are 3 squares with a 10, 2 with an 11, and 1 with a 12, so it is $6/36 = 1/6$. (c) There are 6 squares with a red 6 and 6 with a white 6, but the square with two 6s is in both groups. That leaves $6 + 6 - 1 = 11$, so the probability is $11/36$.
+
+5. (a) $0.45 + 0.35 - 0.15 = 0.65$. (b) $1 - 0.65 = 0.35$. (c) Take out the households that have both: $0.45 - 0.15 = 0.30$.
+
+6. (a) Mutually exclusive. (b) Not mutually exclusive. (c) Not mutually exclusive, because of the king of hearts.
+
+7. It doesn't say anything about the next shot. It says that over a very large number of shots, the proportion she makes will be close to her long-run probability of 0.8. Three misses don't have to be made up for.
+
+8. The probabilities add up to 1.1. They must add up to 1.
 
 :::
-
 
 ## Conditional Probability and Independence {#sec-05_02}
 
 > "Is it probable that probability brings certainty?" – Blaise Pascal
 
-Our earlier discussion focused on single events and how to combine them using unions and complements.  In many situations, we want to know the probability of an event **given that** another has already occurred.  Thinking this way is essential when events are not isolated but are part of a process or sequence.  For example, the probability that a randomly selected person is left‑handed might be different once you know the person is an artist.  This leads us to the idea of *conditional probability*.
+What is the probability that a randomly chosen adult is taller than 6 feet? Would your answer change if you were told that the person plays professional basketball? It should. New information often changes a probability. In this section we learn how to take it into account.
 
 ### Conditional probability
 
-If $A$ and $B$ are events with $P(A)>0$, the **conditional probability** of $B$ given $A$, written $P(B|A)$, describes the chance that $B$ occurs *assuming* that $A$ has occurred or will occur.  When we condition on $A$, the sample space shrinks to just the outcomes where $A$ happens.  In terms of probabilities, this shrinking translates to the formula
+The **conditional probability** of $B$ given $A$, written $P(B\mid A)$, is the probability that $B$ occurs if we know that $A$ has occurred. The vertical bar is read as "given."
+
+When we know that $A$ has occurred, the outcomes that aren't in $A$ are no longer possible. The sample space shrinks to $A$.
+
+::: {.example title="Example 5.9: Tea, given coffee"}
+
+We go back to the 200 students. Overall, 90 of them like tea, so $P(T) = 90/200 = 0.45$.
+
+Now suppose we are told that the student we chose likes coffee. The other 80 students are out of the picture. Of the 120 students who like coffee, 60 also like tea, so
+
+$$
+P(T \mid C) = \frac{60}{120} = 0.50
+$$
+
+```{r}
+#| echo: false
+#| label: fig-05_shrink
+#| fig-cap: Each square is one of 200 students. Knowing that the student likes coffee shrinks the sample space from 200 to 120.
+#| fig-height: 3.4
+#| fig-width: 7.5
+kind <- rep(c("Coffee and tea", "Coffee only", "Tea only", "Neither"), c(60, 60, 30, 50))
+sq <- tibble(i = 0:199, x = i %/% 10, y = 9 - i %% 10, kind = fct_inorder(kind))
+bind_rows(mutate(sq, panel = "All 200 students", on = TRUE),
+          mutate(sq, panel = "Given that the student likes coffee", on = i < 120)) |>
+  mutate(panel = fct_inorder(panel)) |>
+  ggplot(aes(x, y, fill = kind, alpha = on)) +
+  geom_tile(color = "white", linewidth = 0.8) +
+  facet_wrap(~ panel) +
+  scale_fill_manual(values = c("#7570b3", blue, orange, "gray65")) +
+  scale_alpha_manual(values = c(`FALSE` = 0.12, `TRUE` = 1), guide = "none") +
+  coord_equal() +
+  labs(fill = NULL) +
+  theme_void() +
+  theme(legend.position = "bottom", strip.text = element_text(size = 11, margin = margin(b = 5)),
+        panel.spacing.x = unit(1.5, "lines"))
+```
+
+In @fig-05_shrink, $P(T)$ compares the purple and orange squares to all 200. $P(T \mid C)$ compares the purple squares to the 120 that are left.
+
+:::
+
+If we have probabilities instead of counts, we use the formula
+
 $$
 P(B\mid A) = \frac{P(A\cap B)}{P(A)}
 $$
-which says that we compare how often both events occur to how often $A$ occurs at all.
 
-You can read $P(B|A)$ as “the probability of $B$ *given* $A$.”
+(as long as $P(A) > 0$). For the students, $P(T \mid C) = 0.30/0.60 = 0.50$, as before. The event we are *given* always goes in the denominator.
 
-Rearranging the conditional probability formula yields the *multiplication rule* for any two events $A$ and $B$:
+::: {.example title="Example 5.10: Phone cases and cracked screens"}
+
+Suppose a large survey of people who bought phones a year ago gives these probabilities. $A$ is the event that the owner uses a case, and $B$ is the event that the screen has cracked.
+
+| | $B$: cracked | $B^c$: not cracked | Total |
+| --- | :---: | :---: | :---: |
+| **$A$: uses a case** | 0.06 | 0.54 | 0.60 |
+| **$A^c$: no case** | 0.10 | 0.30 | 0.40 |
+| **Total** | 0.16 | 0.84 | 1.00 |
+
+The four numbers in the middle are the probabilities of intersections. For instance, $P(A \cap B) = 0.06$ means that 6% of *all* owners use a case and have a cracked screen. The totals come from adding across the rows and down the columns.
+
+What is the probability that the screen cracked, given that the owner uses a case?
+
 $$
-\begin{align*}
-P(A\cap B) =& P(A)\,P(B\mid A)\\
-=& P(B)\,P(A\mid B)
-\end{align*}
-$$
-This rule tells us how to find the probability that *both* events occur: multiply the probability of the first event by the conditional probability of the second event given the first.
-
-
-
-:::{.example title="Example 5.6: Smoking and Cancer"}
-
-Many medical researchers have conducted experiments to examine the relationship
-between cigarette smoking and cancer.
-
-Consider an individual randomly
-selected from an adult male population.
-
-Let $A$ represent the event that the individual
-smokes, and let $A^c$ denote the complement of $A$ (the event that the individual does not
-smoke).
-
-Similarly, let $B$ represent the event that the individual develops cancer, and
-let $B^c$ be the complement of that event.
-
-
-Suppose a large sample from the population resulted in the proportions below:
-
-
-|         | $B$ | $B^{c}$  |
-|---------|-----|-------|
-| $A$     | .05 | .20   |
-| $A^{c}$ | .03 | .72   |
-
-
-
-Use these probabilities to
-examine the relationship between smoking and cancer.
-
-First, find the probability that an individual smokes:
-$$
-\begin{align*}
-P(A) =& {P(A\cap B)+P(A\cap B^c)}\\
-=& {0.05+0.20}\\
-=& {0.25}
-\end{align*}
+P(B\mid A) = \frac{P(A\cap B)}{P(A)} = \frac{0.06}{0.60} = 0.10
 $$
 
-Now find the probability that an individual doesn't smoke:
+What is it for an owner with no case?
+
 $$
-\begin{align*}
-P(A^c) =& {P(A^c\cap B)+P(A^c\cap B^c)}\\
-=& {0.03+0.72}\\
-=& {0.75}
-\end{align*}
+P(B\mid A^c) = \frac{P(A^c\cap B)}{P(A^c)} = \frac{0.10}{0.40} = 0.25
 $$
 
-Let's now determine the probability that an individual develops cancer given they are a smoker:
-$$
-\begin{align*}
-P(B\mid A) =& \frac{P(A\cap B)}{P(A)}\\
-=& \frac{0.05}{0.25}\\
-=& 0.2
-\end{align*}
-$$
+People without a case were two and a half times as likely to have a cracked screen.
 
-
-Let's now determine the probability that an individual develops cancer given they are a smoker:
-$$
-\begin{align*}
-P(B\mid A^c) =& \frac{P(A^c\cap B)}{P(A^c)}\\
-=& \frac{0.03}{0.75}\\
-=& 0.04
-\end{align*}
-$$
+Does this prove that the cases prevent cracks? No. This was a survey, so it is an observational study (@sec-02_02). People who buy a case may also be more careful with their phones.
 
 :::
 
+#### Order matters
 
-### Independent and dependent events
+$P(B \mid A)$ and $P(A \mid B)$ are different questions, and they usually have different answers. For the 200 students, $P(T\mid C) = 60/120 = 0.50$, but $P(C \mid T) = 60/90 \approx 0.67$. Half of the coffee drinkers like tea, and two-thirds of the tea drinkers like coffee.
 
-When the occurrence of one event does **not** change the probability of another, we call the events *independent*.
+Sometimes the difference is enormous. Almost every professional basketball player is tall, so $P(\text{tall} \mid \text{pro})$ is close to 1. Very few tall people are professional basketball players, so $P(\text{pro} \mid \text{tall})$ is close to 0.
 
-Formally, $A$ and $B$ are **independent** if
+Mixing these up is one of the most common mistakes in all of statistics. It is so common that the next section is mostly about it.
+
+#### Conditional probabilities from a two-way table
+
+With counts in a table, find the row or column for the event you are given, and ignore the rest.
+
+::: {.example title="Example 5.11: PE, given a positive test"}
+
+Here is the pulmonary embolism table again.
+
+| | D-dimer positive | D-dimer negative | Total |
+| --- | :---: | :---: | :---: |
+| **PE present** | 700 | 300 | 1,000 |
+| **PE absent** | 1,300 | 7,700 | 9,000 |
+| **Total** | 2,000 | 8,000 | 10,000 |
+
+*Given a positive test, what is the probability that the patient has a PE?* We are given "positive," so we only look at that column. There are 2,000 patients in it, and 700 of them have a PE.
+
+$$
+P(\text{PE}\mid \text{positive})=\frac{700}{2000}=0.35
+$$
+
+*Given that the patient has a PE, what is the probability of a positive test?* Now we only look at the first row.
+
+$$
+P(\text{positive}\mid \text{PE})=\frac{700}{1000}=0.70
+$$
+
+The same 700 patients are on top in both. The denominators are different because the questions are different.
+
+:::
+
+These are the row and column percentages from @sec-03_01 with a new name.
+
+### The multiplication rule
+
+If we multiply both sides of the conditional probability formula by $P(A)$, we get the **multiplication rule**:
+
+$$
+P(A\cap B) = P(A)\,P(B\mid A)
+$$
+
+To find the probability that both events occur, take the probability of the first one and multiply by the probability of the second one *given the first*.
+
+::: {.example title="Example 5.12: Two batteries from a box"}
+
+A box contains 10 batteries, and 4 of them are defective. You take out two at random, without putting the first one back. What is the probability that both are defective?
+
+Let $D_1$ be the event that the first battery is defective and $D_2$ be the event that the second one is. The probability for the first is $P(D_1)=4/10$. If it is defective, there are 9 batteries left and 3 of them are defective, so $P(D_2\mid D_1)=3/9$. Then
+
+$$
+P(D_1 \cap D_2) = P(D_1)\,P(D_2 \mid D_1) = \frac{4}{10}\times\frac{3}{9} = \frac{12}{90} \approx 0.133
+$$
+
+A **tree diagram** shows all of the possibilities at once. In @fig-05_tree, each branch has a probability, and the ones on the second set of branches are conditional on the first. To find the probability at the end of a path, *multiply along the branches*.
+
+```{r}
+#| echo: false
+#| label: fig-05_tree
+#| fig-cap: Tree diagram for drawing two batteries without replacement.
+#| fig-height: 3.6
+tree_plot(c("Defective", "Good"), c("4/10", "6/10"),
+          c("Defective", "Good", "Defective", "Good"), c("3/9", "6/9", "4/9", "5/9"),
+          c("4/10 × 3/9 = 12/90", "4/10 × 6/9 = 24/90", "6/10 × 4/9 = 24/90", "6/10 × 5/9 = 30/90"))
+```
+
+The four results at the right are mutually exclusive, and they add up to $90/90 = 1$. So we can *add between paths*. The probability that exactly one of the two is defective is $24/90 + 24/90 = 48/90 \approx 0.533$.
+
+:::
+
+Multiply along the branches, and add between the paths. Most problems with two steps can be done with these two ideas.
+
+::: {.example title="Example 5.13: What about the second battery?"}
+
+What is $P(D_2)$, the probability that the *second* battery is defective, if we don't know what happened with the first?
+
+Two of the paths in @fig-05_tree end with a defective second battery. Adding them gives
+
+$$
+P(D_2) = \frac{12}{90} + \frac{24}{90} = \frac{36}{90} = 0.4
+$$
+
+This is the same as $P(D_1)$. That may be surprising, but it makes sense. If you haven't looked at the first battery, then the second one is just a randomly chosen battery from the box. It is the *information* about the first one that changes the probability, and not the fact that it was removed.
+
+:::
+
+The rule can be extended to more steps. The probability that three batteries drawn without replacement are all defective is $\frac{4}{10}\times\frac{3}{9}\times\frac{2}{8} = \frac{24}{720} \approx 0.033$.
+
+### Independent events
+
+Two events are **independent** if knowing that one occurred doesn't change the probability of the other:
+
 $$
 P(B\mid A)=P(B)
 $$
-or equivalently
-$$
-P(A\mid B)=P(A)
-$$
-If either holds, then the other does too.
 
-For independent events, the multiplication rule simplifies to
+If this is true, then $P(A\mid B)=P(A)$ is true as well. Events that aren't independent are **dependent**.
+
+When the events are independent, we can put $P(B)$ in place of $P(B \mid A)$, and the multiplication rule becomes
+
 $$
 P(A\cap B)=P(A)\,P(B)
 $$
-If knowing that $A$ has occurred *does* change the probability of $B$, the events are called **dependent**.
 
+This simple version is only for independent events. The one with $P(B\mid A)$ always works.
 
-:::{.example title="Example 5.7: Flipping coins"}
+::: {.example title="Example 5.14: Flipping a coin twice"}
 
-Think about tossing a fair coin twice.  Let $H_1$ be the event “the first toss is heads” and $H_2$ be “the second toss is heads.”  The probability of a head on each toss is 0.5, and the outcome of the first toss does not affect the outcome of the second.  Therefore, $P(H_2\mid H_1)=P(H_2)=0.5$, and the events are independent.  Using the multiplication rule,
+Let $H_1$ be the event that the first flip is heads and $H_2$ be the event that the second is. The coin doesn't remember the first flip, so $P(H_2\mid H_1)=P(H_2)=0.5$, and the events are independent. So
+
 $$
-P(H_1\cap H_2) = P(H_1)\,P(H_2) = 0.5\times0.5 = 0.25\
+P(H_1\cap H_2) = 0.5\times0.5 = 0.25
 $$
-:::
-
-:::{.example title="Example 5.8: Sampling without replacement"}
-
-
-Independence can break down when we sample from a finite population **without** replacement.  
-
-Suppose a box contains 10 batteries, 4 of which are defective.  You draw two batteries at random **without replacement**.  
-
-Let $D_1$ be the event “the first battery is defective” and $D_2$ be “the second battery is defective.”  
-
-The probability the first battery is defective is $P(D_1)=4/10=0.4$.  
-
-If the first battery is defective, there are now 3 defectives among 9 remaining batteries, so $P(D_2\mid D_1)=3/9=0.333$.  If the first battery is good, there are still 4 defectives among 9 batteries, so $P(D_2\mid D_1^c)=4/9\approx0.444$.  
-
-Because $P(D_2)$ depends on whether $D_1$ happened, the events are dependent.  
-
-When we sample **with** replacement, the draws are independent, since after each draw the composition of the box resets to 4 defectives out of 10.
 
 :::
 
-In practice, when the sample size is much smaller than the population, the difference between sampling with and without replacement becomes negligible and we can treat the draws as independent.
+There are two ways to decide whether events are independent. Sometimes, as with coins and dice, we can tell from how the experiment works. Otherwise, we have to check the numbers.
 
+::: {.example title="Example 5.15: Checking for independence"}
 
-### Mutually Exclusive Events versus Independent Events
+*Are liking coffee and liking tea independent?* We found that $P(T) = 0.45$ and $P(T \mid C) = 0.50$. These aren't equal, so the events are dependent. Among these 200 students, those who like coffee are a little more likely to like tea.
 
+*Are the test result and PE independent?* $P(\text{PE}) = 0.10$, but $P(\text{PE} \mid \text{positive}) = 0.35$. These are dependent, and we should be glad. A test whose result was independent of the disease would be useless.
 
-There is often confusion between the concepts of
-independent events and disjoint events.
-
-Actually, these are quite different
-notions, and perhaps this is seen best by comparisons involving conditional
-probabilities.
-
-Specifically, if $A$ and $B$ are mutually exclusive, then
-$$
-P(A \cap B) = 0
-$$
-whereas for independent events, we have
-$$
-P(A \cap B)  = P(A) P(B)
-$$
-
-If $P(A)>0$ and $P(B)>0$, then how can
-$$
-P(A) P(B) = 0 ?
-$$
-This is impossible.
-
-
-In other words, the property
-of being mutually exclusive involves a very strong form of dependence,
-because the occurrence of one event mean the other event cannot occur.
-
-Thus, if two events are mutually exclusive, they cannot be independent.
-
-If two events are independent, they cannot be mutually exclusive.
-
-
-### Conditional probability from contingency table
-
-Let's go back to the pulmonary embolism example from last section.
-
-Here is the table again:
-
-| Pulmonary‐embolism status  | D‑dimer positive    | D‑dimer negative   | Total |
-| ----------------------------------------- | ------------------- | ------------------ | ----- |
-| Pulmonary embolism present           | 700    | 300  | 1000    |
-| Pulmonary embolism absent             | 1300  | 7700  | 9000    |
-| Total                                 | 2000                  | 8000                 | 10000   |
-
-Suppose we wanted to estimate the probability of a pulmonary embolism given the patient had a D-dimer positive result. 
-
-When looking for conditional probability from a contingency table, remember that the conditioned event is all we are focusing on . 
-
-In this case, the conditioned event is D-dimer positive. There are a total of 2000 patients that are D-dimer positive. Of those 2000 patients, 700 had a pulmonary embolism. Thus, the conditional probability is
-
-$$
-P(PE\mid \text{D-dimer positive})=\frac{700}{2000}=0.35
-$$
-
-We can think of this as an application of the Law of Large Numbers. We use the counts in the table to estimate the desired probability. We just need to know what to use as the numerator and denominator based on what conditional probability you want to find. 
-
-
-#### Working in JMP
-
-JMP makes it easy to explore conditional probabilities and independence using contingency tables.  Enter your data with one column for each categorical variable (for example, “Major” and “Year”).  Under **Analyze → Fit Y by X**, choose one variable as the response and the other as the explanatory factor.  The resulting mosaic or contingency table will show joint counts.  Right‑click and choose **Row Percents** or **Column Percents** to view conditional proportions.  If the row percentages are the same across all columns (and vice versa), the variables are approximately independent; if the percentages differ, there is evidence of dependence.
-
-### Recap
-
-| **Keyword**                     | **Definition**                                                                                                                  |
-|---------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
-| **Conditional probability**     | The probability of one event given that another event has occurred; computed as $P(B\mid A)=P(A\cap B)/P(A)$ when $P(A)>0$.   |
-| **Multiplication rule**         | A rule that expresses the joint probability of two events: $P(A\cap B)=P(A)\,P(B\mid A)=P(B)\,P(A\mid B)$.                    |
-| **Independent events**          | Events $A$ and $B$ for which $P(B\mid A)=P(B)$ (equivalently $P(A\mid B)=P(A)$) and $P(A\cap B)=P(A)P(B)$.                   |
-
-
-### Check your understanding
-
-:::{.callout-note collapse="false" title="Problems"}
-
-1. **Calculus and statistics courses.** At a certain college, 40% of students have taken calculus, 30% have taken statistics, and 15% have taken both.
-
-    a. What is the probability that a student has taken statistics **given** they have taken calculus?
-    b. Are taking calculus and statistics independent events?  Explain your reasoning.
-
-2. **Drawing marbles without replacement.** A jar contains 5 red marbles and 3 green marbles.  You draw two marbles at random **without replacement**.
-
-    a. What is the probability that both marbles are red?
-    b. If you draw **with replacement**, what would be the probability of drawing two red marbles?
-    c. Which scenario involves independent events?
-
-3. **Pass rates.** In a school, 60% of students pass mathematics, 50% pass physics, and 35% pass **both** subjects.
-    1. What is $P(\text{Physics} \mid \text{Math})$?
-    2. Are passing mathematics and passing physics independent?  Why or why not?
+We could also compare $P(A\cap B)$ with $P(A)P(B)$. For coffee and tea, $P(C\cap T) = 0.30$ and $P(C)P(T) = 0.60 \times 0.45 = 0.27$. They aren't equal, which gives the same conclusion.
 
 :::
 
-::: {.callout-tip collapse="true" title="Solutions"}
+Independence can be seen in a graph. In @fig-05_mosaic, the width of each column is $P(A)$ or $P(A^c)$, and the shaded part shows how likely $B$ is in that column. If the events are independent, the shaded parts have the same height.
 
-1. **Calculus and statistics.**
-   - The conditional probability that a student has taken statistics given they have taken calculus is $P(\text{Stats}\mid \text{Calc}) = P(\text{Stats}\cap \text{Calc}) / P(\text{Calc}) = 0.15/0.40 = 0.375$.
-   - If calculus and statistics were independent, we would have $P(\text{Stats}\cap \text{Calc}) = P(\text{Stats})\,P(\text{Calc}) = 0.30\times0.40 = 0.12$.  Because the actual joint probability 0.15 is greater than 0.12, these events are **not** independent; students who take calculus are more likely to take statistics.
+```{r}
+#| echo: false
+#| label: fig-05_mosaic
+#| fig-cap: Independent and dependent events. The shaded part of each column is the conditional probability of B.
+#| fig-height: 3
+#| fig-width: 7
+mos <- tibble(panel = rep(c("Independent", "Dependent (phone cases)"), each = 2),
+              x0 = rep(c(0, 0.61), 2), x1 = rep(c(0.59, 1), 2), p = c(0.16, 0.16, 0.10, 0.25)) |>
+  mutate(panel = fct_inorder(panel))
+ggplot(mos) +
+  geom_rect(aes(xmin = x0, xmax = x1, ymin = 0, ymax = 1), fill = "gray88") +
+  geom_rect(aes(xmin = x0, xmax = x1, ymin = 0, ymax = p), fill = blue) +
+  geom_text(aes((x0 + x1) / 2, p + 0.06, label = scales::number(p, 0.01)), size = 3.8) +
+  facet_wrap(~ panel) +
+  scale_x_continuous(breaks = c(0.295, 0.805), labels = c("A", "not A")) +
+  scale_y_continuous(breaks = c(0, 0.5, 1)) +
+  labs(x = NULL, y = "Probability of B") +
+  theme(panel.grid = element_blank())
+```
 
-2. **Drawing marbles.**
-   - Without replacement, the probability both marbles are red is $P(\text{first red})\times P(\text{second red}\mid \text{first red}) = (5/8)\times (4/7) = 20/56 \approx 0.357$.
-   - With replacement, the probability stays $(5/8)\times (5/8) = 25/64 \approx 0.391$ because the composition of the jar is reset after each draw.
-   - Drawing **with replacement** yields independent events.  Without replacement the draws are dependent, since the first draw changes the composition for the second.
+With real data, the two sides will almost never match exactly, even if the variables have nothing to do with each other. In @sec-11_04 we will learn how to decide whether a difference is larger than we would expect by chance.
 
-3. **Pass rates.**
-   - The conditional probability that a student passes physics given they pass mathematics is $P(\text{Physics}\mid \text{Math}) = 0.35/0.60 \approx 0.583$.
-   - For independence we would need $P(\text{Physics}\mid \text{Math}) = P(\text{Physics}) = 0.50$.  Because $0.583\ne 0.50$, passing mathematics and passing physics are **not** independent; students who pass one subject are more likely to pass the other.
+### Sampling with and without replacement
+
+When we draw batteries **without replacement**, the draws are dependent, because each one changes what is left in the box. If we put each battery back before drawing the next (**with replacement**), the box is the same every time, and the draws are independent.
+
+Nearly all real samples are taken without replacement. Nobody wants to interview the same person twice. So, strictly speaking, the observations are dependent. Does it matter?
+
+It matters when the population is small. In the box of 10, the probability of a second defective battery fell from 0.400 to 0.333. But suppose a warehouse has 10,000 batteries, and 4,000 are defective. After one defective battery is removed, the probability for the next one is $3999/9999 = 0.39994$. For all practical purposes, that is still 0.4.
+
+A common guideline is that if the sample is **less than 10% of the population**, we can treat the observations as independent. We will use this *10% condition* many times in later chapters.
+
+### "At least one" with independent events
+
+We already know how to handle "at least one": find the probability of "none," and subtract from 1. With independent events, "none" is easy, because we can multiply.
+
+If an event has probability $p$ on each of $n$ independent tries, then
+
+$$
+P(\text{at least one}) = 1 - (1-p)^n
+$$
+
+::: {.example title="Example 5.16: Rare side effects"}
+
+A drug causes a serious side effect in 1 out of every 1,000 patients. A clinical trial has 1,000 patients. Is it certain that the trial will find the side effect?
+
+The probability that a patient does *not* have it is 0.999. If the patients are independent, the probability that none of the 1,000 have it is $0.999^{1000} \approx 0.368$. So
+
+$$
+P(\text{at least one}) = 1 - 0.368 = 0.632
+$$
+
+There is more than a one-in-three chance that the trial won't see it at all. This is why drugs are still monitored after they are approved, when millions of people take them.
 
 :::
 
+A tempting shortcut is to multiply the probability by the number of tries. For one six in four rolls of a die, that would give $4 \times 1/6 \approx 0.67$. The correct answer is $1 - (5/6)^4 \approx 0.52$. The shortcut counts the times with more than one six again and again. With seven rolls, it would give a probability greater than 1.
 
+### Mutually exclusive is not the same as independent
 
+These two ideas are easily confused, but they are nearly opposites.
 
+* *Mutually exclusive* means that if one event occurs, the other one **can't**.
+* *Independent* means that if one event occurs, it makes **no difference** to the other.
 
+Suppose $A$ and $B$ are mutually exclusive and both have a probability greater than 0. If $A$ occurs, then the probability of $B$ drops to 0. Knowing about $A$ tells us everything about $B$. That is about as dependent as two events can be.
 
-## Bayes Rule {#sec-05_03}
+We can also see this from the formulas. For mutually exclusive events, $P(A\cap B) = 0$. For independent events, $P(A\cap B) = P(A)P(B)$, which is greater than 0 if both probabilities are. So two events that are both possible can't be mutually exclusive *and* independent.
 
-> "Absence of evidence is not evidence of absence." – Carl Sagan
+| | Mutually exclusive | Independent |
+| --- | --- | --- |
+| Can both occur? | No | Yes |
+| $P(A \cap B)$ | $0$ | $P(A)P(B)$ |
+| $P(B \mid A)$ | $0$ | $P(B)$ |
+| Example | A 2 and a 5 on the *same* roll | A 2 on one roll and a 5 on the *next* roll |
 
+Many pairs of events are neither. Liking coffee and liking tea can both be true of one student, so they aren't mutually exclusive, and we saw that they aren't independent either.
 
-When you receive a lab report or a rapid test result it is tempting to take the outcome at face value: a *positive* means you have the disease; a *negative* means you do not.  In reality, every diagnostic test has some chance of making mistakes.  To interpret a result responsibly we need to take two things into account:
+### Things to watch out for
 
-1. **The accuracy of the test itself.** How often does it correctly flag someone who is sick? How often does it incorrectly flag someone who is healthy?  These properties are captured by **sensitivity** and **specificity**.
-2. **The prevalence of the condition.** How common is the disease in the population you are testing?  This is the prior probability that a random person is infected before considering the test result.
+#### Assuming independence without checking
 
-**Bayes' Rule** is the mathematical tool that combines those two pieces of information.  It takes the evidence (the test result) and updates the prior probability to produce a new, *posterior* probability: the chance the person actually has the disease given the result.  Bayes' Rule is simply a rearrangement of the multiplication rule for probabilities; for events $A$ and $B$ with $P(B)>0$ it says
+Multiplying probabilities is easy, and that makes it dangerous. In 1999, a British woman named Sally Clark was convicted of killing her two infant sons. An expert witness said that the chance of a sudden, unexplained infant death in a family like hers was 1 in 8,543. He squared this to get a chance of about 1 in 73 million that it would happen twice.
 
-$$
-P(A\mid B) = \frac{P(B\mid A)\,P(A)}{P(B)}.
-$$
+Squaring is only correct if the two deaths are independent. They aren't. Two children in the same family share genes and a home, so if one dies from an unknown medical cause, the risk for the other may be much higher. The Royal Statistical Society publicly objected to the calculation. The conviction was overturned in 2003, after she had spent more than three years in prison. There was a second mistake in how the number was understood, which we will get to in @sec-05_03.
 
-In diagnostic testing we let $A$ be the event “person has the disease” and $B$ be “test is positive.”  Then:
+#### Backups that fail together
 
-- $P(A)$ is the **prevalence** of the disease (our prior belief). This is usually known or estimated by epidemiologists.
-- $P(B\mid A)$ is the **sensitivity**: the probability the test correctly labels a diseased person as positive. This value is estimated in a clinical setting.
-- $P(B\mid A^c)$ is the false–positive rate, which is $1$ minus the **specificity**. Also estimated in a clinical setting.
-- $P(A\mid B)$ is the quantity we really want: the probability a person is truly sick given they test positive.  This is called the **positive predictive value** (PPV) of the test.
+A hospital has two generators, and each one has a 5% chance of failing when it is needed. If they fail independently, the chance that both fail is $0.05^2 = 0.0025$, or 1 in 400. But if both are in a basement that floods, or both run on the same bad fuel, then they fail *together*, and the real risk is much closer to 5%.
 
-Notice that Bayes' Rule also works for a negative result.  If $T^c$ denotes a negative test, the probability of being healthy given a negative result, $P(A^c\mid T^c)$, is the **negative predictive value** (NPV).
+#### Which "given" is it?
 
-### Understanding Bayes' Rule through an example
+In ordinary writing, conditional probabilities don't come with a vertical bar. "30% of smokers in the study had asthma" and "30% of those with asthma smoked" sound alike and mean different things. Look for the group that the percentage is *out of*. That is the event you are given.
 
-To see how Bayes’ Rule plays out, imagine a disease that affects 1% of the population.  A new screening test has 90% sensitivity and 95% specificity.  In plain language:
+#### Given doesn't mean "first" or "caused by"
 
-- If you **have** the disease, there is a 90% chance the test is positive (and a 10% chance of a *false negative*).
-- If you **do not** have the disease, there is a 95% chance the test is negative (and a 5% chance of a *false positive*).
+$P(A\mid B)$ makes sense even if $A$ happened before $B$. We might ask for the probability that the first battery was defective, given that the second one was. The bar is about what we *know*. It says nothing about time or about what causes what.
 
-Suppose you go to the clinic and your test comes back positive.  What is the probability you actually have the disease?  Let $D$ be “has the disease” and $T$ be “test is positive.” We can use the conditional probability rule:
+#### New information may not be what it seems
 
-$$
-P(D\mid T)=\frac{P(T\cap D)}{P(T)}
-$$
-Unfortunately, we do not know $P(T\cap D)$ or $P(T)$. All we know is
+::: {.example title="Example 5.17: The Monty Hall problem"}
 
- - $P(T\mid D)$, which is the sensitivity
- - $P(T^c\mid D^c)$ which is the specificity. Sometimes we have instead the complement of specificity $P(T\mid D^c)$.
- - $P(D)$ which is the prevalence.
+On a game show, there are three doors. Behind one is a car, and behind the other two are goats. You choose door 1. The host, who knows where the car is, opens one of the other two doors to show you a goat. Then he asks whether you would like to switch to the last closed door. Should you?
 
- In terms of our example, we have
+Most people say that it doesn't matter, since there are two doors left and the chance must be 50-50. In fact, *you should switch*. Suppose you always start with door 1.
 
- - $P(T\mid D)=0.90$
- - $P(T^c\mid D^c)=0.95$ which implies $P(T \mid D^c)=1-P(T^c\mid D^c)=0.05$
- - $P(D)=0.01$
+| Car is behind | Probability | The host opens | If you stay | If you switch |
+| --- | :---: | --- | --- | --- |
+| **Door 1** | 1/3 | Door 2 or 3 | Win | Lose |
+| **Door 2** | 1/3 | Door 3 | Lose | Win |
+| **Door 3** | 1/3 | Door 2 | Lose | Win |
 
-In the numerator above, we can use the multiplicative rule to find $P(T\cap D)$:
-$$
-P(T\cap D)=P(T\mid D)\,P(D)
-$$
-In the denominator, we can write
-$$
-P(T) = P(T\cap D) + P(T\cap D^c)
-$$
-Now, let's apply the multiplicative rule to both of these intersections using the information that we do know:
-$$
-P(T) = P(T\mid D)\,P(D) + P(T\mid D^c)\,P(D^c)
-$$
+Staying wins only if your first choice was right, which has a probability of 1/3. Switching wins the other 2/3 of the time.
 
-Let's put everything together to give us a formula that has quantities we do know:
-$$
-P(D\mid T)=\frac{P(T\mid D)\,P(D)}{P(T\mid D)\,P(D) + P(T\mid D^c)\,P(D^c)}
-$$
-
-This equation is known as **Bayes' Rule**.
-
-Substituting our known values into the equation gives us
-$$
-\begin{align*}
-P(D\mid T)=&\frac{P(T\mid D)\,P(D)}{P(T\mid D)\,P(D) + P(T\mid D^c)\,P(D^c)}\\
-=&\frac{(0.90)(0.01)}{(0.90)(0.01) + (0.05)(0.99)}\\
-=&0.1538
-\end{align*}
-$$
-
-
-Even though the test is fairly accurate, a *positive** result only raises the probability of disease to about 0.1538.  The reason is that the disease is so rare that most positive tests are false alarms.
-
-
-:::{.example title="Example 5.9: Genetic Screening"}
-
-Bayesian thinking is not confined to clinical medicine.  Geneticists often screen organisms for rare traits.  Imagine a plant species in which 5% of individuals carry a gene conferring resistance to a particular fungus.  A DNA test has 90% sensitivity and 80% specificity.  If a randomly selected plant tests positive, how likely is it to possess the resistance gene?
-
-Let $R$ be “has the resistance gene” and $T$ be “test positive.”  Then $P(R)=0.05$, $P(T\mid R)=0.90$ and $P(T\mid R^c)=0.20$ (since specificity is 80%).  Bayes’ Rule tells us
-
-$$
-P(R\mid T) = \frac{0.90\times 0.05}{0.90\times 0.05 + 0.20\times 0.95} \approx 0.191.
-$$
-
-So even a positive test only implies about a 19% chance of carrying the gene.  The key message is the same: when a condition is rare, false positives can overwhelm true positives, and Bayes' Rule quantifies how evidence updates our beliefs.
+The two closed doors aren't equally likely because the host didn't open a door at random. He can't open yours, and he won't show you the car. If your first choice was wrong (and it usually is), he is forced to show you where the car isn't, and that leaves only one place for it.
 
 :::
 
 ### Working in JMP
 
-JMP does not have a dedicated “Bayes’ Rule” button, but you can apply the rule by constructing a contingency table and computing appropriate proportions.  To explore the medicine example above in JMP:
+* Enter the data with one row for each case and one column for each categorical variable. (If you only have the counts, use one row for each combination and add a column of counts.)
 
-* Create a table with one column for the **true condition** (Diseased vs Healthy) and one column for the **test result** (Positive vs Negative).  Enter the counts from the confusion matrix (for example, 90 true positives, 495 false positives, 9 405 true negatives and 10 false negatives per 10 000 screened).
-* Choose **Analyze → Fit Y by X** and assign **True condition** to the Y role and **Test result** to the X role.  The resulting contingency table shows the joint counts.  Right‑click on the table and select **Row Percents** or **Column Percents** to view conditional probabilities.
-* You can then compute the PPV as the percentage in the Diseased row of the Positive column divided by the total percentage in the Positive column, and the NPV as the percentage in the Healthy row of the Negative column divided by the total percentage in the Negative column.
+* Choose **Analyze → Fit Y by X**. Put one variable in **Y, Response** and the other in **X, Factor**. If you have a column of counts, put it in **Freq**.
 
-These steps replicate the Bayes’ Rule calculation without writing formulas.  JMP’s probability calculators can also be used for more complex Bayesian analyses in later chapters.
+* The *Contingency Table* shows four numbers in each cell. *Total %* is the probability of the intersection. *Row %* is the probability of the column given the row, and *Col %* is the probability of the row given the column.
+
+* The *mosaic plot* at the top is like @fig-05_mosaic. If the colored parts have about the same height in every column, the variables are close to independent.
 
 ### Recap
 
-| **Keyword/Concept**             | **Definition/Meaning**                                                                                                                                                                                                                           |
-|---------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Bayes’ Rule**                 | Formula to update probabilities in light of new evidence                                                                  |
-| **Sensitivity**                 | Probability that a diagnostic test correctly identifies a diseased individual as positive; a high sensitivity means few false negatives.                                                                                                         |
-| **Specificity**                 | Probability that a diagnostic test correctly identifies a healthy individual as negative; a high specificity means few false positives.                                                                                                            |
-| **Positive predictive value**   | The probability that a person actually has the condition given a positive test result, $P(D\mid T)$; depends on sensitivity, specificity and the disease prevalence.                                                                        |
-| **Negative predictive value**   | The probability that a person is disease‑free given a negative test result, $P(D^c\mid T^c)$; often high when the disease is rare and the test has good sensitivity.                                                                        |
-| **Prevalence** | The proportion of individuals in the population who truly have the disease before any testing; the prior belief in Bayes’ Rule.                                                                                                               |
-                                                                                                             |
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Conditional probability** | The probability of $B$ if we know that $A$ occurred: $P(B\mid A)=P(A\cap B)/P(A)$. |
+| **Multiplication rule** | $P(A\cap B)=P(A)\,P(B\mid A)$ |
+| **Tree diagram** | A diagram for experiments with more than one step; multiply along the branches and add between the paths. |
+| **Independent events** | Events for which knowing that one occurred doesn't change the probability of the other: $P(B\mid A)=P(B)$ and $P(A\cap B)=P(A)P(B)$. |
+| **Dependent events** | Events that aren't independent. |
+| **With / without replacement** | Whether each item is put back before the next one is drawn. Draws with replacement are independent. |
+| **10% condition** | If the sample is less than 10% of the population, draws without replacement can be treated as independent. |
 
 ### Check your understanding
 
-:::{.callout-note collapse="false" title="Problems"}
+::: {.callout-note collapse="false" title="Problems"}
 
-1. **Interpreting a positive screening result.** Suppose 2% of a population has a certain virus.  A test for the virus has 95% sensitivity and 90% specificity.
+1. At a certain college, 40% of students have taken calculus, 30% have taken statistics, and 15% have taken both.
 
-   a. Using Bayes’ Rule, compute the probability that a randomly selected person actually has the virus given they test positive.
-   b. What is the probability that a person who tests negative is truly virus‑free?
+    a) What is the probability that a student has taken statistics, given that they have taken calculus?
+    b) Are taking calculus and taking statistics independent events? Explain.
 
-2. **Understanding predictive values.** A small genetic screening test for a mutation has 80% sensitivity and 97% specificity.  In the population being tested, 0.5% carry the mutation.  Explain why the positive predictive value of this test is quite low, despite its high specificity.  How would the predictive value change if the prevalence were higher?
+2. A jar contains 5 red marbles and 3 green marbles. You draw two marbles at random without replacement.
 
-3. **Designing a screening program.** A veterinary lab develops a new blood test for heartworm disease in dogs.  Preliminary studies estimate the prevalence of heartworm in the region at 3%, and the test’s sensitivity and specificity are 92% and 94%, respectively.  Explain how you would use Bayes’ Rule to decide whether a positive test result warrants immediate treatment or should be confirmed with a second test.  What role does the disease prevalence play in your decision?
+    a) What is the probability that both are red?
+    b) What would it be if you drew with replacement?
+    c) In which case are the draws independent?
+    d) Without replacement, what is the probability of getting one marble of each color?
+
+3. In a school, 60% of students pass mathematics, 50% pass physics, and 35% pass both.
+
+    a) What is $P(\text{physics} \mid \text{math})$?
+    b) What is $P(\text{math} \mid \text{physics})$?
+    c) Are passing mathematics and passing physics independent?
+
+4. A smoke detector works 90% of the time when there is a fire. A house has three of them, and they work independently. What is the probability that at least one works in a fire? Why might the independence assumption be wrong?
+
+5. Events $A$ and $B$ have $P(A) = 0.3$ and $P(B) = 0.4$. Find $P(A \cup B)$ if
+
+    a) $A$ and $B$ are mutually exclusive.
+    b) $A$ and $B$ are independent.
+
+6. A newspaper reports, "Most car accidents involve a driver who was sober, so it is safer to drive drunk." What is wrong with this argument? Use the words "given that" in your answer.
+
+7. At a company, 70% of the applicants for a job have a college degree. Of those with a degree, 20% are hired. Of those without a degree, 5% are hired. Draw a tree diagram.
+
+    a) What percentage of all applicants are hired?
+    b) What percentage of applicants have a degree and are not hired?
+
+8. A family has two children. Assume that each child is equally likely to be a boy or a girl, independently.
+
+    a) What is the probability that both are girls?
+    b) What is the probability that both are girls, given that the older one is a girl?
+    c) What is the probability that both are girls, given that at least one is a girl?
 
 :::
 
 ::: {.callout-tip collapse="true" title="Solutions"}
 
-1. **Interpreting a positive screening result.**
-   - Let $D$ be “has the virus” and $T$ be “test positive.”  We are given $P(D)=0.02$, $P(T\mid D)=0.95$ and $P(T\mid D^c)=0.10$ (because specificity 90% implies a 10% false‑positive rate).  First compute $P(T)=0.95\times0.02 + 0.10\times0.98=0.019 + 0.098=0.117$.  Then
-     $$P(D\mid T)=\frac{0.95\times0.02}{0.117}\approx0.162.$$
-     So even with good sensitivity and decent specificity, a positive result only implies about a 16% chance of infection when prevalence is 2%.
-   - For a negative result we look at the NPV.  The probability of being virus‑free given a negative test is
-     $$P(D^c\mid T^c)=\frac{P(T^c\mid D^c)\,P(D^c)}{P(T^c)}.$$
-     Here $P(T^c\mid D^c)=0.90$ (the specificity) and $P(T^c\mid D)=1-0.95=0.05$.  Compute $P(T^c)=0.05\times0.02 + 0.90\times0.98 = 0.019 + 0.882=0.901$.  Then
-     $$P(D^c\mid T^c)=\frac{0.90\times0.98}{0.901}\approx0.979.$$
-     Thus, a negative test is highly reassuring: about 98% of negatives are true negatives.
+1. (a) $0.15/0.40 = 0.375$. (b) No. The probability of having taken statistics is 0.30 overall and 0.375 for those who took calculus. Since these are different, the events are dependent.
 
-2. **Understanding predictive values.**  With sensitivity 80%, specificity 97% and prevalence 0.5%, we have $P(D)=0.005$, $P(T\mid D)=0.80$ and $P(T\mid D^c)=0.03$.  Using Bayes’ Rule,
-   $$P(D\mid T)=\frac{0.80\times0.005}{0.80\times0.005 + 0.03\times0.995} \approx 0.118.$$
-   So only about 12% of positive results reflect true mutation carriers.  The test is quite specific, but the condition is extremely rare, so the few false positives swamp the handful of true positives.  If the prevalence were higher—say 5%—the same calculation would yield
-   $$P(D\mid T)=\frac{0.80\times0.05}{0.80\times0.05 + 0.03\times0.95} \approx 0.585,$$
-   meaning a positive result would be far more convincing.  The predictive value increases with prevalence.
+2. (a) $\frac{5}{8}\times \frac{4}{7} = \frac{20}{56} \approx 0.357$. (b) $\frac{5}{8}\times \frac{5}{8} = \frac{25}{64} \approx 0.391$. (c) With replacement. (d) There are two paths: red then green, and green then red. The probability is $\frac{5}{8}\times\frac{3}{7} + \frac{3}{8}\times\frac{5}{7} = \frac{30}{56} \approx 0.536$.
 
-3. **Designing a screening program.**  Let $H$ be “has heartworm” and $T$ be “test positive.”  We are given $P(H)=0.03$, $P(T\mid H)=0.92$ and $P(T\mid H^c)=0.06$ (since specificity 94% means a 6% false‑positive rate).  Bayes’ Rule tells us
-   $$P(H\mid T)=\frac{0.92\times0.03}{0.92\times0.03 + 0.06\times0.97} \approx 0.32.$$  A single positive test thus implies roughly a 32% chance of heartworm.  Whether that warrants immediate treatment depends on the risks and costs of treating a false positive versus missing a true case.  Because the prevalence is relatively low and the PPV modest, many veterinarians would confirm a positive with a second, more specific test or use a confirmatory diagnostic (like an antigen test or imaging).  If the disease were more common in the region (higher prevalence), the PPV would rise and clinicians might opt to treat after one positive result.  Bayes’ Rule helps quantify this trade‑off: as prevalence increases, positive tests become more trustworthy.
+3. (a) $0.35/0.60 \approx 0.583$. (b) $0.35/0.50 = 0.70$. (c) No. $P(\text{physics} \mid \text{math}) \approx 0.583$ is not equal to $P(\text{physics}) = 0.50$. Students who pass one are more likely to pass the other.
+
+4. The probability that all three fail is $0.10^3 = 0.001$, so the probability that at least one works is 0.999. The detectors might not be independent if, for example, they are all wired to the same power source or all have batteries that were last changed five years ago.
+
+5. (a) $0.3 + 0.4 = 0.7$. (b) If they are independent, $P(A\cap B) = 0.3 \times 0.4 = 0.12$, so $P(A \cup B) = 0.3 + 0.4 - 0.12 = 0.58$.
+
+6. The report gives the probability that a driver was sober, *given that* there was an accident. To compare the risks, we need the probability of an accident, *given that* the driver was drunk, and the same for sober drivers. Most accidents involve sober drivers because most drivers are sober.
+
+7. (a) The two paths that end in "hired" have probabilities $0.70 \times 0.20 = 0.14$ and $0.30 \times 0.05 = 0.015$. The total is 0.155, or 15.5%. (b) $0.70 \times 0.80 = 0.56$, or 56%.
+
+8. The four equally likely outcomes, with the older child first, are GG, GB, BG, and BB. (a) 1/4. (b) Given that the older one is a girl, only GG and GB are left, so the probability is 1/2. (c) Given at least one girl, GG, GB, and BG are left, so the probability is 1/3. The information in (b) and (c) sounds nearly the same, but it leaves us with different sample spaces.
 
 :::
 
+## Bayes Rule {#sec-05_03}
 
+> "Absence of evidence is not evidence of absence." – Carl Sagan
+
+You take a test for a disease, and it comes back positive. How worried should you be?
+
+It is tempting to say, "The test is 90% accurate, so there is a 90% chance that I have the disease." As we will see, the real probability could be 15%. The 90% is the probability of a positive test *given* the disease. What you want to know is the probability of the disease *given* a positive test. **Bayes' Rule** gets us from one to the other.
+
+### The language of medical tests
+
+Let $D$ be the event that a person has the disease, and let $T$ be the event that the test is positive. There are two ways for a test to be right and two ways for it to be wrong.
+
+| | Test is positive | Test is negative |
+| --- | --- | --- |
+| **Has the disease** | True positive | False negative |
+| **Doesn't have the disease** | False positive | True negative |
+
+Two probabilities describe how good the test is. Both of them are *given the truth about the person*.
+
+* The **sensitivity**, $P(T\mid D)$, is the probability that a person *with* the disease tests positive.
+* The **specificity**, $P(T^c\mid D^c)$, is the probability that a person *without* the disease tests negative.
+
+A third number describes the population. The **prevalence**, $P(D)$, is the proportion of people who have the disease.
+
+The person who took the test wants to know two different probabilities. Both are *given the result of the test*.
+
+* The **positive predictive value (PPV)**, $P(D\mid T)$, is the probability that a person who tests positive has the disease.
+* The **negative predictive value (NPV)**, $P(D^c\mid T^c)$, is the probability that a person who tests negative doesn't have it.
+
+### Starting with counts
+
+The easiest way to understand Bayes' Rule is to imagine a large group of people and count.
+
+::: {.example title="Example 5.18: A test for a rare disease"}
+
+A disease affects 1% of a population. A test has a sensitivity of 90% and a specificity of 95%. A randomly chosen person tests positive. What is the probability that the person has the disease?
+
+Imagine testing 10,000 people.
+
+* 1% of them have the disease. That is 100 people, and the other 9,900 don't have it.
+* Of the 100 with the disease, 90% test positive. That is 90 true positives and 10 false negatives.
+* Of the 9,900 without it, 95% test negative. That is 9,405 true negatives and 495 false positives.
+
+| | Test is positive | Test is negative | Total |
+| --- | :---: | :---: | :---: |
+| **Has the disease** | 90 | 10 | 100 |
+| **Doesn't have the disease** | 495 | 9,405 | 9,900 |
+| **Total** | 585 | 9,415 | 10,000 |
+
+We are given a positive test, so we look at that column. There are 585 people in it, and only 90 of them have the disease.
+
+$$
+P(D\mid T)=\frac{90}{585} \approx 0.154
+$$
+
+A person who tests positive has only about a 15% chance of having the disease.
+
+:::
+
+How can such a good test give such a low probability? Look at @fig-05_people. The test catches nearly all of the sick people, but there are so few of them. The healthy group is 99 times as large, and 5% of a very large group is more than 90% of a very small one. Most of the positive tests are false alarms.
+
+```{r}
+#| echo: false
+#| label: fig-05_people
+#| fig-cap: Results for 10,000 people. On the left, each small square is one person. On the right are only the 585 who tested positive.
+#| fig-height: 4
+#| fig-width: 7.5
+ppl <- tibble(i = 0:9999, kind = rep(c("Sick, positive", "Sick, negative", "Healthy, positive",
+                                       "Healthy, negative"), c(90, 10, 495, 9405)))
+pal <- c("Sick, positive" = orange, "Sick, negative" = "black", "Healthy, positive" = blue,
+         "Healthy, negative" = "gray85")
+bind_rows(
+  ppl |> mutate(x = i %/% 100, y = 99 - i %% 100, sz = 1, panel = "All 10,000 people"),
+  ppl |> filter(str_detect(kind, "positive")) |>
+    mutate(j = row_number() - 1, x = 2 + (j %/% 24) * 4, y = 97.5 - (j %% 24) * 4, sz = 3.6,
+           panel = "The 585 who tested positive")) |>
+  mutate(kind = factor(kind, levels = names(pal))) |>
+  ggplot(aes(x, y, width = sz, height = sz, fill = kind)) +
+  geom_tile() +
+  facet_wrap(~ panel) +
+  scale_fill_manual(values = pal) +
+  coord_equal() +
+  labs(fill = NULL) +
+  theme_void() +
+  theme(legend.position = "bottom", strip.text = element_text(size = 11, margin = margin(b = 5)),
+        panel.spacing.x = unit(1.5, "lines"))
+```
+
+The test isn't useless. Before the test, this person's probability of having the disease was 1%. Now it is 15%, about 15 times as high. That is a good reason to do more testing, and not a reason to panic.
+
+A *negative* result is very reassuring. The NPV is $9405/9415 \approx 0.999$.
+
+### Bayes' Rule
+
+We can get the same answer with the rules from the last section. By the definition of conditional probability,
+
+$$
+P(D\mid T)=\frac{P(D\cap T)}{P(T)}
+$$
+
+We aren't given either of these, but we can find both from a tree diagram.
+
+```{r}
+#| echo: false
+#| label: fig-05_bayestree
+#| fig-cap: Tree diagram for the disease test.
+#| fig-height: 3.6
+tree_plot(c("Disease", "No disease"), c("0.01", "0.99"),
+          c("Positive", "Negative", "Positive", "Negative"), c("0.90", "0.10", "0.05", "0.95"),
+          c("0.01 × 0.90 = 0.0090", "0.01 × 0.10 = 0.0010", "0.99 × 0.05 = 0.0495",
+            "0.99 × 0.95 = 0.9405"))
+```
+
+*The numerator.* Only one path in @fig-05_bayestree has the disease and a positive test. Its probability is
+
+$$
+P(D\cap T) = P(D)\,P(T\mid D) = (0.01)(0.90) = 0.0090
+$$
+
+*The denominator.* There are two paths with a positive test: sick people who are caught, and healthy people with a false positive. Add them:
+
+$$
+P(T) = P(D)\,P(T\mid D) + P(D^c)\,P(T\mid D^c) = 0.0090 + 0.0495 = 0.0585
+$$
+
+Dividing gives $0.0090/0.0585 \approx 0.154$, which matches the counts.
+
+Putting these together gives us **Bayes' Rule**:
+
+$$
+P(D\mid T)=\frac{P(T\mid D)\,P(D)}{P(T\mid D)\,P(D) + P(T\mid D^c)\,P(D^c)}
+$$
+
+It looks complicated, but it says something simple:
+
+$$
+P(D\mid T) = \frac{\text{the path we want}}{\text{all of the paths with a positive test}}
+$$
+
+The probability before we see the evidence, $P(D)$, is called the **prior probability**. The probability after we see it, $P(D\mid T)$, is called the **posterior probability**. Bayes' Rule tells us how to go from one to the other.
+
+You will usually be given the specificity, but the formula needs $P(T\mid D^c)$, the probability of a *false positive*. These are complements: a specificity of 95% means a false positive rate of 5%. Using 0.95 where 0.05 belongs is the most common mistake in these problems.
+
+::: {.example title="Example 5.19: Genetic screening"}
+
+In a plant species, 5% of the plants have a gene that makes them resistant to a certain fungus. A DNA test for the gene has a sensitivity of 90% and a specificity of 80%. If a randomly chosen plant tests positive, how likely is it to have the gene?
+
+Let $R$ be the event that the plant has the gene and $T$ be the event that the test is positive. We have $P(R)=0.05$ and $P(T\mid R)=0.90$. Since the specificity is 0.80, $P(T\mid R^c)=0.20$. Then
+
+$$
+P(R\mid T) = \frac{(0.90)(0.05)}{(0.90)(0.05) + (0.20)(0.95)} = \frac{0.045}{0.045 + 0.190} \approx 0.191
+$$
+
+A plant that tests positive has about a 19% chance of having the gene.
+
+:::
+
+### Prevalence makes all the difference
+
+Keep the same test, with a sensitivity of 90% and a specificity of 95%. Suppose we stop testing people at random and only test patients who already have symptoms. In that group, suppose 30% have the disease. Now
+
+$$
+P(D\mid T)=\frac{(0.90)(0.30)}{(0.90)(0.30) + (0.05)(0.70)} = \frac{0.270}{0.305} \approx 0.885
+$$
+
+The test hasn't changed at all, but a positive result now means an 89% chance of disease instead of 15%.
+
+```{r}
+#| echo: false
+#| label: fig-05_ppv
+#| fig-cap: Probability of disease after a positive test, for two tests with a sensitivity of 90%.
+#| fig-height: 3.6
+expand_grid(prev = seq(0, 0.5, 0.001), spec = c(0.95, 0.99)) |>
+  mutate(ppv = 0.9 * prev / (0.9 * prev + (1 - spec) * (1 - prev)),
+         test = paste0("Specificity ", 100 * spec, "%")) |>
+  ggplot(aes(prev, ppv, color = test)) +
+  geom_line(linewidth = 1) +
+  annotate("point", x = c(0.01, 0.30), y = c(0.1538, 0.8852), size = 2.8, color = blue) +
+  annotate("text", x = c(0.022, 0.31), y = c(0.13, 0.83), label = c("0.15", "0.89"), hjust = 0,
+           size = 3.6, color = blue) +
+  scale_color_manual(values = c(blue, orange)) +
+  scale_x_continuous(labels = scales::percent) +
+  scale_y_continuous(limits = c(0, 1)) +
+  labs(x = "Prevalence in the group being tested", y = "Probability of disease\nafter a positive test",
+       color = NULL) +
+  theme(legend.position = "top")
+```
+
+@fig-05_ppv shows how the PPV depends on the prevalence. When a disease is rare, the PPV is low even for a good test. Improving the specificity helps a lot, because it cuts down on the false positives.
+
+This is why doctors don't test everyone for everything. When healthy people with no symptoms are screened for something rare, most of the positives will be false, and each one brings worry, cost, and possibly risky follow-up tests.
+
+### Testing twice
+
+What if the person with the positive test takes a second test, and that one is positive too? The posterior probability from the first test becomes the prior probability for the second.
+
+::: {.example title="Example 5.20: A second positive test"}
+
+After the first positive test, the probability of disease is 0.154. If the second test is independent of the first (given whether the person has the disease), then
+
+$$
+\frac{(0.90)(0.154)}{(0.90)(0.154) + (0.05)(0.846)} = \frac{0.1386}{0.1386 + 0.0423} \approx 0.766
+$$
+
+Two positive tests raise the probability from 1% to 15% to 77%.
+
+Independence is a big "if." Suppose something in a person's blood fools the test. Then it will probably fool the same test again, and a second positive tells us very little. That is why a positive screening test is usually followed by a *different* kind of test.
+
+:::
+
+### Bayes' Rule outside of medicine
+
+The rule works whenever we know $P(\text{evidence}\mid\text{cause})$ and want $P(\text{cause}\mid\text{evidence})$.
+
+::: {.example title="Example 5.21: A spam filter"}
+
+Suppose 40% of the email sent to an account is spam. The word "winner" is in 25% of the spam and in 1% of the other messages. A new message has the word "winner" in it. What is the probability that it is spam?
+
+$$
+P(\text{spam}\mid\text{winner}) = \frac{(0.25)(0.40)}{(0.25)(0.40) + (0.01)(0.60)} = \frac{0.100}{0.106} \approx 0.943
+$$
+
+Only a quarter of spam has the word. But since it is so rare in real messages, seeing it is strong evidence. Early spam filters did this for every word in a message.
+
+:::
+
+There can be more than two possible causes. The numerator is still the path we want, and the denominator still adds up all of the paths.
+
+::: {.example title="Example 5.22: Which machine made it?"}
+
+A factory has three machines. Machine A makes 50% of the parts, and 1% of its parts are defective. Machine B makes 30%, and 2% are defective. Machine C makes 20%, and 5% are defective. An inspector finds a defective part. Which machine probably made it?
+
+| Machine | Share of parts | Defective, given the machine | Share × defective | Given a defective part |
+| --- | :---: | :---: | :---: | :---: |
+| **A** | 0.50 | 0.01 | 0.005 | 0.005/0.021 = 0.238 |
+| **B** | 0.30 | 0.02 | 0.006 | 0.006/0.021 = 0.286 |
+| **C** | 0.20 | 0.05 | 0.010 | 0.010/0.021 = 0.476 |
+| **Total** | 1.00 | | 0.021 | 1.000 |
+
+Machine C makes the fewest parts, but it is the most likely source of a defective one. Notice that the probability is still less than half. More likely than not, the part came from A or B.
+
+:::
+
+### Things to watch out for
+
+#### Ignoring the base rate
+
+The prior probability is also called the **base rate**. People tend to focus on the new evidence and forget about it. If you hear hoofbeats in Texas, think of horses before you think of zebras, even if the hoofbeats sound just the way a zebra would.
+
+#### The prosecutor's fallacy
+
+A DNA sample from a crime scene matches a suspect. An expert says that the chance of a match for an innocent person is only 1 in a million. A lawyer tells the jury, "So there is only a one in a million chance that the defendant is innocent."
+
+That has the condition backwards. The expert gave $P(\text{match}\mid\text{innocent})$, and the lawyer turned it into $P(\text{innocent}\mid\text{match})$. Suppose the suspect was found by searching a database, and there are 5 million people in the area who could have done it. About 5 innocent people would match just by chance, plus the one who is guilty. With no other evidence, the chance that this suspect is the guilty one is about 1 in 6. Other evidence could change that a great deal, but the match alone doesn't settle it.
+
+The same mistake was made in the Sally Clark case in @sec-05_02. Even if the 1 in 73 million had been right, it was the probability of two such deaths in a family. It was not the probability that she was innocent. Two murders in one family are also extremely rare, and the jury needed to compare the two.
+
+#### "90% accurate" is not enough information
+
+A single accuracy number can hide almost anything. If a disease affects 1% of people, a "test" that tells everyone they are healthy is right 99% of the time, and it never finds anyone who is sick. Ask for the sensitivity and the specificity.
+
+#### Sensitivity and specificity pull against each other
+
+Many tests measure something in the blood and call the result positive if it is above a cutoff. Lowering the cutoff catches more sick people (better sensitivity), but it also flags more healthy people (worse specificity). Which one is more important depends on what happens after each kind of mistake.
+
+#### Predictive values don't travel
+
+The sensitivity and specificity of a test are fairly similar from place to place. The PPV and NPV are not, since they depend on the prevalence. The PPV reported by a specialist's clinic, where many patients are sick, will be much too high for the general public.
+
+#### A prior of 0 or 1
+
+If you are completely certain of something before you see the evidence, Bayes' Rule says that no evidence can ever change your mind. With $P(D) = 0$, the posterior is 0 no matter what. It is a good reason to avoid being completely certain.
+
+### Working in JMP
+
+JMP doesn't have a button for Bayes' Rule, but you can use a two-way table.
+
+* Imagine 10,000 people and find the four counts, as in the first example of this section. Enter them in a data table with four rows and three columns: *Condition* (disease or no disease), *Test* (positive or negative), and *Count*.
+
+* Choose **Analyze → Fit Y by X**. Put *Condition* in **Y, Response**, *Test* in **X, Factor**, and *Count* in **Freq**.
+
+* In the contingency table, the rows are the test results. The *Row %* for disease in the positive row is the PPV (15.38%). The *Row %* for no disease in the negative row is the NPV (99.89%).
+
+### Recap
+
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Bayes' Rule** | A formula for finding $P(D\mid T)$ from $P(T\mid D)$, $P(T\mid D^c)$, and $P(D)$. |
+| **Prior probability (base rate)** | The probability before seeing the evidence, $P(D)$. |
+| **Posterior probability** | The probability after seeing the evidence, $P(D\mid T)$. |
+| **Prevalence** | The proportion of a population that has the disease; the prior in medical testing. |
+| **Sensitivity** | $P(T\mid D)$: the probability that a person with the disease tests positive. |
+| **Specificity** | $P(T^c\mid D^c)$: the probability that a person without the disease tests negative. |
+| **False positive rate** | $P(T\mid D^c) = 1 - \text{specificity}$ |
+| **Positive predictive value (PPV)** | $P(D\mid T)$: the probability that a person who tests positive has the disease. |
+| **Negative predictive value (NPV)** | $P(D^c\mid T^c)$: the probability that a person who tests negative doesn't have the disease. |
+| **Prosecutor's fallacy** | Confusing $P(\text{evidence}\mid\text{innocent})$ with $P(\text{innocent}\mid\text{evidence})$. |
+
+### Check your understanding
+
+::: {.callout-note collapse="false" title="Problems"}
+
+1. Suppose 2% of a population has a certain virus. A test has 95% sensitivity and 90% specificity.
+
+    a) Find the probability that a randomly chosen person who tests positive has the virus.
+    b) Find the probability that a person who tests negative doesn't have it.
+
+2. A genetic test for a mutation has 80% sensitivity and 97% specificity. In the population being tested, 0.5% have the mutation. Find the PPV, and explain why it is so low even though the specificity is high. What would it be if 5% had the mutation?
+
+3. A veterinary lab has a new blood test for heartworm in dogs. The prevalence in the region is 3%, the sensitivity is 92%, and the specificity is 94%. A dog tests positive. Should the vet start treatment right away or do a second test? Use Bayes' Rule to support your answer.
+
+4. For the pulmonary embolism table in @sec-05_01, find the sensitivity, specificity, PPV, and NPV.
+
+5. A credit card company knows that 0.1% of purchases are fraudulent. Its computer flags 95% of the fraudulent purchases and 2% of the legitimate ones. Your purchase is flagged. What is the probability that it is fraudulent? (Try it with 100,000 purchases.)
+
+6. A company gives a lie detector test to all 1,000 of its employees after a theft by one person. The test detects 90% of liars and wrongly accuses 10% of honest people. About how many people will fail the test? If someone fails, what is the probability that they are the thief?
+
+7. A test has a sensitivity of 100%. A person tests negative. What do we know? What if the specificity is 100% and a person tests positive?
+
+8. In a class, 60% of the students studied for a quiz. Of those who studied, 90% passed. Of those who didn't study, 40% passed. Given that a student passed, what is the probability that the student studied?
+
+:::
+
+::: {.callout-tip collapse="true" title="Solutions"}
+
+1. (a) We have $P(D)=0.02$, $P(T\mid D)=0.95$, and $P(T\mid D^c)=1 - 0.90 = 0.10$. So
+
+    $$
+    P(D\mid T)=\frac{(0.95)(0.02)}{(0.95)(0.02) + (0.10)(0.98)} = \frac{0.019}{0.117}\approx0.162
+    $$
+
+    (b) Now we want the paths with a negative test. We have $P(T^c\mid D^c)=0.90$ and $P(T^c\mid D)=1-0.95=0.05$. So
+
+    $$
+    P(D^c\mid T^c)=\frac{(0.90)(0.98)}{(0.90)(0.98) + (0.05)(0.02)} = \frac{0.882}{0.883}\approx0.999
+    $$
+
+    A negative result is almost certainly correct.
+
+2. With a prevalence of 0.5%,
+
+    $$
+    P(D\mid T)=\frac{(0.80)(0.005)}{(0.80)(0.005) + (0.03)(0.995)} = \frac{0.0040}{0.03385} \approx 0.118
+    $$
+
+    The mutation is so rare that 3% of the people without it is a much larger number than 80% of the people with it. If the prevalence were 5%, the PPV would be $0.040/(0.040 + 0.0285) \approx 0.584$.
+
+3. The PPV is
+
+    $$
+    P(H\mid T)=\frac{(0.92)(0.03)}{(0.92)(0.03) + (0.06)(0.97)} = \frac{0.0276}{0.0858} \approx 0.322
+    $$
+
+    About two out of three dogs that test positive don't have heartworm. Unless the treatment is harmless and cheap, a second test, preferably a different kind, makes sense. If heartworm were more common in the region, the PPV would be higher.
+
+4. The sensitivity is $700/1000 = 0.70$, and the specificity is $7700/9000 \approx 0.856$. The PPV is $700/2000 = 0.35$, and the NPV is $7700/8000 = 0.9625$.
+
+5. Out of 100,000 purchases, 100 are fraudulent and 99,900 are legitimate. The computer flags 95 of the fraudulent ones and $0.02 \times 99{,}900 = 1998$ of the legitimate ones. The probability is $95/(95 + 1998) \approx 0.045$. Most flagged purchases are fine, which is why the company sends you a text message before it cancels your card.
+
+6. About $0.10 \times 999 \approx 100$ honest people will fail, along with (probably) the thief, for a total of about 101. The probability that a person who fails is the thief is about $0.9/(0.9 + 99.9) \approx 0.009$, or less than 1%.
+
+7. If the sensitivity is 100%, there are no false negatives, so a person who tests negative definitely doesn't have the disease. If the specificity is 100%, there are no false positives, so a person who tests positive definitely has it.
+
+8. $\dfrac{(0.90)(0.60)}{(0.90)(0.60) + (0.40)(0.40)} = \dfrac{0.54}{0.70} \approx 0.771$
+
+:::
+
+## Counting Techniques {#sec-05_04}
+
+When all of the outcomes are equally likely, a probability is one count divided by another. For a die, we can count on our fingers. For a lottery with 14 million possible tickets, we need a better way. In this section we learn how to count without making a list. We will use it in @sec-binomial to find probabilities for the binomial distribution.
+
+### The multiplication principle
+
+If a task has several steps, multiply the number of choices for each step to find the total number of ways to do the whole thing. This is called the **multiplication principle**.
+
+::: {.example title="Example 5.23: Menus and PINs"}
+
+*A menu.* A restaurant has 4 appetizers, 6 main dishes, and 3 desserts. The number of three-course meals is $4 \times 6 \times 3 = 72$.
+
+*A PIN.* A 4-digit PIN has 10 choices for each digit, so there are $10 \times 10 \times 10 \times 10 = 10^4 = 10{,}000$ PINs. If a thief gets three guesses, the chance of a correct guess is 3 in 10,000. (That assumes that all PINs are equally likely. They aren't. A lot of people use 1234.)
+
+*A PIN with no repeated digits.* There are 10 choices for the first digit, 9 for the second, 8 for the third, and 7 for the fourth: $10 \times 9 \times 8 \times 7 = 5{,}040$.
+
+:::
+
+### Factorials
+
+In how many ways can 5 people stand in a line? There are 5 choices for the first place, 4 for the second, then 3, 2, and 1:
+
+$$
+5 \times 4 \times 3 \times 2 \times 1 = 120
+$$
+
+A product like this is called a **factorial**, and it is written with an exclamation point:
+
+$$
+n! = n \times (n-1) \times (n-2) \times \cdots \times 2 \times 1
+$$
+
+We read $5!$ as "five factorial." There are $n!$ ways to put $n$ different things in order.
+
+We also define $0! = 1$. This looks odd, but it makes the formulas below work, and there is a sense to it: there is exactly one way to line up nobody.
+
+Factorials grow very fast. $10!$ is more than 3 million. For a deck of 52 cards, $52!$ is about 8 followed by 67 zeros. If you shuffle a deck well, that exact order has almost certainly never existed before.
+
+### Permutations
+
+A **permutation** is a selection in which the *order matters*. The number of ways to choose $r$ things from $n$ things, in order, is
+
+$$
+_nP_r = \frac{n!}{(n-r)!}
+$$
+
+::: {.example title="Example 5.24: Medals in a race"}
+
+Eight runners are in a race. In how many ways can the gold, silver, and bronze medals be awarded?
+
+There are 8 choices for gold, 7 for silver, and 6 for bronze, so there are $8 \times 7 \times 6 = 336$ ways. The formula gives the same thing:
+
+$$
+_8P_3 = \frac{8!}{(8-3)!} = \frac{8 \times 7 \times 6 \times 5!}{5!} = 336
+$$
+
+The factorial on the bottom cancels the part of $8!$ that we don't need.
+
+:::
+
+### Combinations
+
+A **combination** is a selection in which the *order doesn't matter*. The number of ways to choose $r$ things from $n$ things, ignoring the order, is
+
+$$
+\binom{n}{r} = {}_nC_r = \frac{n!}{r!\,(n-r)!}
+$$
+
+The symbol $\binom{n}{r}$ is read "$n$ choose $r$."
+
+::: {.example title="Example 5.25: Choosing a relay team"}
+
+A coach wants to choose 3 of 8 runners to go to a meet. All three do the same thing, so it doesn't matter who is chosen first. In how many ways can this be done?
+
+If the order mattered, there would be 336. But the group {Ann, Bo, Cy} has been counted $3! = 6$ times: Ann-Bo-Cy, Ann-Cy-Bo, Bo-Ann-Cy, Bo-Cy-Ann, Cy-Ann-Bo, and Cy-Bo-Ann. Every group of three has been counted 6 times, so we divide:
+
+$$
+\binom{8}{3} = \frac{8!}{3!\,5!} = \frac{336}{6} = 56
+$$
+
+:::
+
+To decide between the two, ask: *if I switch two of the chosen things, is it a different result?* If yes, use a permutation. If no, use a combination.
+
+| Order matters (permutation) | Order doesn't matter (combination) |
+| --- | --- |
+| First, second, and third place | Three people who all get a prize |
+| President, vice president, treasurer | A committee of three |
+| The digits of a password | The cards in a poker hand |
+
+By the way, a "combination" lock has the wrong name. The order of the numbers matters, so it should be called a permutation lock.
+
+There is a handy fact about combinations. Choosing 3 runners to go is the same as choosing 5 runners to stay home, so $\binom{8}{3} = \binom{8}{5} = 56$.
+
+### Using counts to find probabilities
+
+::: {.example title="Example 5.26: A committee"}
+
+A committee of 3 is chosen at random from a group of 5 women and 4 men. What is the probability that all three are women?
+
+There are $\binom{9}{3} = 84$ equally likely committees. The number with three women is $\binom{5}{3} = 10$. So
+
+$$
+P(\text{all women}) = \frac{10}{84} \approx 0.119
+$$
+
+What about exactly two women? Choose 2 of the 5 women *and* 1 of the 4 men. By the multiplication principle, there are $\binom{5}{2}\binom{4}{1} = 10 \times 4 = 40$ ways, so the probability is $40/84 \approx 0.476$.
+
+We could also have found the first answer with the multiplication rule: $\frac{5}{9}\times\frac{4}{8}\times\frac{3}{7} = \frac{60}{504} \approx 0.119$. Both ways are correct.
+
+:::
+
+::: {.example title="Example 5.27: The lottery"}
+
+In one kind of lottery, you choose 6 different numbers from 1 to 49, and you win the jackpot if they match the 6 numbers that are drawn, in any order. The number of possible tickets is
+
+$$
+\binom{49}{6} = \frac{49!}{6!\,43!} = 13{,}983{,}816
+$$
+
+so the probability of winning with one ticket is about 1 in 14 million. If you bought 100 different tickets every week, you would win about once every 2,700 years, on average.
+
+Picking "random-looking" numbers doesn't help. The ticket 1, 2, 3, 4, 5, 6 has exactly the same chance as any other.
+
+:::
+
+::: {.example title="Example 5.28: The birthday problem"}
+
+There are 23 people in a room. What is the probability that at least two of them have the same birthday?
+
+Most people guess that it is small. After all, there are 365 days and only 23 people. We will ignore leap years and assume that all birthdays are equally likely and independent.
+
+"At least two share a birthday" is hard to work with, so use the complement: all 23 birthdays are different. The first person can have any birthday. The second has to avoid 1 day, the third has to avoid 2, and so on.
+
+$$
+P(\text{all different}) = \frac{365}{365}\times\frac{364}{365}\times\frac{363}{365}\times\cdots\times\frac{343}{365} \approx 0.493
+$$
+
+So the probability of at least one match is $1 - 0.493 = 0.507$, a little better than half. With 50 people it is 0.970.
+
+```{r}
+#| echo: false
+#| label: fig-05_birthday
+#| fig-cap: Probability that at least two people in a group share a birthday, compared with the probability that someone shares yours.
+#| fig-height: 3.6
+bd <- tibble(n = 1:80, any = 1 - cumprod((366 - n) / 365), yours = 1 - (364 / 365)^(n - 1))
+bd |>
+  pivot_longer(-n) |>
+  mutate(name = if_else(name == "any", "Any two people match", "Someone matches you")) |>
+  ggplot(aes(n, value, color = name)) +
+  geom_line(linewidth = 1) +
+  geom_hline(yintercept = 0.5, linetype = "dashed", color = "gray50") +
+  annotate("point", x = 23, y = 0.507, color = blue, size = 2.8) +
+  annotate("text", x = 24.5, y = 0.45, label = "23 people", hjust = 0, size = 3.6, color = blue) +
+  scale_color_manual(values = c(blue, orange)) +
+  scale_y_continuous(limits = c(0, 1)) +
+  labs(x = "Number of people in the room (including you)", y = "Probability", color = NULL) +
+  theme(legend.position = "top")
+```
+
+Why is it so high? The match can be between *any* two people, and with 23 people there are $\binom{23}{2} = 253$ pairs. People tend to think about the chance that someone matches *their own* birthday, which is a different question. For that, you would need 254 people in the room (including you) to have a better than even chance. @fig-05_birthday shows both.
+
+:::
+
+### A look ahead: the binomial distribution
+
+Suppose you guess on a 5-question true/false quiz. How many ways are there to get exactly 3 right? We need to choose which 3 of the 5 questions are the correct ones. The order in which we name the questions doesn't matter, so the answer is
+
+$$
+\binom{5}{3} = \frac{5!}{3!\,2!} = 10
+$$
+
+There are $2^5 = 32$ equally likely patterns of right and wrong, so the probability of getting exactly 3 right is $10/32 \approx 0.313$.
+
+This works because right and wrong are equally likely for a true/false question. In @sec-binomial we will see what to do when they aren't. The $\binom{n}{r}$ will still be there, counting the number of patterns.
+
+### Things to watch out for
+
+#### Counting outcomes that aren't equally likely
+
+Counting only gives a probability when the outcomes are equally likely. If you flip two coins, "two heads," "one head," and "no heads" are three outcomes, but the probability of one head is 1/2 and not 1/3. When in doubt, imagine that the objects are labeled so that you can tell them apart.
+
+#### Mixing up the two methods
+
+In a probability problem, you can often treat the order as mattering or not mattering, and either way will work. But you have to do the *same thing* in the numerator and the denominator. If you count ordered selections on the bottom and unordered ones on the top, the answer will be wrong.
+
+#### Can something be used twice?
+
+Permutations and combinations assume that each thing can be chosen only once. If repeats are allowed, as with the digits of a PIN, use the multiplication principle.
+
+#### "And" or "or"
+
+If you need to do one thing *and* another, multiply. If you can do one thing *or* another (but not both), add. A lunch special that comes with one of 3 soups or one of 5 salads has $3 + 5 = 8$ choices. If it comes with a soup *and* a salad, there are $3 \times 5 = 15$.
+
+#### Huge factorials
+
+Many calculators can't handle anything above $69!$. Cancel before you multiply. For example,
+
+$$
+\binom{100}{2} = \frac{100!}{2!\,98!} = \frac{100 \times 99}{2} = 4950
+$$
+
+### Working in JMP
+
+* In the formula editor for a column, type `Factorial(5)` for $5!$ or `N Choose K(8, 3)` for $\binom{8}{3}$.
+
+* There is no separate function for permutations. Use `Factorial(8) / Factorial(5)` for $_8P_3$.
+
+### Recap
+
+| **Keyword** | **Definition** |
+| --- | --- |
+| **Multiplication principle** | If a task has several steps, multiply the number of choices for each step. |
+| **Factorial** ($n!$) | $n \times (n-1) \times \cdots \times 1$; the number of ways to put $n$ things in order; $0! = 1$. |
+| **Permutation** ($_nP_r$) | A selection in which the order matters; there are $\dfrac{n!}{(n-r)!}$ of them. |
+| **Combination** ($\binom{n}{r}$ or $_nC_r$) | A selection in which the order doesn't matter; there are $\dfrac{n!}{r!\,(n-r)!}$ of them. |
+
+### Check your understanding
+
+::: {.callout-note collapse="false" title="Problems"}
+
+1. A license plate has 3 letters followed by 4 digits. How many plates are possible if repeats are allowed? How many if they aren't?
+
+2. For each one, say whether to use a permutation or a combination, and find the number of ways.
+
+    a) Choosing 4 books from a shelf of 10 to take on a trip
+    b) Choosing a captain and a co-captain from a team of 12
+    c) Choosing 5 cards from a deck of 52
+
+3. Find $\binom{7}{2}$, $\binom{7}{5}$, $\binom{7}{0}$, and $\binom{7}{7}$. What do the last two mean?
+
+4. A box has 10 batteries, and 4 are defective. You choose 2 at random. Use combinations to find the probability that both are defective, and compare with the answer in @sec-05_02.
+
+5. A pizza place has 12 toppings. How many different 3-topping pizzas are there (with 3 different toppings)? How many if you can have 1, 2, or 3 toppings?
+
+6. A quiz has 4 multiple choice questions with 5 choices each. You guess on all of them.
+
+    a) How many ways are there to fill out the answer sheet?
+    b) What is the probability that you get all 4 right?
+    c) What is the probability that you get at least one right?
+
+7. There are 5 people in an elevator. What is the probability that at least two of them were born in the same month? Assume that all 12 months are equally likely.
+
+8. A student says that the chance of getting exactly 2 heads in 4 flips is 1/5, because the number of heads can be 0, 1, 2, 3, or 4. Find the mistake and the correct probability.
+
+:::
+
+::: {.callout-tip collapse="true" title="Solutions"}
+
+1. With repeats, there are $26^3 \times 10^4 = 175{,}760{,}000$. Without repeats, there are $(26 \times 25 \times 24)(10 \times 9 \times 8 \times 7) = 15{,}600 \times 5{,}040 = 78{,}624{,}000$.
+
+2. (a) Combination: $\binom{10}{4} = 210$. (b) Permutation, since the two jobs are different: $12 \times 11 = 132$. (c) Combination: $\binom{52}{5} = 2{,}598{,}960$.
+
+3. $\binom{7}{2} = \binom{7}{5} = 21$ and $\binom{7}{0} = \binom{7}{7} = 1$. There is only one way to choose none of the things and only one way to choose all of them.
+
+4. $\binom{4}{2}/\binom{10}{2} = 6/45 \approx 0.133$. This is the same as $\frac{4}{10}\times\frac{3}{9}$.
+
+5. For exactly 3 toppings, there are $\binom{12}{3} = 220$. For 1, 2, or 3 toppings, add: $12 + 66 + 220 = 298$.
+
+6. (a) $5^4 = 625$. (b) $1/625 = 0.0016$. (c) The probability of getting all of them wrong is $(4/5)^4 = 0.4096$, so the probability of at least one right is $1 - 0.4096 = 0.5904$.
+
+7. The probability that all 5 months are different is $\frac{12}{12}\times\frac{11}{12}\times\frac{10}{12}\times\frac{9}{12}\times\frac{8}{12} \approx 0.382$. So the probability of at least one match is about 0.618.
+
+8. The five possible numbers of heads aren't equally likely. There are $2^4 = 16$ equally likely sequences, and $\binom{4}{2} = 6$ of them have exactly 2 heads. The probability is $6/16 = 0.375$.
+
+:::
